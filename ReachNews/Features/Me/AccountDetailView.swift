@@ -126,10 +126,17 @@ struct AccountDetailView: View {
                     Button(role: .destructive) {
                         showsRemoveAvatarConfirmation = true
                     } label: {
-                        Label(L10n.string("account.avatar.remove", locale: locale), systemImage: "trash")
-                            .font(typography.body(17))
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
+                        HStack(spacing: 14) {
+                            Image(systemName: "trash")
+                                .font(.system(size: 20))
+                                .frame(width: 28)
+                            Text(L10n.string("account.avatar.remove", locale: locale))
+                                .font(typography.body(17))
+                            Spacer(minLength: 8)
+                        }
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("account-avatar-remove")
                     .buttonStyle(.pressable)
@@ -299,10 +306,10 @@ struct TierBadge: View {
             .padding(.horizontal, Space.xs)
             .padding(.vertical, 2.5)
             .background(
-                Capsule().fill(colors.background)
+                RoundedRectangle(cornerRadius: 6).fill(colors.background)
             )
             .overlay {
-                Capsule().strokeBorder(colors.foreground.opacity(0.45), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: 6).strokeBorder(colors.foreground.opacity(0.45), lineWidth: 0.75)
             }
             .accessibilityIdentifier("account-tier-badge")
     }

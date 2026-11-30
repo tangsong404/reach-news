@@ -194,6 +194,7 @@ struct Channel: Identifiable, Equatable, Hashable {
     var collectorSkillIDs: [String] = []
     var collectorSkills: [CollectorSkill] = []
     var collectionStatus: CollectionStatus? = nil
+    var creator: ChannelCreator? = nil
 
     /// 未配置连接器却处于启用状态 —— 运行必然错过（no-material）。
     var hasNoConnectors: Bool { collectorSkillIDs.isEmpty }
@@ -396,6 +397,7 @@ struct CursorChannel: Identifiable, Equatable, Hashable {
     let name: String
     let enabled: Bool
     let updatedAt: Date
+    var creator: ChannelCreator? = nil
 }
 
 struct CursorPayload: Equatable {

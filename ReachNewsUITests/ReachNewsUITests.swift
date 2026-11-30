@@ -193,6 +193,7 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(discoverCard.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(discoverCard.frame.height, 140)
         XCTAssertFalse(app.staticTexts["离线采集方法"].exists)
+        XCTAssertTrue(app.staticTexts["公开频道作者"].waitForExistence(timeout: 5))
         screenshot("channels-discover-full-card")
         XCTAssertFalse(app.staticTexts["Bind an approved collection Skill"].exists)
         XCTAssertFalse(app.staticTexts["No brief this run"].exists)

@@ -125,6 +125,13 @@ struct CollectionStatusDTO: Decodable {
     }
 }
 
+struct ChannelCreatorDTO: Decodable {
+    let id: String
+    let name: String
+    let avatarUrl: String?
+    func toDomain() -> ChannelCreator { ChannelCreator(id: id, name: name, avatarURLPath: avatarUrl) }
+}
+
 struct ChannelDTO: Decodable {
     let id: String
     let name: String
@@ -137,6 +144,7 @@ struct ChannelDTO: Decodable {
     let collectorSkillIds: [String]?
     let collectorSkills: [CollectorSkillDTO]?
     let collectionStatus: CollectionStatusDTO?
+    let creator: ChannelCreatorDTO?
     let lastBriefAt: String?
     let kind: String?
     /// 订阅模型新增：只增不减，字段形状向后兼容。
@@ -170,7 +178,8 @@ struct ChannelDTO: Decodable {
             updatedAt: JSONDate.parse(updatedAt) ?? .distantPast,
             collectorSkillIDs: collectorSkillIds ?? [],
             collectorSkills: (collectorSkills ?? []).map { $0.toDomain() },
-            collectionStatus: collectionStatus?.toDomain()
+            collectionStatus: collectionStatus?.toDomain(),
+            creator: (published?.value == true) ? creator?.toDomain() : nil
         )
     }
 }
@@ -437,12 +446,14 @@ struct CursorChannelDTO: Decodable {
     let name: String
     let enabled: FlexibleBool?
     let updatedAt: String
+    let creator: ChannelCreatorDTO?
 
     private enum CodingKeys: String, CodingKey {
         case id
         case name
         case enabled
         case updatedAt
+        case creator
         case updatedAtLegacy = "updated_at"
     }
 
@@ -451,6 +462,7 @@ struct CursorChannelDTO: Decodable {
         id = try c.decode(String.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         enabled = try c.decodeIfPresent(FlexibleBool.self, forKey: .enabled)
+        creator = try c.decodeIfPresent(ChannelCreatorDTO.self, forKey: .creator)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
             ?? c.decode(String.self, forKey: .updatedAtLegacy)
     }
@@ -460,7 +472,8 @@ struct CursorChannelDTO: Decodable {
             id: id,
             name: name,
             enabled: enabled?.value ?? false,
-            updatedAt: JSONDate.parse(updatedAt) ?? .distantPast
+            updatedAt: JSONDate.parse(updatedAt) ?? .distantPast,
+            creator: creator?.toDomain()
         )
     }
 }

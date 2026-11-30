@@ -449,9 +449,10 @@ struct DiscoverableChannelRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
-                // Publisher is not part of the current server channel contract.
-                // Do not misrepresent the owner relationship or invent a name.
-                Spacer(minLength: 0)
+                if let creator = channel.creator {
+                    ChannelCreatorView(creator: creator)
+                }
+                Spacer(minLength: 12)
                 Button(action: onSubscribe) {
                     if isPending {
                         ProgressView().controlSize(.small)
