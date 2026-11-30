@@ -94,7 +94,7 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
             publicChannel["prompt"] = "这是公开频道的方向摘要，用于检查完整卡片和留白。"
             publicChannel["owner"] = "subscriber"
             publicChannel["published"] = true
-            publicChannel["creator"] = ["id": "ui-public-creator", "name": "公开频道作者", "avatarUrl": NSNull()]
+            publicChannel["creator"] = ["id": "ui-public-creator", "name": "林川", "avatarUrl": NSNull()]
             payload = ["items": discover ? [publicChannel] : [Self.channel, subscribed], "nextCursor": NSNull()]
         case "/api/v1/briefs":
             payload = ["items": [Self.brief], "nextCursor": NSNull()]

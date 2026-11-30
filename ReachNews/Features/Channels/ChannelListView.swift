@@ -432,7 +432,7 @@ struct DiscoverableChannelRow: View {
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: Space.s) {
                 ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
                 Text(channel.name)
@@ -445,7 +445,7 @@ struct DiscoverableChannelRow: View {
                 Text(channel.prompt)
                     .font(typography.body(14))
                     .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(3)
+                    .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
@@ -458,10 +458,10 @@ struct DiscoverableChannelRow: View {
                         ProgressView().controlSize(.small)
                     } else {
                         Text(L10n.string("channel.subscribe.action", locale: locale))
-                            .font(typography.heading(13))
+                            .font(typography.label(12))
                             .foregroundStyle(Palette.canvas)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
                             .background(Capsule().fill(env.appearance.accent))
                     }
                 }
@@ -470,9 +470,9 @@ struct DiscoverableChannelRow: View {
                 .accessibilityIdentifier("channel-subscribe-\(channel.id)")
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(.horizontal, 15)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: Radius.medium).fill(surface))
         .overlay { RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(stroke, lineWidth: 1) }
         .accessibilityElement(children: .contain)

@@ -16,10 +16,10 @@ struct ChannelCreatorView: View {
                         .resizable().scaledToFit().foregroundStyle(Palette.inkTertiary)
                 }
             }
-            .frame(width: 24, height: 24).clipShape(Circle())
+            .frame(width: 18, height: 18).clipShape(Circle())
             .accessibilityHidden(true)
             Text(creator.name)
-                .font(typography.body(13))
+                .font(typography.body(12))
                 .foregroundStyle(Palette.inkSecondary)
                 .lineLimit(2)
                 .accessibilityIdentifier("channel-creator-name-\(creator.id)")
