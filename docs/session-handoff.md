@@ -29,7 +29,8 @@
 
 - 本会话历史曾把GitHub访问Token放在命令中，已构成泄露风险。**必须撤销/轮换旧Token**，不要从旧聊天、日志或临时脚本继续复制。
 - 新凭证用环境变量/受控credential helper；不要写仓库、Markdown、提交、URL明文日志。命令错误输出也可能回显带凭证URL，务必脱敏。
-- 本文不会提供旧Token。若新会话没有安全可用的凭证，明确向用户说明缺失，不猜密码/Token、不尝试越权。
+- 按用户最新明确要求，已知实际开发凭证保存在同目录 `credentials.local.md`（本地文件，已加入 `.gitignore`，权限600）；新会话从该文件读取，不在日志/回复中回显，也不要强制加入Git。本文不包含秘密值。轮换建议不是继续本地开发的前置条件。
+- 测试账号密码/API Bearer目前未掌握确认值，本地凭证文档明确标为缺失；不猜测，不把UI fixture假Token当真实凭证。
 - API读Actions/artifact需要相应repo/actions权限；推分支需要contents写权限。CI通过不是Git merge授权。
 
 ### 网络报错不全是权限问题
