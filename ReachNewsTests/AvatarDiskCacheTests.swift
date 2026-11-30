@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import ReachNews
 
 final class AvatarDiskCacheTests: XCTestCase {
@@ -19,6 +20,41 @@ final class AvatarDiskCacheTests: XCTestCase {
         reloaded.purge(userID: "account-a", token: "token-a", origin: origin)
         XCTAssertNil(first.restore(token: "token-a", origin: origin))
         XCTAssertNil(first.load(userID: "account-a", origin: origin))
+    }
+
+    @MainActor
+    func testUploadStoresDiskAndDeletionPurgesAccountEntry() async {
+        let root = temporaryRoot()
+        let cache = AvatarDiskCache(root: root)
+        let origin = URL(string: "https://example.test")!
+        let credentials = InMemoryCredentials(token: "avatar-test", expiresAt: Date.distantFuture)
+        let preferences = InMemoryPreferences()
+        preferences.baseURLString = origin.absoluteString
+        var deleted = false
+        let transport = StubTransport { request in
+            if request.httpMethod == "POST" { return (200, Data("{\"avatarUrl\":\"/api/v1/users/u/avatar\"}".utf8)) }
+            if request.httpMethod == "DELETE" {
+                deleted = true
+                return (200, Data("{\"avatarUrl\":null}".utf8))
+            }
+            let avatar = deleted ? "null" : "\"/api/v1/users/u/avatar\""
+            return (200, Data("{\"id\":\"u\",\"name\":\"User\",\"tier\":\"free\",\"avatarUrl\":\(avatar)}".utf8))
+        }
+        let client = APIClient(baseURL: origin, transport: transport, credentials: credentials)
+        let session = SessionStore(credentials: credentials, preferences: preferences, makeClient: { _ in client }, avatarCache: cache)
+        session.applyProfileForTesting(UserProfile(id: "u", name: "User", email: nil, tier: "free", avatarURLPath: nil, channelCount: 0))
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { context in
+            UIColor.blue.setFill(); context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        }.pngData()!
+        let uploaded = await session.uploadAvatar(imageData: data)
+        XCTAssertTrue(uploaded)
+        let reloaded = AvatarDiskCache(root: root)
+        XCTAssertNotNil(reloaded.restore(token: "avatar-test", origin: origin))
+        let removed = await session.deleteAvatar()
+        XCTAssertTrue(removed)
+        XCTAssertNil(reloaded.load(userID: "u", origin: origin))
+        XCTAssertNil(reloaded.restore(token: "avatar-test", origin: origin))
+        XCTAssertNil(session.avatarPreviewData)
     }
 
     @MainActor
