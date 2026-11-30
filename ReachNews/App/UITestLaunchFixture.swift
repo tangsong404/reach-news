@@ -73,7 +73,7 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
             payload = ["ok": true]
         case "/api/v1/me":
             payload = [
-                "id": "ui-fixture-user", "name": "UI Fixture", "tier": "admin",
+                "id": "ui-fixture-user", "name": "UI Fixture", "tier": "pro",
                 "email": "fixture@example.invalid", "channelCount": 1,
                 "capabilities": ["tier": "admin", "ask": true, "briefImages": false]
             ]
@@ -82,7 +82,19 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
         case "/api/v1/channels":
             let discover = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
                 .queryItems?.contains { $0.name == "discover" && $0.value == "1" } ?? false
-            payload = ["items": discover ? [] : [Self.channel], "nextCursor": NSNull()]
+            var subscribed = Self.channel
+            subscribed["id"] = "ui-subscribed-channel"
+            subscribed["name"] = "已订阅测试频道"
+            subscribed["owner"] = "subscriber"
+            subscribed["subscribed"] = true
+            subscribed["published"] = true
+            var publicChannel = Self.channel
+            publicChannel["id"] = "ui-discover-channel"
+            publicChannel["name"] = "发现测试频道"
+            publicChannel["prompt"] = "这是公开频道的方向摘要，用于检查完整卡片和留白。"
+            publicChannel["owner"] = "subscriber"
+            publicChannel["published"] = true
+            payload = ["items": discover ? [publicChannel] : [Self.channel, subscribed], "nextCursor": NSNull()]
         case "/api/v1/briefs":
             payload = ["items": [Self.brief], "nextCursor": NSNull()]
         case "/api/v1/briefs/ui-fixture-brief":

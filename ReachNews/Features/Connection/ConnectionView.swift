@@ -168,8 +168,9 @@ struct ConnectionView: View {
     /// 品牌区：图形 + 字标。
     /// 只保留品牌本身，不再有 "Connect to Reach News" 这类解释性副标题。
     private var header: some View {
-        VStack(spacing: 16) {
-            BrandMark(size: 72)
+        HStack(spacing: 12) {
+            BrandMark(size: 56)
+                .accessibilityIdentifier("connection-logo")
             Text("Reach News")
                 .font(typography.title(32))
                 .foregroundStyle(Palette.ink)

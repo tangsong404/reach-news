@@ -153,16 +153,16 @@ struct ChannelListView: View {
     }
 
     private func channels(in store: ChannelStore) -> [Channel] {
-        category == .mine ? store.myChannels : store.subscribedChannels
+        store.myChannels + store.subscribedChannels
     }
 
     @ViewBuilder
     private func channelRows(_ store: ChannelStore) -> some View {
         ForEach(channels(in: store)) { channel in
             Button {
-                path.append(category == .mine ? Route.edit(channel) : Route.subscribed(channel))
+                path.append(channel.canEdit ? Route.edit(channel) : Route.subscribed(channel))
             } label: {
-                if category == .mine {
+                if channel.canEdit {
                     ChannelCard(
                         channel: channel, run: store.latestRun(for: channel.id),
                         isPending: store.pendingChannelIDs.contains(channel.id),
@@ -432,52 +432,52 @@ struct DiscoverableChannelRow: View {
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
-
-            VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: Space.s) {
+                ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
                 Text(channel.name)
-                    .font(typography.body(14.5))
+                    .font(typography.heading(16))
                     .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                if !channel.prompt.isEmpty {
-                    Text(channel.prompt)
-                        .font(typography.footnote)
-                        .foregroundStyle(Palette.inkTertiary)
-                        .lineLimit(1)
-                }
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
-
-            Spacer(minLength: 0)
-
-            Button(action: onSubscribe) {
-                if isPending {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text(L10n.string("channel.subscribe.action", locale: locale))
-                        .font(typography.condensed(11, weight: .semibold))
-                        .foregroundStyle(Palette.canvas)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(env.appearance.accent))
-                }
+            if !channel.prompt.isEmpty {
+                Text(channel.prompt)
+                    .font(typography.body(14))
+                    .foregroundStyle(Palette.inkSecondary)
+                    .lineLimit(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.pressable)
-            .disabled(isPending)
-            .accessibilityIdentifier("channel-subscribe-\(channel.id)")
+            HStack {
+                // Publisher is not part of the current server channel contract.
+                // Do not misrepresent the owner relationship or invent a name.
+                Spacer(minLength: 0)
+                Button(action: onSubscribe) {
+                    if isPending {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text(L10n.string("channel.subscribe.action", locale: locale))
+                            .font(typography.heading(13))
+                            .foregroundStyle(Palette.canvas)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(env.appearance.accent))
+                    }
+                }
+                .buttonStyle(.pressable)
+                .disabled(isPending)
+                .accessibilityIdentifier("channel-subscribe-\(channel.id)")
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(surface)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                .strokeBorder(stroke, lineWidth: 1)
-        }
+        .frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 14)
+        .background(RoundedRectangle(cornerRadius: Radius.medium).fill(surface))
+        .overlay { RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(stroke, lineWidth: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("discover-row-\(channel.id)")
     }
+
 }
 
 // MARK: - 小徽标

@@ -44,22 +44,29 @@ final class SessionStore {
     @ObservationIgnored private let credentials: CredentialProviding
     @ObservationIgnored private let preferences: PreferencesStoring
     @ObservationIgnored private let makeClient: (URL) -> APIClient
+    @ObservationIgnored private let avatarCache: AvatarDiskCache
     /// 限流后到此时刻前禁止再提交，避免每一次重试都延长锁定。
     @ObservationIgnored private var blockedUntil: Date?
 
     init(
         credentials: CredentialProviding,
         preferences: PreferencesStoring,
-        makeClient: @escaping (URL) -> APIClient
+        makeClient: @escaping (URL) -> APIClient,
+        avatarCache: AvatarDiskCache = .shared
     ) {
         self.credentials = credentials
         self.preferences = preferences
         self.makeClient = makeClient
+        self.avatarCache = avatarCache
         self.baseURLString = preferences.baseURLString
         if let token = credentials.token(), !token.isEmpty,
            let expires = credentials.expiresAt(), expires > Date() {
             session = AuthSession(token: token, expiresAt: expires, userName: "")
             state = .signedIn
+            if let cached = avatarCache.restore(token: token, origin: resolvedBaseURL) {
+                avatarPreviewData = cached.data
+                avatarPreviewUserID = cached.userID
+            }
         } else if credentials.token()?.isEmpty == false {
             // 有 token 但已过期：清掉，回登录页。
             credentials.clearToken()
@@ -225,6 +232,7 @@ final class SessionStore {
             resetAvatarIfIdentityChanged(to: profile.id)
             self.profile = profile
             self.capabilities = capabilities
+            restoreAvatarForProfile(profile)
             if !profile.name.isEmpty {
                 // 顺手补上展示名，下次冷启动即使 /me 暂时失败也不会空行。
                 preferences.lastUserName = profile.name
@@ -312,6 +320,8 @@ final class SessionStore {
             avatarPreviewData = processed
             avatarPreviewUserID = userID
             avatarRevision = UUID().uuidString
+            avatarCache.store(data: processed, userID: userID,
+                resource: path ?? current.avatarURLPath ?? "", token: token, origin: resolvedBaseURL)
             if let path {
                 profile = UserProfile(id: current.id, name: current.name, email: current.email,
                     tier: current.tier, avatarURLPath: path, channelCount: current.channelCount)
@@ -336,6 +346,7 @@ final class SessionStore {
     }
 
     private func clearAvatarState() {
+        avatarCache.purge(userID: avatarPreviewUserID ?? profile?.id, token: session?.token, origin: resolvedBaseURL)
         avatarPreviewData = nil
         avatarPreviewUserID = nil
         avatarRevision = ""
@@ -345,6 +356,32 @@ final class SessionStore {
     private func resetAvatarIfIdentityChanged(to userID: String) {
         if let previous = profile?.id, previous != userID { clearAvatarState() }
         if let owner = avatarPreviewUserID, owner != userID { clearAvatarState() }
+    }
+
+    private func restoreAvatarForProfile(_ profile: UserProfile) {
+        guard let path = profile.avatarURLPath, !path.isEmpty else {
+            avatarCache.purge(userID: profile.id, token: session?.token, origin: resolvedBaseURL)
+            avatarPreviewData = nil
+            avatarPreviewUserID = nil
+            return
+        }
+        if avatarPreviewUserID != profile.id || avatarPreviewData == nil {
+            let cached = avatarCache.load(userID: profile.id, origin: resolvedBaseURL)
+            avatarPreviewData = cached?.data
+            avatarPreviewUserID = cached == nil ? nil : profile.id
+        }
+    }
+
+    /// Saves successful normal remote loads as well as upload results.
+    func cacheLoadedAvatar(_ data: Data, resource: URL, userID: String) {
+        guard let token = session?.token, profile?.id == userID,
+              let expected = profile?.avatarURL(baseURL: resolvedBaseURL),
+              resource.scheme == expected.scheme, resource.host == expected.host,
+              resource.path == expected.path else { return }
+        avatarCache.store(data: data, userID: userID, resource: resource.absoluteString,
+                          token: token, origin: resolvedBaseURL)
+        avatarPreviewData = data
+        avatarPreviewUserID = userID
     }
 
     /// 人机验证配置；注册页进入时取一次。
@@ -441,6 +478,7 @@ final class SessionStore {
         do {
             _ = try await makeClient(resolvedBaseURL).deleteAvatar()
             guard session?.token == token, profile?.id == userID else { return false }
+            avatarCache.purge(userID: userID, token: token, origin: resolvedBaseURL)
             avatarPreviewData = nil
             avatarPreviewUserID = nil
             avatarRevision = UUID().uuidString

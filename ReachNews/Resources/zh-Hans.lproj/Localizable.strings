@@ -356,3 +356,5 @@
 
 "account.avatar.invalidImage" = "无法读取这张图片，请选择其它图片";
 "account.avatar.compressFailed" = "图片无法压缩到上传大小，请选择其它图片";
+
+"account.avatar.removeConfirm" = "删除当前头像？";

@@ -356,3 +356,5 @@
 
 "account.avatar.invalidImage" = "This image could not be read. Choose another image.";
 "account.avatar.compressFailed" = "This image could not be reduced to the upload size. Choose another image.";
+
+"account.avatar.removeConfirm" = "Remove current photo?";

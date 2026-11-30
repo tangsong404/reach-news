@@ -82,8 +82,7 @@ struct MeView: View {
                     Button { path.append(MeDestination.saved) } label: {
                         SettingsRow(
                             title: L10n.string("me.saved", locale: locale),
-                            systemImage: "bookmark",
-                            value: env.saved.savedIDs.isEmpty ? nil : String(env.saved.savedIDs.count)
+                            systemImage: "bookmark"
                         )
                     }
                     .accessibilityIdentifier("me-saved")

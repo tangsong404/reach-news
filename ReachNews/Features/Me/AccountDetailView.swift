@@ -26,6 +26,7 @@ struct AccountDetailView: View {
     /// 轻量成功提示；nil 表示不显示。
     @State private var toast: String?
     @State private var showsSignOutConfirmation = false
+    @State private var showsRemoveAvatarConfirmation = false
 
     private var profile: ProfileStore { env.profile }
 
@@ -73,6 +74,12 @@ struct AccountDetailView: View {
             }
             Button(L10n.string("common.cancel", locale: locale), role: .cancel) {}
         }
+        .alert(L10n.string("account.avatar.removeConfirm", locale: locale), isPresented: $showsRemoveAvatarConfirmation) {
+            Button(L10n.string("account.avatar.remove", locale: locale), role: .destructive) {
+                Task { await removeAvatar() }
+            }
+            Button(L10n.string("common.cancel", locale: locale), role: .cancel) {}
+        }
         .sheet(isPresented: $showsNicknameSheet) {
             NicknameSheet(session: session, initialValue: profile.userName)
                 .presentationDetents([.medium, .large])
@@ -117,11 +124,12 @@ struct AccountDetailView: View {
                 if profile.avatarURL != nil {
                     Divider().padding(.leading, 42)
                     Button(role: .destructive) {
-                        Task { await removeAvatar() }
+                        showsRemoveAvatarConfirmation = true
                     } label: {
                         Label(L10n.string("account.avatar.remove", locale: locale), systemImage: "trash")
                             .font(typography.body(17))
-                            .frame(minHeight: 44)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("account-avatar-remove")
                     .buttonStyle(.pressable)
@@ -258,41 +266,6 @@ struct AccountDetailView: View {
 // MARK: - 头像视图
 
 /// 圆形头像：有 url 时异步加载，失败或没有时显示缺省图形。
-struct AvatarView: View {
-    let url: URL?
-    var size: CGFloat = 46
-    var previewData: Data? = nil
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Palette.paper)
-            if let previewData, let image = UIImage(data: previewData) {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else if let url {
-                AsyncImage(url: url) { phase in
-                    if case let .success(image) = phase {
-                        image.resizable().scaledToFill()
-                    } else {
-                        glyph
-                    }
-                }
-            } else {
-                glyph
-            }
-        }
-        .frame(width: size, height: size)
-        .overlay { Circle().strokeBorder(Palette.line, lineWidth: 1) }
-        .clipShape(Circle())
-        .accessibilityHidden(true)
-    }
-
-    private var glyph: some View {
-        Image(systemName: "person.fill")
-            .font(.system(size: size * 0.42, weight: .regular))
-            .foregroundStyle(Palette.inkTertiary)
-    }
-}
-
 // MARK: - 套餐标签
 //
 // 胶囊底 + 小字：admin 紫、ultra 金、free 中性灰。
@@ -309,10 +282,10 @@ struct TierBadge: View {
                 Color(light: 0x6A4FA0, dark: 0xA98FD8).opacity(0.16),
                 Color(light: 0x6A4FA0, dark: 0xC3B0EE)
             )
-        case "ultra":
+        case "pro", "ultra":
             return (
-                Color(light: 0xB08615, dark: 0xD8B75C).opacity(0.18),
-                Color(light: 0x8A6A0F, dark: 0xEBD08D)
+                Color(light: 0xF7DC98, dark: 0x664911),
+                Color(light: 0x6B4500, dark: 0xFFE09A)
             )
         default:
             return (Palette.chip, Palette.inkSecondary)
@@ -328,6 +301,9 @@ struct TierBadge: View {
             .background(
                 Capsule().fill(colors.background)
             )
+            .overlay {
+                Capsule().strokeBorder(colors.foreground.opacity(0.45), lineWidth: 0.75)
+            }
             .accessibilityIdentifier("account-tier-badge")
     }
 }
