@@ -45,8 +45,13 @@ final class AvatarImageTests: XCTestCase {
     @MainActor
     func testUploadPublishesPreviewAndRefreshesSameURLRevision() async throws {
         let credentials = InMemoryCredentials(token: "fixture", expiresAt: Date.distantFuture)
+        var uploadCount = 0
         let transport = StubTransport { request in
             if request.httpMethod == "POST" {
+                uploadCount += 1
+                if uploadCount > 2 {
+                    return (413, Data("{\"error\":{\"code\":\"avatar_too_large\",\"message\":\"服务端拒绝此图片\"}}".utf8))
+                }
                 XCTAssertEqual(request.url?.path, "/api/v1/me/avatar")
                 let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
                 XCTAssertTrue(body.contains("filename=\"avatar.jpg\""))
@@ -70,6 +75,17 @@ final class AvatarImageTests: XCTestCase {
         let secondOK = await session.uploadAvatar(imageData: imageData(width: 120, height: 100))
         XCTAssertTrue(secondOK)
         XCTAssertNotEqual(session.avatarRevision, revision)
+        let lastPreview = session.avatarPreviewData
+        let lastRevision = session.avatarRevision
+        let rejected = await session.uploadAvatar(imageData: imageData(width: 140, height: 100))
+        XCTAssertFalse(rejected)
+        XCTAssertEqual(session.avatarPreviewData, lastPreview, "A rejected upload must keep the previously successful avatar")
+        XCTAssertEqual(session.avatarRevision, lastRevision)
+        XCTAssertEqual(session.avatarUploadError, "服务端拒绝此图片")
+        let invalid = await session.uploadAvatar(imageData: Data([0, 1, 2]))
+        XCTAssertFalse(invalid)
+        XCTAssertEqual(uploadCount, 3, "Invalid source must fail before any HTTP upload")
+        XCTAssertEqual(session.avatarPreviewData, lastPreview)
         session.handleUnauthorized()
         XCTAssertNil(session.avatarPreviewData)
         XCTAssertEqual(session.avatarRevision, "")
