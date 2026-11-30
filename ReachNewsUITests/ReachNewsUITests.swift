@@ -161,6 +161,41 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("collector-create-binding")
     }
 
+    func testLoginBrandAndAccountHint() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-ui-testing", "-ui-login", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let brand = element("connection-brand", in: app)
+        XCTAssertTrue(brand.waitForExistence(timeout: 10))
+        XCTAssertEqual(brand.frame.midX, app.frame.midX, accuracy: 8)
+        XCTAssertTrue(app.textFields["login-username"].exists)
+        XCTAssertTrue(app.staticTexts["Username or email"].exists)
+        screenshot("login-brand-centered")
+    }
+
+    func testSavedChannelNameWithoutFeedPayloadName() throws {
+        let app = launch()
+        app.tabBars.buttons["我的"].tap()
+        element("me-saved", in: app).tap()
+        XCTAssertTrue(element("saved-list", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["离线测试频道"].waitForExistence(timeout: 10))
+        screenshot("saved-resolved-channel")
+    }
+
+    func testChannelCategoriesAndNoInternalStatusCopy() throws {
+        let app = launch()
+        app.tabBars.buttons["频道"].tap()
+        XCTAssertTrue(element("channels-category-picker", in: app).waitForExistence(timeout: 10))
+        app.segmentedControls.buttons["已订阅"].tap()
+        screenshot("channels-subscribed-category")
+        app.segmentedControls.buttons["发现"].tap()
+        screenshot("channels-discover-category")
+        XCTAssertFalse(app.staticTexts["Bind an approved collection Skill"].exists)
+        XCTAssertFalse(app.staticTexts["No brief this run"].exists)
+        app.segmentedControls.buttons["我的"].tap()
+        screenshot("channels-mine-category")
+    }
+
     func testAccountCardHitRegions() throws {
         let app = launch()
         app.tabBars.buttons["我的"].tap()

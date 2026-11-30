@@ -23,6 +23,12 @@ final class SessionStore {
     /// 当前用户资料。冷启动恢复会话后由 `refreshProfile()` 填充。
     /// 退出登录时必须清空，否则换账号会看到上一个账号的头部信息。
     private(set) var profile: UserProfile?
+    /// Only published after a successful server upload; cleared on identity changes.
+    private(set) var avatarPreviewData: Data?
+    private(set) var avatarRevision = ""
+    private(set) var avatarUploadError: String?
+    private var avatarPreviewUserID: String?
+
     /// 档位能力：界面据此决定是否显示追问入口、频道上限提示等。
     private(set) var capabilities: UserCapabilities = .unknown
     /// 资料是否正在拉取；界面据此显示占位而不是空行。
@@ -124,6 +130,8 @@ final class SessionStore {
             let resolvedName = newSession.userName.isEmpty ? name : newSession.userName
             // 只记展示名，不碰凭证；冷启动恢复会话时头部靠它显示用户名。
             preferences.lastUserName = resolvedName
+            clearAvatarState()
+            profile = nil
             session = AuthSession(
                 token: newSession.token,
                 expiresAt: newSession.expiresAt,
@@ -195,6 +203,7 @@ final class SessionStore {
 
     /// 仅供测试注入资料：生产路径只通过 `refreshProfile()` 与注册写入。
     func applyProfileForTesting(_ profile: UserProfile, capabilities: UserCapabilities? = nil) {
+        resetAvatarIfIdentityChanged(to: profile.id)
         self.profile = profile
         if let capabilities { self.capabilities = capabilities }
         if !profile.name.isEmpty { preferences.lastUserName = profile.name }
@@ -205,13 +214,15 @@ final class SessionStore {
     /// 失败不改变登录状态：离线时头部显示占位，比把用户踢回登录页更合理。
     /// 401 例外——凭证真的失效时仍按既有规则退回登录页。
     func refreshProfile() async {
-        guard session != nil else { return }
+        guard let token = session?.token else { return }
         isRefreshingProfile = true
         defer { isRefreshingProfile = false }
 
         let client = makeClient(resolvedBaseURL)
         do {
             let (profile, capabilities) = try await client.me()
+            guard session?.token == token else { return }
+            resetAvatarIfIdentityChanged(to: profile.id)
             self.profile = profile
             self.capabilities = capabilities
             if !profile.name.isEmpty {
@@ -272,6 +283,7 @@ final class SessionStore {
                     expiresAt: newSession.expiresAt,
                     userName: profile.name
                 )
+                clearAvatarState()
                 self.profile = profile
                 self.capabilities = capabilities
                 state = .signedIn
@@ -284,18 +296,55 @@ final class SessionStore {
         }
     }
 
-    /// 上传头像并刷新资料。
+    /// Process off the main actor, then publish the exact uploaded image immediately.
     @discardableResult
     func uploadAvatar(imageData: Data) async -> Bool {
-        guard session != nil else { return false }
+        guard let token = session?.token, let userID = profile?.id else { return false }
+        avatarUploadError = nil
         let client = makeClient(resolvedBaseURL)
         do {
-            _ = try await client.uploadAvatar(imageData: imageData)
+            let processed = try await Task.detached(priority: .userInitiated) {
+                try AvatarImageProcessor.process(imageData)
+            }.value
+            guard session?.token == token, profile?.id == userID else { return false }
+            let path = try await client.uploadAvatar(imageData: processed, filename: "avatar.jpg", mimeType: "image/jpeg")
+            guard session?.token == token, let current = profile, current.id == userID else { return false }
+            avatarPreviewData = processed
+            avatarPreviewUserID = userID
+            avatarRevision = UUID().uuidString
+            if let path {
+                profile = UserProfile(id: current.id, name: current.name, email: current.email,
+                    tier: current.tier, avatarURLPath: path, channelCount: current.channelCount)
+            }
             await refreshProfile()
             return true
+        } catch let failure as AvatarImageProcessor.Failure {
+            guard session?.token == token, profile?.id == userID else { return false }
+            avatarUploadError = L10n.string(failure.messageKey, locale: avatarLocale)
+        } catch let error as APIError {
+            guard session?.token == token, profile?.id == userID else { return false }
+            avatarUploadError = error.detailText ?? L10n.string(error.messageKey, locale: avatarLocale)
         } catch {
-            return false
+            guard session?.token == token, profile?.id == userID else { return false }
+            avatarUploadError = error.localizedDescription
         }
+        return false
+    }
+
+    private var avatarLocale: Locale {
+        (LanguagePreference(rawValue: preferences.languagePreference) ?? .system).locale
+    }
+
+    private func clearAvatarState() {
+        avatarPreviewData = nil
+        avatarPreviewUserID = nil
+        avatarRevision = ""
+        avatarUploadError = nil
+    }
+
+    private func resetAvatarIfIdentityChanged(to userID: String) {
+        if let previous = profile?.id, previous != userID { clearAvatarState() }
+        if let owner = avatarPreviewUserID, owner != userID { clearAvatarState() }
     }
 
     /// 人机验证配置；注册页进入时取一次。
@@ -388,9 +437,17 @@ final class SessionStore {
     /// 删除头像（幂等）。
     @discardableResult
     func deleteAvatar() async -> Bool {
-        guard session != nil else { return false }
+        guard let token = session?.token, let userID = profile?.id else { return false }
         do {
             _ = try await makeClient(resolvedBaseURL).deleteAvatar()
+            guard session?.token == token, profile?.id == userID else { return false }
+            avatarPreviewData = nil
+            avatarPreviewUserID = nil
+            avatarRevision = UUID().uuidString
+            if let current = profile {
+                profile = UserProfile(id: current.id, name: current.name, email: current.email,
+                    tier: current.tier, avatarURLPath: nil, channelCount: current.channelCount)
+            }
             await refreshProfile()
             return true
         } catch {
@@ -411,6 +468,7 @@ final class SessionStore {
 
     private func clearSession() {
         credentials.clearToken()
+        clearAvatarState()
         session = nil
         // 资料与能力跟着会话走：留着会让下一个账号看到上一个账号的头部。
         profile = nil

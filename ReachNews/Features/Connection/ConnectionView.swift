@@ -24,6 +24,7 @@ struct ConnectionView: View {
     }
 
     var body: some View {
+        GeometryReader { geometry in
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 header
@@ -104,8 +105,9 @@ struct ConnectionView: View {
             }
             .padding(.horizontal, Space.xl)
             .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity, minHeight: 520, alignment: .center)
+            .frame(maxWidth: .infinity, minHeight: max(0, geometry.size.height - 44), alignment: .center)
             .padding(.vertical, Space.xl)
+        }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
         .navigationBarTitleDisplayMode(.inline)
@@ -166,12 +168,14 @@ struct ConnectionView: View {
     /// 品牌区：图形 + 字标。
     /// 只保留品牌本身，不再有 "Connect to Reach News" 这类解释性副标题。
     private var header: some View {
-        HStack(spacing: Space.s) {
-            BrandMark(size: 30)
+        VStack(spacing: 16) {
+            BrandMark(size: 72)
             Text("Reach News")
-                .font(typography.heading(19))
+                .font(typography.title(32))
                 .foregroundStyle(Palette.ink)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 12)
         .accessibilityIdentifier("connection-brand")
     }
 }

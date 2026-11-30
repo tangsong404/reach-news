@@ -15,6 +15,7 @@ import Observation
 final class SavedFeedStore {
     /// 已取回的日报，按 id 索引。
     private(set) var briefsByID: [String: Brief] = [:]
+    private(set) var channelNames: [String: String] = [:]
     /// 正在取回的 id。
     private(set) var loadingIDs: Set<String> = []
     /// 取回失败的 id，界面据此给出逐条重试。
@@ -31,6 +32,11 @@ final class SavedFeedStore {
     /// 当前收藏的日报，按发布时间倒序；只返回已取回的那些。
     func briefs(for ids: Set<String>) -> [Brief] {
         ids.compactMap { briefsByID[$0] }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    func channelName(for brief: Brief, locale: Locale) -> String {
+        if let name = brief.channelName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return name }
+        return channelNames[brief.channelID] ?? L10n.string("channel.unknown", locale: locale)
     }
 
     func isLoading(_ id: String) -> Bool { loadingIDs.contains(id) }
@@ -86,6 +92,16 @@ final class SavedFeedStore {
             let brief = try await client.brief(id: id)
             briefsByID[id] = brief
             failedIDs.remove(id)
+            if let name = brief.channelName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                channelNames[brief.channelID] = name
+            } else if channelNames[brief.channelID] == nil {
+                do {
+                    let channel = try await client.channel(id: brief.channelID)
+                    channelNames[brief.channelID] = channel.name
+                } catch {
+                    // Name resolution failure must not hide an otherwise readable saved brief.
+                }
+            }
         } catch {
             failedIDs.insert(id)
         }

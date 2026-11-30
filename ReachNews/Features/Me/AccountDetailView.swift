@@ -105,7 +105,7 @@ struct AccountDetailView: View {
                             .foregroundStyle(Palette.ink)
                         Spacer(minLength: 8)
                         if isUploadingAvatar { ProgressView() }
-                        AvatarView(url: profile.avatarURL, size: 56)
+                        AvatarView(url: profile.avatarURL, size: 56, previewData: profile.avatarPreviewData)
                     }
                     .frame(minHeight: 64)
                     .contentShape(Rectangle())
@@ -166,7 +166,7 @@ struct AccountDetailView: View {
         }
         let ok = await session.uploadAvatar(imageData: data)
         if !ok {
-            avatarError = L10n.string("account.avatar.failed", locale: locale)
+            avatarError = session.avatarUploadError ?? L10n.string("account.avatar.failed", locale: locale)
         }
     }
 
@@ -261,11 +261,14 @@ struct AccountDetailView: View {
 struct AvatarView: View {
     let url: URL?
     var size: CGFloat = 46
+    var previewData: Data? = nil
 
     var body: some View {
         ZStack {
             Circle().fill(Palette.paper)
-            if let url {
+            if let previewData, let image = UIImage(data: previewData) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if let url {
                 AsyncImage(url: url) { phase in
                     if case let .success(image) = phase {
                         image.resizable().scaledToFill()

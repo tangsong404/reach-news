@@ -37,6 +37,23 @@ final class SavedFeedTests: XCTestCase {
     }
 
     @MainActor
+    func testMissingChannelNameFetchesChannelWithoutFeed() async throws {
+        let transport = StubTransport { request in
+            if request.url?.path.hasSuffix("/channels/ch1") == true {
+                return (200, Data("{\"id\":\"ch1\",\"name\":\"补取频道\"}".utf8))
+            }
+            let json = self.briefJSON(id: "b1", title: "收藏")
+                .replacingOccurrences(of: "\"channelName\":\"频道\",", with: "")
+            return (200, Data(json.utf8))
+        }
+        let store = SavedFeedStore(client: TestClient.make(transport: transport))
+        await store.load(ids: ["b1"])
+        let brief = try XCTUnwrap(store.briefs(for: ["b1"]).first)
+        XCTAssertEqual(store.channelName(for: brief, locale: Locale(identifier: "zh-Hans")), "补取频道")
+        XCTAssertTrue(transport.recorded.contains { $0.url.path.hasSuffix("/channels/ch1") })
+    }
+
+    @MainActor
     func testOneFailureDoesNotHideOthers() async {
         let transport = StubTransport { request in
             let path = request.url?.path ?? ""

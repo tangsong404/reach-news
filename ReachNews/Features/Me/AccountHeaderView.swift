@@ -17,7 +17,7 @@ struct AccountHeaderView: View {
 
     var body: some View {
         HStack(spacing: Space.m) {
-            AvatarView(url: profile.avatarURL, size: avatarSize)
+            AvatarView(url: profile.avatarURL, size: avatarSize, previewData: profile.avatarPreviewData)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(profile.userName)

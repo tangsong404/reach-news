@@ -40,7 +40,7 @@
 "channelEdit.color" = "标识色";
 "channelEdit.connectors" = "采集来源";
 "channelEdit.connectors.emptyWarning" = "未选择连接器，启用后运行将不会产出日报。";
-"channelEdit.connectors.none" = "选择连接器";
+"channelEdit.connectors.none" = "选择采集来源";
 "channelEdit.connectors.someSelected" = "已选 %d 个";
 "channelEdit.delete" = "删除频道";
 "channelEdit.delete.busy" = "该频道有运行未结束，请等待结束后再删除。";
@@ -136,8 +136,8 @@
 "login.throttled.detail" = "同一账号 5 分钟内失败过多会暂时锁定，此时即使密码正确也会被拒绝。";
 "login.throttled.title" = "尝试次数过多";
 "login.throttled.wait" = "请等待 %d 秒后再试。期间不会自动重试，以免延长锁定。";
-"login.username.heading" = "账号";
-"login.username.placeholder" = "管理员分配的用户名";
+"login.username.heading" = "用户名或邮箱";
+"login.username.placeholder" = "用户名或邮箱";
 "me.connection" = "连接信息";
 "me.preferences" = "外观与阅读";
 "me.saved" = "收藏";
@@ -343,8 +343,16 @@
 "collector.unavailable" = "采集来源不可用";
 "collector.required" = "启用前请选择可用采集来源";
 "collector.enable" = "启用频道";
-"collector.bindingRequired" = "需绑定已批准采集 Skill";
+"collector.bindingRequired" = "请选择采集来源";
 
 "error.collectorMigrationRequired" = "采集配置已更新，请重新选择采集来源";
 "error.collectorSkillRequired" = "启用前请选择可用采集来源";
 "error.invalidCollectorSkill" = "所选采集来源不可用，请重新选择";
+
+"channel.category.mine" = "我的";
+"channel.category.subscribed" = "已订阅";
+"channel.category.discover" = "发现";
+"channel.category.empty" = "暂无频道";
+
+"account.avatar.invalidImage" = "无法读取这张图片，请选择其它图片";
+"account.avatar.compressFailed" = "图片无法压缩到上传大小，请选择其它图片";

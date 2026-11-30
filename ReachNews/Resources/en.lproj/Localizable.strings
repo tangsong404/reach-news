@@ -40,7 +40,7 @@
 "channelEdit.color" = "Color";
 "channelEdit.connectors" = "Collection Sources";
 "channelEdit.connectors.emptyWarning" = "No connectors selected — runs won't produce a brief.";
-"channelEdit.connectors.none" = "Choose connectors";
+"channelEdit.connectors.none" = "Choose collection sources";
 "channelEdit.connectors.someSelected" = "%d selected";
 "channelEdit.delete" = "Delete channel";
 "channelEdit.delete.busy" = "This channel has a run in progress; wait for it to finish before deleting.";
@@ -136,8 +136,8 @@
 "login.throttled.detail" = "Too many failures for this account within 5 minutes locks it briefly; even a correct password is rejected during that window.";
 "login.throttled.title" = "Too many attempts";
 "login.throttled.wait" = "Try again in %d seconds. No automatic retry happens, so the lock does not extend.";
-"login.username.heading" = "Username";
-"login.username.placeholder" = "Username from your administrator";
+"login.username.heading" = "Username or email";
+"login.username.placeholder" = "Username or email";
 "me.connection" = "Connection";
 "me.preferences" = "Appearance & Reading";
 "me.saved" = "Saved";
@@ -343,8 +343,16 @@
 "collector.unavailable" = "Collection source unavailable";
 "collector.required" = "Choose an available source before enabling";
 "collector.enable" = "Enable Channel";
-"collector.bindingRequired" = "Bind an approved collection Skill";
+"collector.bindingRequired" = "Choose a collection source";
 
 "error.collectorMigrationRequired" = "Collection settings changed. Select collection sources again.";
 "error.collectorSkillRequired" = "Choose an available collection source before enabling.";
 "error.invalidCollectorSkill" = "A selected collection source is unavailable. Select another source.";
+
+"channel.category.mine" = "Mine";
+"channel.category.subscribed" = "Subscribed";
+"channel.category.discover" = "Discover";
+"channel.category.empty" = "No channels here";
+
+"account.avatar.invalidImage" = "This image could not be read. Choose another image.";
+"account.avatar.compressFailed" = "This image could not be reduced to the upload size. Choose another image.";

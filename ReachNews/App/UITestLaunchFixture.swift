@@ -26,7 +26,7 @@ enum UITestLaunchFixture {
 }
 
 private final class UITestCredentials: CredentialProviding {
-    private var value: String? = "non-secret-ui-fixture-token"
+    private var value: String? = ProcessInfo.processInfo.arguments.contains("-ui-login") ? nil : "non-secret-ui-fixture-token"
     private var expiry = Date.distantFuture
     func token() -> String? { value }
     func store(token: String) throws { value = token }
@@ -48,7 +48,7 @@ private final class UITestPreferences: PreferencesStoring {
 }
 
 private final class UITestSavedBriefs: SavedBriefsStoring {
-    private(set) var savedBriefIDs = Set<String>()
+    private(set) var savedBriefIDs: Set<String> = ["ui-fixture-brief"]
     func toggle(_ briefID: String) -> Set<String> {
         if !savedBriefIDs.insert(briefID).inserted { savedBriefIDs.remove(briefID) }
         return savedBriefIDs
@@ -86,7 +86,11 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
         case "/api/v1/briefs":
             payload = ["items": [Self.brief], "nextCursor": NSNull()]
         case "/api/v1/briefs/ui-fixture-brief":
-            payload = Self.brief
+            var saved = Self.brief
+            saved.removeValue(forKey: "channelName")
+            payload = saved
+        case "/api/v1/channels/ui-fixture-channel":
+            payload = Self.channel
         case "/api/v1/cursor":
             payload = ["briefs": [], "channels": []]
         case "/api/v1/collector-skills":

@@ -56,8 +56,17 @@ final class ProfileStore {
 
     /// 是否有真实头像可加载。
     var avatarURL: URL? {
-        session.profile?.avatarURL(baseURL: session.resolvedBaseURL)
+        guard let url = session.profile?.avatarURL(baseURL: session.resolvedBaseURL) else { return nil }
+        guard !session.avatarRevision.isEmpty,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        var query = components.queryItems ?? []
+        query.removeAll { $0.name == "avatarRevision" }
+        query.append(URLQueryItem(name: "avatarRevision", value: session.avatarRevision))
+        components.queryItems = query
+        return components.url
     }
+
+    var avatarPreviewData: Data? { session.avatarPreviewData }
 
     /// 资料是否还没就绪；界面据此决定是否显示加载态。
     var isResolving: Bool {

@@ -283,7 +283,7 @@ struct SavedBriefsView: View {
             }
             HStack(spacing: 7) {
                 ChannelDot(channelID: brief.channelID, colorIndex: env.channelColors.colorIndex(for: brief.channelID))
-                Text(brief.channelName ?? "")
+                Text(env.savedFeed.channelName(for: brief, locale: locale))
                     .font(typography.label(13))
                     .foregroundStyle(Palette.inkSecondary)
                 DotSeparator()
