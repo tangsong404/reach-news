@@ -343,6 +343,8 @@
 "collector.unavailable" = "采集来源不可用";
 "collector.required" = "启用前请选择可用采集来源";
 "collector.enable" = "启用频道";
+"channel.action.enable" = "启用";
+"channel.action.disable" = "关闭";
 "collector.bindingRequired" = "请选择采集来源";
 
 "error.collectorMigrationRequired" = "采集配置已更新，请重新选择采集来源";

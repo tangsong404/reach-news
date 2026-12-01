@@ -343,6 +343,8 @@
 "collector.unavailable" = "Collection source unavailable";
 "collector.required" = "Choose an available source before enabling";
 "collector.enable" = "Enable Channel";
+"channel.action.enable" = "Enable";
+"channel.action.disable" = "Disable";
 "collector.bindingRequired" = "Choose a collection source";
 
 "error.collectorMigrationRequired" = "Collection settings changed. Select collection sources again.";

@@ -158,8 +158,7 @@ final class ChannelSubscriptionTests: XCTestCase {
         let subscribed = await store.subscribe("chn_public_other", colorIndex: 1)
 
         XCTAssertNotNil(subscribed)
-        XCTAssertEqual(store.discoverableChannels.map(\.id), ["chn_public_other"])
-        XCTAssertEqual(store.discoverableChannels.first?.subscribed, true)
+        XCTAssertTrue(store.discoverableChannels.isEmpty)
         XCTAssertEqual(Set(store.subscribedChannels.map(\.id)), ["chn_sub", "chn_public_other"])
     }
 
@@ -285,15 +284,30 @@ final class ChannelSubscriptionTests: XCTestCase {
         XCTAssertEqual(json.keys.sorted(), ["color"])
     }
 
+    func testMineOnlyMovesOwnDisabledChannelsToBottom() async throws {
+        let transport = StubTransport(json: Self.defaultPayload())
+        let store = ChannelStore(client: TestClient.make(transport: transport))
+        await store.load()
+        var own = try XCTUnwrap(store.myChannels.first)
+        var subscribed = try XCTUnwrap(store.subscribedChannels.first)
+        own.enabled = false
+        subscribed.enabled = false
+        store.replace(own)
+        store.replace(subscribed)
+        XCTAssertEqual(store.mineChannels.map(\.id), ["chn_sub", "chn_mine"])
+        own.enabled = true
+        store.replace(own)
+        XCTAssertEqual(store.mineChannels.map(\.id), ["chn_mine", "chn_sub"])
+    }
+
     // MARK: 取消订阅
 
-    func testDiscoverKeepsSubscribedPublicChannelsAndExcludesOwn() async throws {
+    func testDiscoverExcludesSubscribedAndOwnPublicChannels() async throws {
         let ownPublic = Self.forkedChannelJSON().replacingOccurrences(of: "\"published\":false", with: "\"published\":true")
         let payload = "{\"items\":[\(Self.subscribedChannelJSON(id: "chn_sub")),\(ownPublic)],\"nextCursor\":null}"
         let store = ChannelStore(client: TestClient.make(transport: StubTransport(json: payload)))
         await store.load()
-        XCTAssertEqual(store.discoverableChannels.map(\.id), ["chn_sub"])
-        XCTAssertEqual(store.discoverableChannels.first?.subscribed, true)
+        XCTAssertTrue(store.discoverableChannels.isEmpty)
     }
 
     func testFailedUnsubscribeKeepsBothSurfacesSubscribed() async throws {
@@ -308,7 +322,7 @@ final class ChannelSubscriptionTests: XCTestCase {
         let removed = await store.unsubscribe("chn_sub")
         XCTAssertFalse(removed)
         XCTAssertEqual(store.subscribedChannels.first?.subscribed, true)
-        XCTAssertEqual(store.discoverableChannels.first { $0.id == "chn_sub" }?.subscribed, true)
+        XCTAssertFalse(store.discoverableChannels.contains { $0.id == "chn_sub" })
         XCTAssertNotNil(store.discoverError)
         XCTAssertEqual(transport.recorded.filter { $0.method == "DELETE" }.count, 1)
     }

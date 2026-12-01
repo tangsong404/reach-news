@@ -67,6 +67,19 @@ private final class UITestChannelColors: ChannelColorStoring {
 private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
     private let lock = NSLock()
     private var isPublicSubscribed = false
+    private var ownEnabled = true
+    private var ownChannel: [String: Any] {
+        lock.lock()
+        defer { lock.unlock() }
+        var channel = Self.channel
+        channel["enabled"] = ownEnabled
+        return channel
+    }
+    private func updateOwnEnabled(_ value: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        ownEnabled = value
+    }
     private var publicSubscribed: Bool {
         lock.lock()
         defer { lock.unlock() }
@@ -114,9 +127,9 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
             subscribed["subscribed"] = true
             subscribed["published"] = true
             let publicChannel = Self.publicChannel(subscribed: publicSubscribed)
-            var ownPublic = Self.channel
+            var ownPublic = ownChannel
             ownPublic["published"] = true
-            let mine = publicSubscribed ? [Self.channel, subscribed, publicChannel] : [Self.channel, subscribed]
+            let mine = publicSubscribed ? [ownChannel, subscribed, publicChannel] : [ownChannel, subscribed]
             payload = ["items": discover ? [publicChannel, subscribed, ownPublic] : mine, "nextCursor": NSNull()]
         case "/api/v1/channels/ui-discover-channel/subscribe":
             guard request.httpMethod == "POST" || request.httpMethod == "DELETE" else { throw URLError(.unsupportedURL) }
@@ -131,7 +144,12 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
             saved.removeValue(forKey: "channelName")
             payload = saved
         case "/api/v1/channels/ui-fixture-channel":
-            payload = Self.channel
+            if request.httpMethod == "PATCH", let body = request.httpBody,
+               let fields = try JSONSerialization.jsonObject(with: body) as? [String: Any],
+               let enabled = fields["enabled"] as? Bool {
+                updateOwnEnabled(enabled)
+            }
+            payload = ownChannel
         case "/api/v1/cursor":
             payload = ["briefs": [], "channels": []]
         case "/api/v1/collector-skills":

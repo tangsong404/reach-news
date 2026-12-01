@@ -87,10 +87,6 @@ struct ChannelCreateSheet: View {
                         }
                     }
 
-                    Toggle(L10n.string("collector.enable", locale: locale), isOn: $enabled)
-                        .font(typography.body(15))
-                        .accessibilityIdentifier("channel-create-enabled")
-
                     field(titleKey: "collector.sources") {
                         connectorSummary
                     }
@@ -103,6 +99,9 @@ struct ChannelCreateSheet: View {
                     field(titleKey: "channelEdit.color") {
                         colorPicker
                     }
+                    Toggle(L10n.string("collector.enable", locale: locale), isOn: $enabled)
+                        .font(typography.body(15))
+                        .accessibilityIdentifier("channel-create-enabled")
                 }
                 .padding(.horizontal, Space.l)
                 .padding(.top, Space.l)

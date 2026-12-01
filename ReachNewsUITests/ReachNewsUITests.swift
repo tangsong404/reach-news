@@ -207,6 +207,33 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("channels-mine-category")
     }
 
+    func testOwnChannelFooterAndImmediateMenuTogglePreserveDraft() throws {
+        let app = launch()
+        app.tabBars.buttons["频道"].tap()
+        let toggle = app.buttons["channel-toggle-ui-fixture-channel"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.label, "关闭")
+        toggle.tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "channel-toggle-ui-fixture-channel").matching(NSPredicate(format: "label == %@", "启用")).firstMatch.waitForExistence(timeout: 10))
+        let own = app.buttons["channel-open-ui-fixture-channel"]
+        let subscribed = app.buttons["channel-open-ui-subscribed-channel"]
+        XCTAssertGreaterThan(own.frame.minY, subscribed.frame.minY)
+        screenshot("mine-own-disabled-bottom")
+        own.tap()
+        XCTAssertTrue(element("channel-edit-view", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(element("channel-edit-enabled", in: app).exists)
+        let name = app.textFields["channel-edit-name"]
+        name.tap()
+        name.typeText(" draft")
+        element("channel-edit-menu", in: app).tap()
+        app.buttons["启用"].firstMatch.tap()
+        XCTAssertTrue(element("channel-edit-view", in: app).exists)
+        XCTAssertTrue((name.value as? String)?.contains("draft") == true)
+        element("channel-edit-menu", in: app).tap()
+        XCTAssertTrue(app.buttons["关闭"].waitForExistence(timeout: 10))
+        screenshot("channel-edit-enable-menu")
+    }
+
     func testChannelEditAndSubscribedSourcePreviews() throws {
         let app = launch()
         app.tabBars.buttons["频道"].tap()
@@ -243,7 +270,7 @@ final class ReachNewsUITests: XCTestCase {
         element("feed-row-ui-fixture-brief", in: app).tap()
         let sources = element("brief-connectors", in: app)
         XCTAssertTrue(sources.waitForExistence(timeout: 10))
-        XCTAssertLessThan(sources.frame.width, 120, "At most four overlapping 32pt icons are exposed")
+        XCTAssertLessThanOrEqual(sources.frame.width, 74, "Four overlapping 22pt icons must remain compact")
         screenshot("brief-connectors-stacked")
         sources.tap()
         XCTAssertTrue(element("connector-source-list", in: app).waitForExistence(timeout: 5))
@@ -254,7 +281,7 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(element("brief-detail", in: app).exists)
     }
 
-    func testDiscoverRetainsSubscriptionAndConfirmsUnsubscribe() throws {
+    func testDiscoverHidesSubscriptionAndMineConfirmsUnsubscribe() throws {
         let app = launch()
         app.tabBars.buttons["频道"].tap()
         app.segmentedControls.buttons["发现"].tap()
@@ -262,20 +289,19 @@ final class ReachNewsUITests: XCTestCase {
         let subscribe = element(identifier, in: app)
         XCTAssertTrue(subscribe.waitForExistence(timeout: 10))
         subscribe.tap()
-        let unsubscribe = app.buttons.matching(identifier: identifier).matching(NSPredicate(format: "label == %@", "取消订阅")).firstMatch
-        XCTAssertTrue(unsubscribe.waitForExistence(timeout: 10))
-        XCTAssertTrue(element("discover-row-ui-discover-channel", in: app).exists)
+        XCTAssertTrue(element("discover-row-ui-discover-channel", in: app).waitForNonExistence(timeout: 10))
         app.segmentedControls.buttons["我的"].tap()
-        XCTAssertTrue(app.staticTexts["发现测试频道"].waitForExistence(timeout: 5))
-        app.segmentedControls.buttons["发现"].tap()
-        XCTAssertTrue(unsubscribe.waitForExistence(timeout: 5))
+        let unsubscribe = app.buttons["channel-unsubscribe-ui-discover-channel"]
+        XCTAssertTrue(unsubscribe.waitForExistence(timeout: 10))
         unsubscribe.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
         app.alerts.buttons["取消"].tap()
         XCTAssertTrue(unsubscribe.exists)
-        screenshot("discover-subscribed-retained")
+        screenshot("mine-unsubscribe-action")
         unsubscribe.tap()
         app.alerts.buttons["取消订阅"].tap()
+        XCTAssertTrue(unsubscribe.waitForNonExistence(timeout: 10))
+        app.segmentedControls.buttons["发现"].tap()
         let resubscribe = app.buttons.matching(identifier: identifier).matching(NSPredicate(format: "label == %@", "订阅")).firstMatch
         XCTAssertTrue(resubscribe.waitForExistence(timeout: 10))
         XCTAssertTrue(element("discover-row-ui-discover-channel", in: app).exists)

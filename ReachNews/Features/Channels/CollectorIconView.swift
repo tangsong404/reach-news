@@ -6,6 +6,7 @@ import WebKit
 struct CollectorIconView: View {
     let iconURLPath: String?
     let origin: URL
+    var size: CGFloat = 18
     @State private var svgData: Data?
 
     private var resourceURL: URL? {
@@ -16,32 +17,24 @@ struct CollectorIconView: View {
         ZStack {
             if svgData == nil {
                 Image(systemName: "square.stack.3d.up")
-                    .font(.system(size: 17)).foregroundStyle(Palette.inkSecondary)
+                    .font(.system(size: size * 0.65)).foregroundStyle(Palette.inkSecondary)
             }
             if let svgData {
                 IsolatedSVGImage(data: svgData) { self.svgData = nil }
                     .allowsHitTesting(false)
             }
         }
-        .frame(width: 26, height: 26)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
         .task(id: resourceURL) {
             svgData = nil
             guard let resourceURL else { return }
-            do {
-                var request = URLRequest(url: resourceURL, cachePolicy: .reloadRevalidatingCacheData)
-                request.timeoutInterval = 15
-                // No credentials/session cookies: public display asset only.
-                let configuration = URLSessionConfiguration.ephemeral
-                configuration.httpCookieStorage = nil
-                let session = URLSession(configuration: configuration, delegate: NoIconRedirects(), delegateQueue: nil)
-                defer { session.invalidateAndCancel() }
-                let (data, response) = try await session.data(for: request)
-                guard !Task.isCancelled, let http = response as? HTTPURLResponse,
-                      http.statusCode == 200, response.mimeType == "image/svg+xml",
-                      CollectorIconValidation.isValidSVG(data) else { return }
-                svgData = data
-            } catch { /* Nil/error/404 remains the system-symbol fallback. */ }
+            let cached = await CollectorIconCache.shared.cachedData(for: resourceURL)
+            guard !Task.isCancelled else { return }
+            svgData = cached
+            let refreshed = await CollectorIconCache.shared.data(for: resourceURL)
+            guard !Task.isCancelled else { return }
+            svgData = refreshed
         }
     }
 }
@@ -94,7 +87,7 @@ enum CollectorIconValidation {
 }
 
 /// Never follow an icon redirect to a different origin (or any other resource).
-private final class NoIconRedirects: NSObject, URLSessionTaskDelegate {
+final class NoIconRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,

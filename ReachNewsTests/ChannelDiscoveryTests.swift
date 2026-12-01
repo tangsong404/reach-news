@@ -19,11 +19,11 @@ final class ChannelDiscoveryTests: XCTestCase {
         XCTAssertNotNil(subscribed)
         await transport.releaseDiscovery()
         await refresh.value
-        XCTAssertEqual(store.discoverableChannels.first?.subscribed, true)
+        XCTAssertTrue(store.discoverableChannels.isEmpty)
         XCTAssertEqual(store.subscribedChannels.first?.id, "public")
 
         await store.loadDiscoverable()
-        XCTAssertEqual(store.discoverableChannels.first?.subscribed, true)
+        XCTAssertTrue(store.discoverableChannels.isEmpty)
 
         let cancelStarted = expectation(description: "Subscribed discovery snapshot is held")
         await transport.holdNextDiscovery { cancelStarted.fulfill() }

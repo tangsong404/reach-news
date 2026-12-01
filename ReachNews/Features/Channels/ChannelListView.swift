@@ -173,15 +173,13 @@ struct ChannelListView: View {
     }
 
     private func channels(in store: ChannelStore) -> [Channel] {
-        store.myChannels + store.subscribedChannels
+        store.mineChannels
     }
 
     @ViewBuilder
     private func channelRows(_ store: ChannelStore) -> some View {
         ForEach(channels(in: store)) { channel in
-            Button {
-                path.append(channel.canEdit ? Route.edit(channel) : Route.subscribed(channel))
-            } label: {
+            Group {
                 if channel.canEdit {
                     ChannelCard(
                         channel: channel, run: store.latestRun(for: channel.id),
@@ -189,19 +187,21 @@ struct ChannelListView: View {
                         colorIndex: env.channelColors.displayIndex(for: channel),
                         surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
                         stroke: Theme.cardStroke(for: env.appearance.style),
-                        onToggle: { enabled in Task { await store.setEnabled(enabled, for: channel.id) } }
+                        onToggle: { enabled in Task { await store.setEnabled(enabled, for: channel.id) } },
+                        onOpen: { path.append(Route.edit(channel)) }
                     )
                 } else {
                     SubscribedChannelCard(
                         channel: channel, run: store.latestRun(for: channel.id),
                         colorIndex: env.channelColors.displayIndex(for: channel),
                         surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
-                        stroke: Theme.cardStroke(for: env.appearance.style)
+                        stroke: Theme.cardStroke(for: env.appearance.style),
+                        isPending: store.pendingChannelIDs.contains(channel.id),
+                        onUnsubscribe: { pendingUnsubscribe = channel },
+                        onOpen: { path.append(Route.subscribed(channel)) }
                     )
                 }
             }
-            .buttonStyle(.pressable)
-            .accessibilityIdentifier("channel-open-\(channel.id)")
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 6, leading: Space.xl, bottom: 6, trailing: Space.xl))
@@ -235,14 +235,10 @@ struct ChannelListView: View {
                     surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
                     stroke: Theme.cardStroke(for: env.appearance.style),
                     onSubscribe: {
-                        if channel.subscribed {
-                            pendingUnsubscribe = channel
-                        } else {
-                            Task {
-                                let index = ChannelTint.fallbackIndex(for: channel.id)
-                                if let subscribed = await store.subscribe(channel.id, colorIndex: index) {
-                                    env.channelColors.setColorIndex(index, for: subscribed.id)
-                                }
+                        Task {
+                            let index = ChannelTint.fallbackIndex(for: channel.id)
+                            if let subscribed = await store.subscribe(channel.id, colorIndex: index) {
+                                env.channelColors.setColorIndex(index, for: subscribed.id)
                             }
                         }
                     }
@@ -272,163 +268,111 @@ struct ChannelListView: View {
 // MARK: - 我的频道卡
 
 struct ChannelCard: View {
-    @AppTypography private var typography
-
     let channel: Channel
     let run: Run?
     let isPending: Bool
     var colorIndex: Int?
-    /// 卡片底色 / 描边随当前风格走，避免两套风格下卡片都只剩一个白块。
     var surface: Color = Palette.surface
     var stroke: Color = Palette.line
     var onToggle: (Bool) -> Void
-
-    @Environment(\.appLocale) private var locale
+    var onOpen: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.s) {
-                ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
-                Text(channel.name)
-                    .font(typography.heading(16))
-                    .foregroundStyle(Palette.ink)
-                if channel.kind.isFollow {
-                    ChannelBadge(textKey: "channel.kind.follow")
-                }
-                Spacer(minLength: 0)
-                ChannelToggle(isOn: channel.enabled, isPending: isPending, action: onToggle)
-            }
-
-            if !channel.prompt.isEmpty {
-                Text(channel.prompt)
-                    .font(typography.body(14))
-                    .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 7)
-            }
-
-            HStack(spacing: Space.s) {
-                if let status = statusChip {
-                    status
-                }
-                if let scheduleText {
-                    Text(scheduleText)
-                        .font(typography.condensed(11, weight: .semibold))
-                        .foregroundStyle(Palette.inkTertiary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.top, 11)
-
-            ConnectorIconStack(items: channel.connectorDisplayItems)
-            .padding(.top, Space.xs)
-            .accessibilityIdentifier("channel-connectors-\(channel.id)")
-
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 14)
-        .background(cardBackground)
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                .strokeBorder(stroke, lineWidth: 1)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("channel-card-\(channel.id)")
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(surface)
-    }
-
-    /// 运行状态三分法：进行中绿、错过中性灰、失败警示色。
-    private var statusChip: StatusChip? {
-        guard channel.enabled else {
-            return StatusChip(style: .neutral, text: L10n.string("channel.state.disabled", locale: locale))
-        }
-        return RunStatusChip.make(run: run, locale: locale)
-    }
-
-    /// 「周一、三、五 08:00」「每天 07:30」「每周二 09:00」
-    private var scheduleText: String? {
-        ScheduleDisplay.summary(channel.schedule, locale: locale)
+        MineChannelCard(channel: channel, run: run, colorIndex: colorIndex, surface: surface, stroke: stroke,
+                        isPending: isPending, actionKey: channel.enabled ? "channel.action.disable" : "channel.action.enable",
+                        onAction: { onToggle(!channel.enabled) }, onOpen: onOpen)
+            .accessibilityIdentifier("channel-card-\(channel.id)")
     }
 }
 
-// MARK: - 订阅频道卡（只读）
-//
-// 不渲染开关、编辑、立即运行、删除：服务端对这些操作返回 403 / 404。
-
 struct SubscribedChannelCard: View {
-    @AppTypography private var typography
-
     let channel: Channel
     let run: Run?
     var colorIndex: Int?
     var surface: Color = Palette.surface
     var stroke: Color = Palette.line
-
-    @Environment(\.appLocale) private var locale
+    var isPending: Bool = false
+    var onUnsubscribe: () -> Void = {}
+    var onOpen: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.s) {
-                ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
-                Text(channel.name)
-                    .font(typography.heading(16))
-                    .foregroundStyle(Palette.ink)
-                ChannelBadge(textKey: "channel.kind.subscribed")
-                if channel.kind.isFollow {
-                    ChannelBadge(textKey: "channel.kind.follow")
-                }
-                Spacer(minLength: 0)
-            }
-
-            if !channel.prompt.isEmpty {
-                Text(channel.prompt)
-                    .font(typography.body(14))
-                    .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 7)
-            }
-
-            HStack(spacing: Space.s) {
-                if let status = RunStatusChip.make(run: run, locale: locale) {
-                    status
-                }
-                if let scheduleText {
-                    Text(scheduleText)
-                        .font(typography.condensed(11, weight: .semibold))
-                        .foregroundStyle(Palette.inkTertiary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Palette.inkTertiary)
-            }
-            .padding(.top, 11)
-            ConnectorIconStack(items: channel.connectorDisplayItems)
-            .padding(.top, Space.xs)
-
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 14)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(surface)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                .strokeBorder(stroke, lineWidth: 1)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("subscribed-card-\(channel.id)")
+        MineChannelCard(channel: channel, run: run, colorIndex: colorIndex, surface: surface, stroke: stroke,
+                        isPending: isPending, actionKey: "subscribed.unsubscribe",
+                        onAction: onUnsubscribe, onOpen: onOpen)
+            .accessibilityIdentifier("subscribed-card-\(channel.id)")
     }
+}
 
-    private var scheduleText: String? {
-        ScheduleDisplay.summary(channel.schedule, locale: locale)
+/// Navigation and footer actions are siblings, never nested Buttons in a List row.
+private struct MineChannelCard: View {
+    let channel: Channel
+    let run: Run?
+    var colorIndex: Int?
+    let surface: Color
+    let stroke: Color
+    let isPending: Bool
+    let actionKey: String
+    let onAction: () -> Void
+    let onOpen: () -> Void
+    @Environment(\.appLocale) private var locale
+    @Environment(AppEnvironment.self) private var env
+    @AppTypography private var typography
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: Space.s) {
+                        ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
+                        Text(channel.name).font(typography.heading(16)).foregroundStyle(Palette.ink)
+                        if channel.isSubscription { ChannelBadge(textKey: "channel.kind.subscribed") }
+                        if channel.kind.isFollow { ChannelBadge(textKey: "channel.kind.follow") }
+                        Spacer(minLength: 0)
+                    }
+                    if !channel.prompt.isEmpty {
+                        Text(channel.prompt)
+                            .font(typography.body(14)).foregroundStyle(Palette.inkSecondary)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: Space.s) {
+                        if channel.canEdit && !channel.enabled {
+                            StatusChip(style: .neutral, text: L10n.string("channel.state.disabled", locale: locale))
+                        } else if let status = RunStatusChip.make(run: run, locale: locale) {
+                            status
+                        }
+                        if let schedule = ScheduleDisplay.summary(channel.schedule, locale: locale) {
+                            Text(schedule).font(typography.condensed(11, weight: .semibold))
+                                .foregroundStyle(Palette.inkTertiary)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("channel-open-\(channel.id)")
+            HStack(spacing: 12) {
+                ConnectorIconStack(items: channel.connectorDisplayItems)
+                    .accessibilityIdentifier("channel-connectors-\(channel.id)")
+                Spacer(minLength: 12)
+                Button(action: onAction) {
+                    Group {
+                        if isPending { ProgressView().controlSize(.small) }
+                        else { Text(L10n.string(actionKey, locale: locale)).font(typography.label(12)) }
+                    }
+                    .foregroundStyle(Palette.canvas)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Capsule().fill(env.appearance.accent))
+                }
+                .buttonStyle(.plain)
+                .disabled(isPending)
+                .accessibilityIdentifier(channel.canEdit ? "channel-toggle-\(channel.id)" : "channel-unsubscribe-\(channel.id)")
+            }
+        }
+        .padding(.horizontal, 15).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: Radius.medium).fill(surface))
+        .overlay { RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(stroke, lineWidth: 1) }
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -478,7 +422,7 @@ struct DiscoverableChannelRow: View {
                     if isPending {
                         ProgressView().controlSize(.small)
                     } else {
-                        Text(L10n.string(channel.subscribed ? "subscribed.unsubscribe" : "channel.subscribe.action", locale: locale))
+                        Text(L10n.string("channel.subscribe.action", locale: locale))
                             .font(typography.label(12))
                             .foregroundStyle(Palette.canvas)
                             .padding(.horizontal, 12)

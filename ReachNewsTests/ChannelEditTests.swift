@@ -4,6 +4,41 @@ import XCTest
 // MARK: - 频道编辑
 
 final class ChannelEditTests: XCTestCase {
+    @MainActor
+    func testImmediateEnableChangeOnlySendsEnabledAndPreservesDraft() async throws {
+        let transport = StubTransport { request in
+            let data = try XCTUnwrap(request.httpBody)
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(body.keys.sorted(), ["enabled"])
+            XCTAssertEqual(body["enabled"] as? Bool, false)
+            return (200, Data("{\"id\":\"chn_test\",\"name\":\"Server name\",\"prompt\":\"server\",\"enabled\":false,\"owner\":\"creator\"}".utf8))
+        }
+        let editor = ChannelEditor(channel: makeChannel(), client: TestClient.make(transport: transport))
+        editor.draft.name = "Unsaved name"
+        editor.draft.prompt = "Unsaved description"
+        let result = await editor.setEnabled(false)
+        XCTAssertNotNil(result)
+        XCTAssertFalse(editor.original.enabled)
+        XCTAssertFalse(editor.draft.enabled)
+        XCTAssertEqual(editor.draft.name, "Unsaved name")
+        XCTAssertEqual(editor.draft.prompt, "Unsaved description")
+        XCTAssertNil(editor.changes.enabled)
+        XCTAssertEqual(editor.changes.name, "Unsaved name")
+    }
+
+    @MainActor
+    func testFailedImmediateEnableChangePreservesStateAndDraft() async {
+        let transport = StubTransport(json: "{\"error\":{\"code\":\"busy\",\"message\":\"running\"}}", status: 409)
+        let editor = ChannelEditor(channel: makeChannel(), client: TestClient.make(transport: transport))
+        editor.draft.name = "Unsaved"
+        let result = await editor.setEnabled(false)
+        XCTAssertNil(result)
+        XCTAssertTrue(editor.original.enabled)
+        XCTAssertTrue(editor.draft.enabled)
+        XCTAssertEqual(editor.draft.name, "Unsaved")
+        XCTAssertTrue(editor.isBlockedByRunning)
+    }
+
     func testEmptyDraftProducesNoChanges() {
         let channel = makeChannel()
         let draft = ChannelDraft(channel: channel)

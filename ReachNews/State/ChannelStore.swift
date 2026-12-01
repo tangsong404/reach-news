@@ -14,7 +14,7 @@ final class ChannelStore {
     private(set) var myChannels: [Channel] = []
     /// 我订阅的频道（owner == subscriber && subscribed）。
     private(set) var subscribedChannels: [Channel] = []
-    /// 别人的公开频道；订阅后仍留在 Discover，可在原卡取消订阅。
+    /// 别人的未订阅公开频道；已订阅只在 Mine 呈现。
     private(set) var discoverableChannels: [Channel] = []
 
     private(set) var latestRuns: [String: Run] = [:]
@@ -53,6 +53,13 @@ final class ChannelStore {
 
     /// 我的 + 订阅的；不含可订阅项。
     var channels: [Channel] { myChannels + subscribedChannels }
+
+    /// Only the user's own disabled channels move below all other Mine entries.
+    var mineChannels: [Channel] {
+        let values = channels
+        return values.filter { !($0.canEdit && !$0.enabled) }
+            + values.filter { $0.canEdit && !$0.enabled }
+    }
 
     var isEmpty: Bool {
         !isLoading && myChannels.isEmpty && subscribedChannels.isEmpty && error == nil
@@ -93,7 +100,7 @@ final class ChannelStore {
         if revision == relationRevision {
             switch discoverResult {
             case .success(let channels):
-                discoverableChannels = channels.filter { $0.published && !$0.owner.isCreator }
+                discoverableChannels = channels.filter { $0.canSubscribe }
             case .failure(let failure):
                 self.discoverError = Self.normalized(failure)
             }
@@ -119,7 +126,7 @@ final class ChannelStore {
         do {
             let channels = try await fetchAll(discover: true)
             guard revision == relationRevision else { return }
-            discoverableChannels = channels.filter { $0.published && !$0.owner.isCreator }
+            discoverableChannels = channels.filter { $0.canSubscribe }
         } catch {
             guard revision == relationRevision else { return }
             discoverError = Self.normalized(error)
@@ -166,7 +173,8 @@ final class ChannelStore {
 
     /// 乐观切换：先本地翻转，失败回滚并保留原因。只有我创建的频道有开关。
     func setEnabled(_ enabled: Bool, for channelID: String) async {
-        guard let index = myChannels.firstIndex(where: { $0.id == channelID }),
+        guard !pendingChannelIDs.contains(channelID),
+              let index = myChannels.firstIndex(where: { $0.id == channelID }),
               myChannels[index].canEdit else { return }
         let original = myChannels[index].enabled
 
@@ -180,6 +188,7 @@ final class ChannelStore {
                 id: channelID,
                 changes: ChannelChanges(enabled: enabled)
             )
+            relationRevision += 1
             replace(updated)
         } catch {
             if let currentIndex = myChannels.firstIndex(where: { $0.id == channelID }) {
@@ -365,14 +374,15 @@ final class ChannelStore {
 
     /// 用服务端返回的频道对象替换本地项；不存在时按 owner 落到对应段。
     func replace(_ channel: Channel) {
+        relationRevision += 1
         // Keep both surfaces in sync even when the Mine branch below returns early.
         if let index = discoverableChannels.firstIndex(where: { $0.id == channel.id }) {
-            if channel.published && !channel.owner.isCreator {
+            if channel.canSubscribe {
                 discoverableChannels[index] = channel
             } else {
                 discoverableChannels.remove(at: index)
             }
-        } else if channel.published && !channel.owner.isCreator {
+        } else if channel.canSubscribe {
             discoverableChannels.append(channel)
         }
         if let index = myChannels.firstIndex(where: { $0.id == channel.id }) {
@@ -460,9 +470,10 @@ final class ChannelStore {
 @MainActor
 @Observable
 final class ChannelEditor {
-    let original: Channel
+    private(set) var original: Channel
     var draft: ChannelDraft
     private(set) var isSaving = false
+    private(set) var isSettingEnabled = false
     private(set) var saveError: APIError?
     private(set) var didSave = false
 
@@ -497,8 +508,27 @@ final class ChannelEditor {
         return false
     }
 
+    /// Immediate menu action: never sends other unsaved draft fields.
+    func setEnabled(_ enabled: Bool) async -> Channel? {
+        guard original.canEdit, !isSaving, !isSettingEnabled else { return nil }
+        isSettingEnabled = true
+        saveError = nil
+        defer { isSettingEnabled = false }
+        do {
+            let updated = try await client.patchChannel(id: original.id, changes: ChannelChanges(enabled: enabled))
+            original.enabled = updated.enabled
+            draft.enabled = updated.enabled
+            return updated
+        } catch let error as APIError {
+            saveError = error
+        } catch {
+            saveError = .transport(error.localizedDescription)
+        }
+        return nil
+    }
+
     func save() async -> Channel? {
-        guard hasChanges, !isSaving else { return nil }
+        guard hasChanges, !isSaving, !isSettingEnabled else { return nil }
         isSaving = true
         saveError = nil
         didSave = false

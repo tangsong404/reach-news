@@ -116,10 +116,6 @@ struct ChannelEditView: View {
                     }
                 }
 
-                Toggle(L10n.string("collector.enable", locale: locale), isOn: $editor.draft.enabled)
-                    .font(typography.body(15))
-                    .accessibilityIdentifier("channel-edit-enabled")
-
                 field(titleKey: "collector.sources") {
                     connectorSummary
                 }
@@ -146,6 +142,19 @@ struct ChannelEditView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                Button {
+                    Task {
+                        if let updated = await editor.setEnabled(!editor.original.enabled) {
+                            env.channels.replace(updated)
+                            onSaved(updated)
+                        }
+                    }
+                } label: {
+                    Label(L10n.string(editor.original.enabled ? "channel.action.disable" : "channel.action.enable", locale: locale),
+                          systemImage: editor.original.enabled ? "pause.circle" : "play.circle")
+                }
+                .disabled(editor.isSaving || editor.isSettingEnabled)
+                .accessibilityIdentifier("channel-edit-toggle-enabled")
                 Button(role: .destructive) {
                     showsDeleteConfirm = true
                 } label: {
@@ -175,7 +184,7 @@ struct ChannelEditView: View {
                         .foregroundStyle(editor.hasChanges ? Palette.ink : Palette.inkTertiary)
                 }
             }
-            .disabled(!editor.hasChanges || editor.isSaving || (editor.draft.enabled && !hasAvailableSelection))
+            .disabled(!editor.hasChanges || editor.isSaving || editor.isSettingEnabled || (editor.draft.enabled && !hasAvailableSelection))
             .accessibilityIdentifier("channel-edit-save")
         }
     }
