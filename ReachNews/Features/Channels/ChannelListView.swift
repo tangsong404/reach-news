@@ -201,6 +201,7 @@ struct ChannelListView: View {
                 }
             }
             .buttonStyle(.pressable)
+            .accessibilityIdentifier("channel-open-\(channel.id)")
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 6, leading: Space.xl, bottom: 6, trailing: Space.xl))

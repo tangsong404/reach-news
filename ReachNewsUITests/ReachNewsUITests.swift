@@ -210,7 +210,10 @@ final class ReachNewsUITests: XCTestCase {
     func testChannelEditAndSubscribedSourcePreviews() throws {
         let app = launch()
         app.tabBars.buttons["频道"].tap()
-        element("channel-card-ui-fixture-channel", in: app).tap()
+        let own = app.buttons["channel-open-ui-fixture-channel"]
+        XCTAssertTrue(own.waitForExistence(timeout: 10))
+        own.tap()
+        XCTAssertTrue(element("channel-edit-view", in: app).waitForExistence(timeout: 10))
         let editPreview = element("channel-edit-connector-preview", in: app)
         for _ in 0..<3 {
             if editPreview.isHittable { break }
@@ -220,7 +223,10 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertEqual(editPreview.value as? String, "1")
         screenshot("channel-edit-source-preview")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        element("subscribed-card-ui-subscribed-channel", in: app).tap()
+        let subscribed = app.buttons["channel-open-ui-subscribed-channel"]
+        XCTAssertTrue(subscribed.waitForExistence(timeout: 10))
+        subscribed.tap()
+        XCTAssertTrue(element("subscribed-channel-detail", in: app).waitForExistence(timeout: 10))
         let subscribedPreview = element("subscribed-detail-connectors", in: app)
         for _ in 0..<3 {
             if subscribedPreview.isHittable { break }
