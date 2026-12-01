@@ -8,8 +8,14 @@ struct ChannelEditView: View {
     @AppTypography private var typography
 
     let channel: Channel
-    @Bindable var editor: ChannelEditor
+    @State private var editor: ChannelEditor
     var onSaved: (Channel) -> Void
+
+    init(channel: Channel, editor: ChannelEditor, onSaved: @escaping (Channel) -> Void) {
+        self.channel = channel
+        self._editor = State(initialValue: editor)
+        self.onSaved = onSaved
+    }
 
     @Environment(\.appLocale) private var locale
     @Environment(\.dismiss) private var dismiss
