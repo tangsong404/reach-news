@@ -195,7 +195,7 @@
 "subscribed.fork.confirm.message" = "会复制名称、频道方向、口吻、时间表与连接器，并取消当前订阅。原频道不变。";
 "subscribed.unsubscribe" = "取消订阅";
 "subscribed.unsubscribe.confirm.title" = "取消订阅这个频道？";
-"subscribed.unsubscribe.confirm.message" = "取消后它和它的日报会立即从你的列表消失。频道与已发布日报不会被删除。";
+"subscribed.unsubscribe.confirm.message" = "取消后频道会从“我的”移除，它的日报不再显示。仍可在“发现”重新订阅，频道与已发布日报不会被删除。";
 "error.presetsRemoved" = "旧接口已停用";
 "error.notPublished" = "该频道尚未公开";
 "error.ownChannel" = "这是你自己的频道";

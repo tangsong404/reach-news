@@ -65,6 +65,31 @@ private final class UITestChannelColors: ChannelColorStoring {
 
 /// Fail closed for an unhandled endpoint: this class has no network fallback.
 private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var isPublicSubscribed = false
+    private var publicSubscribed: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return isPublicSubscribed
+    }
+    private func setPublicSubscribed(_ value: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        isPublicSubscribed = value
+    }
+
+    private static func publicChannel(subscribed: Bool) -> [String: Any] {
+        var channel = Self.channel
+        channel["id"] = "ui-discover-channel"
+        channel["name"] = "发现测试频道"
+        channel["prompt"] = "这是公开频道的方向摘要，用于检查完整卡片和留白。"
+        channel["owner"] = "subscriber"
+        channel["published"] = true
+        channel["subscribed"] = subscribed
+        channel["creator"] = ["id": "ui-public-creator", "name": "林川", "avatarUrl": NSNull()]
+        return channel
+    }
+
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url?.path ?? ""
         let payload: [String: Any]
@@ -88,14 +113,17 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
             subscribed["owner"] = "subscriber"
             subscribed["subscribed"] = true
             subscribed["published"] = true
-            var publicChannel = Self.channel
-            publicChannel["id"] = "ui-discover-channel"
-            publicChannel["name"] = "发现测试频道"
-            publicChannel["prompt"] = "这是公开频道的方向摘要，用于检查完整卡片和留白。"
-            publicChannel["owner"] = "subscriber"
-            publicChannel["published"] = true
-            publicChannel["creator"] = ["id": "ui-public-creator", "name": "林川", "avatarUrl": NSNull()]
-            payload = ["items": discover ? [publicChannel] : [Self.channel, subscribed], "nextCursor": NSNull()]
+            let publicChannel = Self.publicChannel(subscribed: publicSubscribed)
+            var ownPublic = Self.channel
+            ownPublic["published"] = true
+            let mine = publicSubscribed ? [Self.channel, subscribed, publicChannel] : [Self.channel, subscribed]
+            payload = ["items": discover ? [publicChannel, subscribed, ownPublic] : mine, "nextCursor": NSNull()]
+        case "/api/v1/channels/ui-discover-channel/subscribe":
+            guard request.httpMethod == "POST" || request.httpMethod == "DELETE" else { throw URLError(.unsupportedURL) }
+            setPublicSubscribed(request.httpMethod == "POST")
+            payload = ["id": "ui-subscription", "channelId": "ui-discover-channel", "subscribed": publicSubscribed]
+        case "/api/v1/channels/ui-discover-channel":
+            payload = Self.publicChannel(subscribed: publicSubscribed)
         case "/api/v1/briefs":
             payload = ["items": [Self.brief], "nextCursor": NSNull()]
         case "/api/v1/briefs/ui-fixture-brief":
@@ -127,7 +155,7 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
 
     private static let channel: [String: Any] = [
         "id": "ui-fixture-channel", "name": "离线测试频道", "prompt": "固定测试数据",
-        "enabled": true, "owner": "creator", "kind": "channel", "schedule": [:],
+        "enabled": true, "owner": "creator", "kind": "channel", "schedule": ["mon": ["08:00"]],
         "collectorSkillIds": ["ui-fixture-skill"],
         "collectorSkills": [["id": "ui-fixture-skill", "name": "离线采集方法", "available": true, "version": "test-v1", "iconUrl": NSNull()]],
         "collectionStatus": ["available": true, "pausedReason": NSNull()],
@@ -139,6 +167,9 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
         "channelName": "离线测试频道", "title": "离线测试日报：市场与技术动态",
         "summary": "固定测试数据，用于验证文章点击、布局与直接提问。",
         "createdAt": "2026-11-20T00:00:00.000Z", "sections": [],
+        "connectors": (1...5).map { index -> [String: Any] in
+            ["id": "ui-historical-\(index)", "name": "历史连接器\(index)", "iconUrl": NSNull(), "deleted": index == 5]
+        },
         "body": ["paragraphs": [["segments": [["type": "text", "text": """
         ## 央行下调存款准备金率与市场影响
 

@@ -234,6 +234,40 @@ struct Channel: Identifiable, Equatable, Hashable {
 
 // MARK: - 日报
 
+/// 本期实际素材来源，与频道当前配置及旧 ChannelConnector 无关。
+struct BriefConnector: Identifiable, Equatable, Hashable {
+    let id: String
+    let name: String
+    var iconURLPath: String? = nil
+    var deleted: Bool = false
+
+    static func unique(_ connectors: [BriefConnector]) -> [BriefConnector] {
+        var seen = Set<String>()
+        return connectors.filter { seen.insert($0.id).inserted }
+    }
+}
+
+/// 仅供展示，不能将历史来源转为当前可执行的连接器选择。
+struct ConnectorDisplayItem: Identifiable, Equatable, Hashable {
+    let id: String
+    let name: String
+    let iconURLPath: String?
+
+    static func selected(ids: [String], skills: [CollectorSkill]) -> [ConnectorDisplayItem] {
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted }.map { id in
+            let skill = skills.first { $0.id == id }
+            return ConnectorDisplayItem(id: id, name: skill?.name ?? id, iconURLPath: skill?.iconURLPath)
+        }
+    }
+}
+
+extension Channel {
+    var connectorDisplayItems: [ConnectorDisplayItem] {
+        ConnectorDisplayItem.selected(ids: collectorSkillIDs, skills: collectorSkills)
+    }
+}
+
 struct BriefSection: Identifiable, Equatable, Hashable {
     let title: String
     let entries: [Entry]
@@ -265,6 +299,13 @@ struct Brief: Identifiable, Equatable, Hashable {
     /// 全量日报端点自带频道信息，避免为了渲染名称再回查频道。
     var channelName: String?
     var channelKind: ChannelKind?
+    var connectors: [BriefConnector] = []
+
+    var connectorDisplayItems: [ConnectorDisplayItem] {
+        BriefConnector.unique(connectors).map {
+            ConnectorDisplayItem(id: $0.id, name: $0.name, iconURLPath: $0.iconURLPath)
+        }
+    }
 
     /// 有可读正文（body 非空且不是空白段落）。
     var hasReadableBody: Bool {
@@ -389,6 +430,7 @@ struct CursorBrief: Identifiable, Equatable, Hashable {
     let channelID: String
     let title: String
     let createdAt: Date
+    var connectors: [BriefConnector] = []
 }
 
 /// `/cursor` 返回的频道摘要。`enabled` 在远端是整数 1/0，此处已是 Bool。

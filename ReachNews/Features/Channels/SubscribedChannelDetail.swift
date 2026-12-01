@@ -64,12 +64,7 @@ struct SubscribedChannelDetail: View {
                 }
 
                 field(titleKey: "collector.sources") {
-                    CollectorSourcesView(
-                        skills: displayed.collectorSkills,
-                        selectedIDs: displayed.collectorSkillIDs,
-                        collectionStatus: displayed.collectionStatus,
-                            showsConfigurationIssue: false
-                    )
+                    ConnectorIconStack(items: displayed.connectorDisplayItems)
                     .accessibilityIdentifier("subscribed-detail-connectors")
                 }
 

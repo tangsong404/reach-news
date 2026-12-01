@@ -222,6 +222,11 @@ struct ChannelEditView: View {
                 showsCollectorPicker = true
             }
             .accessibilityIdentifier("channel-edit-connectors")
+            ConnectorIconStack(items: ConnectorDisplayItem.selected(
+                ids: editor.draft.collectorSkillIDs,
+                skills: env.channels.collectorSkills + channel.collectorSkills
+            ))
+            .accessibilityIdentifier("channel-edit-connector-preview")
 
             // 仅当原本有连接器、被用户清空时提示；新频道本来就空，不该一进来就报错。
             if editor.draft.enabled && !hasAvailableSelection {

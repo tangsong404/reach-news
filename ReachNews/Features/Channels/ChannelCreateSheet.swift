@@ -199,6 +199,10 @@ struct ChannelCreateSheet: View {
                 showsCollectorPicker = true
             }
             .accessibilityIdentifier("channel-create-connectors")
+            ConnectorIconStack(items: ConnectorDisplayItem.selected(
+                ids: selectedCollectorSkillIDs.sorted(), skills: store.collectorSkills
+            ))
+            .accessibilityIdentifier("channel-create-connector-preview")
 
             // 用户还没提交时不报错；只有点了创建仍为空才提示。
             if showCollectorValidation && enabled && !hasAvailableSelection {

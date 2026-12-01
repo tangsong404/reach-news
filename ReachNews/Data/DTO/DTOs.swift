@@ -260,6 +260,17 @@ struct BriefBodyDTO: Decodable {
     }
 }
 
+struct BriefConnectorDTO: Decodable {
+    let id: String
+    let name: String
+    let iconUrl: String?
+    let deleted: Bool?
+
+    func toDomain() -> BriefConnector {
+        BriefConnector(id: id, name: name, iconURLPath: iconUrl, deleted: deleted ?? false)
+    }
+}
+
 struct BriefDTO: Decodable {
     let id: String
     let channelId: String
@@ -272,6 +283,7 @@ struct BriefDTO: Decodable {
     /// 仅全量日报端点返回，用于免去回查频道。
     let channelName: String?
     let channelKind: String?
+    let connectors: [BriefConnectorDTO]?
 
     func toDomain() -> Brief {
         Brief(
@@ -284,7 +296,8 @@ struct BriefDTO: Decodable {
             memorySummary: memorySummary ?? "",
             createdAt: JSONDate.parse(createdAt) ?? .distantPast,
             channelName: channelName,
-            channelKind: channelKind.map(ChannelKind.init(apiValue:))
+            channelKind: channelKind.map(ChannelKind.init(apiValue:)),
+            connectors: BriefConnector.unique((connectors ?? []).map { $0.toDomain() })
         )
     }
 }
@@ -411,8 +424,10 @@ struct CursorBriefDTO: Decodable {
     let channelId: String
     let title: String
     let createdAt: String
+    let connectors: [BriefConnectorDTO]?
 
     private enum CodingKeys: String, CodingKey {
+        case connectors
         case id
         case channelId
         case channelIdLegacy = "channel_id"
@@ -427,6 +442,7 @@ struct CursorBriefDTO: Decodable {
         channelId = try c.decodeIfPresent(String.self, forKey: .channelId)
             ?? c.decode(String.self, forKey: .channelIdLegacy)
         title = try c.decode(String.self, forKey: .title)
+        connectors = try c.decodeIfPresent([BriefConnectorDTO].self, forKey: .connectors)
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
             ?? c.decode(String.self, forKey: .createdAtLegacy)
     }
@@ -436,7 +452,8 @@ struct CursorBriefDTO: Decodable {
             id: id,
             channelID: channelId,
             title: title,
-            createdAt: JSONDate.parse(createdAt) ?? .distantPast
+            createdAt: JSONDate.parse(createdAt) ?? .distantPast,
+            connectors: BriefConnector.unique((connectors ?? []).map { $0.toDomain() })
         )
     }
 }

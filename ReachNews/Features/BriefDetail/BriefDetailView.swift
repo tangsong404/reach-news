@@ -23,6 +23,7 @@ struct BriefDetailView: View {
     @State private var pendingFollowHeading: String?
     /// 收藏前的二次确认。
     @State private var showsSaveConfirmation = false
+    @State private var showsConnectors = false
 
     var body: some View {
         ScrollView {
@@ -95,6 +96,9 @@ struct BriefDetailView: View {
                 store: env.makeAskStore(briefID: brief.id),
                 initialQuestion: pendingQuestion
             )
+        }
+        .sheet(isPresented: $showsConnectors) {
+            ConnectorListSheet(items: store.brief.connectorDisplayItems)
         }
         .accessibilityIdentifier("brief-detail")
         // 只有三个一级页面保留标签栏，推入的页面全部隐藏（用户确认）。
@@ -187,6 +191,15 @@ struct BriefDetailView: View {
 
             // 分组数与素材数来自 sections，读者端不再展示，只留日期时刻。
             MetaLine(text: DisplayTime.monthDayTime(store.brief.createdAt, locale: locale))
+            if !store.brief.connectorDisplayItems.isEmpty {
+                Button { showsConnectors = true } label: {
+                    ConnectorIconStack(items: store.brief.connectorDisplayItems)
+                        .frame(minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("brief-connectors")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.xl)

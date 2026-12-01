@@ -14,6 +14,7 @@ struct ChannelListView: View {
     @State private var category = ChannelCategory.mine
     @State private var path = NavigationPath()
     @State private var showsCreateSheet = false
+    @State private var pendingUnsubscribe: Channel?
 
     /// 同一个 NavigationStack 里有两种目的地，用枚举区分，避免同类型 item 互相覆盖。
     enum Route: Hashable {
@@ -98,6 +99,25 @@ struct ChannelListView: View {
         }
         .onDisappear {
             env.channels.stopPolling()
+        }
+        .alert(L10n.string("subscribed.unsubscribe.confirm.title", locale: locale), isPresented: Binding(
+            get: { pendingUnsubscribe != nil },
+            set: { if !$0 { pendingUnsubscribe = nil } }
+        )) {
+            Button(L10n.string("subscribed.unsubscribe", locale: locale), role: .destructive) {
+                if let channel = pendingUnsubscribe {
+                    pendingUnsubscribe = nil
+                    Task {
+                        if await env.channels.unsubscribe(channel.id) {
+                            env.channelColors.forget(channel.id)
+                            env.feed.forgetChannel(channel.id)
+                        }
+                    }
+                }
+            }
+            Button(L10n.string("common.cancel", locale: locale), role: .cancel) { pendingUnsubscribe = nil }
+        } message: {
+            Text(L10n.string("subscribed.unsubscribe.confirm.message", locale: locale))
         }
     }
 
@@ -197,7 +217,8 @@ struct ChannelListView: View {
             Button(L10n.string("common.retry", locale: locale)) { Task { await store.loadDiscoverable() } }
                 .accessibilityIdentifier("channel-discover-retry")
                 .listRowBackground(Color.clear)
-        } else if store.isDiscovering && store.discoverableChannels.isEmpty {
+        }
+        if store.isDiscovering && store.discoverableChannels.isEmpty {
             LoadingLine(text: L10n.string("common.loading", locale: locale))
                 .listRowBackground(Color.clear)
         } else if store.discoverableChannels.isEmpty {
@@ -213,10 +234,14 @@ struct ChannelListView: View {
                     surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
                     stroke: Theme.cardStroke(for: env.appearance.style),
                     onSubscribe: {
-                        Task {
-                            let index = ChannelTint.fallbackIndex(for: channel.id)
-                            if let subscribed = await store.subscribe(channel.id, colorIndex: index) {
-                                env.channelColors.setColorIndex(index, for: subscribed.id)
+                        if channel.subscribed {
+                            pendingUnsubscribe = channel
+                        } else {
+                            Task {
+                                let index = ChannelTint.fallbackIndex(for: channel.id)
+                                if let subscribed = await store.subscribe(channel.id, colorIndex: index) {
+                                    env.channelColors.setColorIndex(index, for: subscribed.id)
+                                }
                             }
                         }
                     }
@@ -295,12 +320,7 @@ struct ChannelCard: View {
             }
             .padding(.top, 11)
 
-            CollectorSourcesView(
-                skills: channel.collectorSkills,
-                selectedIDs: channel.collectorSkillIDs,
-                collectionStatus: channel.collectionStatus,
-                showsConfigurationIssue: false
-            )
+            ConnectorIconStack(items: channel.connectorDisplayItems)
             .padding(.top, Space.xs)
             .accessibilityIdentifier("channel-connectors-\(channel.id)")
 
@@ -388,12 +408,7 @@ struct SubscribedChannelCard: View {
                     .foregroundStyle(Palette.inkTertiary)
             }
             .padding(.top, 11)
-            CollectorSourcesView(
-                skills: channel.collectorSkills,
-                selectedIDs: channel.collectorSkillIDs,
-                collectionStatus: channel.collectionStatus,
-                showsConfigurationIssue: false
-            )
+            ConnectorIconStack(items: channel.connectorDisplayItems)
             .padding(.top, Space.xs)
 
         }
@@ -448,16 +463,21 @@ struct DiscoverableChannelRow: View {
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if let scheduleText = ScheduleDisplay.summary(channel.schedule, locale: locale) {
+                Text(scheduleText)
+                    .font(typography.condensed(11, weight: .semibold))
+                    .foregroundStyle(Palette.inkTertiary)
+                    .accessibilityIdentifier("discover-schedule-\(channel.id)")
+            }
             HStack {
-                if let creator = channel.creator {
-                    ChannelCreatorView(creator: creator)
-                }
+                ConnectorIconStack(items: channel.connectorDisplayItems)
+                    .accessibilityIdentifier("discover-connectors-\(channel.id)")
                 Spacer(minLength: 12)
                 Button(action: onSubscribe) {
                     if isPending {
                         ProgressView().controlSize(.small)
                     } else {
-                        Text(L10n.string("channel.subscribe.action", locale: locale))
+                        Text(L10n.string(channel.subscribed ? "subscribed.unsubscribe" : "channel.subscribe.action", locale: locale))
                             .font(typography.label(12))
                             .foregroundStyle(Palette.canvas)
                             .padding(.horizontal, 12)

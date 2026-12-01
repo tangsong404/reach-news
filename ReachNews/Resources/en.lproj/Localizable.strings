@@ -195,7 +195,7 @@
 "subscribed.fork.confirm.message" = "Copies the name, direction, tone, schedule and connectors, and cancels this subscription. The original stays unchanged.";
 "subscribed.unsubscribe" = "Unsubscribe";
 "subscribed.unsubscribe.confirm.title" = "Unsubscribe from this channel?";
-"subscribed.unsubscribe.confirm.message" = "It and its briefs disappear from your lists immediately. The channel and published briefs are not deleted.";
+"subscribed.unsubscribe.confirm.message" = "The channel leaves Mine and its briefs are no longer shown. You can subscribe again in Discover. The channel and published briefs are not deleted.";
 "error.presetsRemoved" = "That endpoint has been retired";
 "error.notPublished" = "This channel isn't public";
 "error.ownChannel" = "This is your own channel";

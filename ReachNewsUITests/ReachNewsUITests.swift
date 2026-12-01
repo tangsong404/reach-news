@@ -158,6 +158,9 @@ final class ReachNewsUITests: XCTestCase {
         source.tap()
         element("collector-picker-done", in: app).tap()
         XCTAssertTrue(element("channel-create-enabled", in: app).exists)
+        let preview = element("channel-create-connector-preview", in: app)
+        XCTAssertTrue(preview.exists)
+        XCTAssertEqual(preview.value as? String, "1")
         screenshot("collector-create-binding")
     }
 
@@ -192,14 +195,86 @@ final class ReachNewsUITests: XCTestCase {
         let discoverCard = element("discover-row-ui-discover-channel", in: app)
         XCTAssertTrue(discoverCard.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(discoverCard.frame.height, 96)
-        XCTAssertLessThan(discoverCard.frame.height, 150)
-        XCTAssertFalse(app.staticTexts["离线采集方法"].exists)
-        XCTAssertTrue(app.staticTexts["林川"].waitForExistence(timeout: 5))
+        XCTAssertLessThan(discoverCard.frame.height, 180)
+        XCTAssertTrue(element("discover-connectors-ui-discover-channel", in: app).exists)
+        XCTAssertTrue(element("discover-schedule-ui-discover-channel", in: app).exists)
+        XCTAssertFalse(app.staticTexts["林川"].exists)
+        XCTAssertFalse(element("discover-row-ui-fixture-channel", in: app).exists)
         screenshot("channels-discover-full-card")
         XCTAssertFalse(app.staticTexts["Bind an approved collection Skill"].exists)
         XCTAssertFalse(app.staticTexts["No brief this run"].exists)
         app.segmentedControls.buttons["我的"].tap()
         screenshot("channels-mine-category")
+    }
+
+    func testChannelEditAndSubscribedSourcePreviews() throws {
+        let app = launch()
+        app.tabBars.buttons["频道"].tap()
+        element("channel-card-ui-fixture-channel", in: app).tap()
+        let editPreview = element("channel-edit-connector-preview", in: app)
+        for _ in 0..<3 {
+            if editPreview.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(editPreview.exists)
+        XCTAssertEqual(editPreview.value as? String, "1")
+        screenshot("channel-edit-source-preview")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        element("subscribed-card-ui-subscribed-channel", in: app).tap()
+        let subscribedPreview = element("subscribed-detail-connectors", in: app)
+        for _ in 0..<3 {
+            if subscribedPreview.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(subscribedPreview.exists)
+        XCTAssertEqual(subscribedPreview.value as? String, "1")
+        XCTAssertFalse(app.buttons["保存"].exists)
+        screenshot("subscribed-source-preview")
+    }
+
+    func testBriefHistoricalConnectorsExpandIncludingDeletedSource() throws {
+        let app = launch()
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        let sources = element("brief-connectors", in: app)
+        XCTAssertTrue(sources.waitForExistence(timeout: 10))
+        XCTAssertLessThan(sources.frame.width, 120, "At most four overlapping 32pt icons are exposed")
+        screenshot("brief-connectors-stacked")
+        sources.tap()
+        XCTAssertTrue(element("connector-source-list", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["历史连接器5"].exists, "Deleted historical sources must remain visible")
+        XCTAssertFalse(app.staticTexts["离线采集方法"].exists, "Never infer historical sources from current channel")
+        screenshot("brief-connectors-expanded")
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(element("brief-detail", in: app).exists)
+    }
+
+    func testDiscoverRetainsSubscriptionAndConfirmsUnsubscribe() throws {
+        let app = launch()
+        app.tabBars.buttons["频道"].tap()
+        app.segmentedControls.buttons["发现"].tap()
+        let identifier = "channel-subscribe-ui-discover-channel"
+        let subscribe = element(identifier, in: app)
+        XCTAssertTrue(subscribe.waitForExistence(timeout: 10))
+        subscribe.tap()
+        let unsubscribe = app.buttons.matching(identifier: identifier).matching(NSPredicate(format: "label == %@", "取消订阅")).firstMatch
+        XCTAssertTrue(unsubscribe.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("discover-row-ui-discover-channel", in: app).exists)
+        app.segmentedControls.buttons["我的"].tap()
+        XCTAssertTrue(app.staticTexts["发现测试频道"].waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["发现"].tap()
+        XCTAssertTrue(unsubscribe.waitForExistence(timeout: 5))
+        unsubscribe.tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        app.alerts.buttons["取消"].tap()
+        XCTAssertTrue(unsubscribe.exists)
+        screenshot("discover-subscribed-retained")
+        unsubscribe.tap()
+        app.alerts.buttons["取消订阅"].tap()
+        let resubscribe = app.buttons.matching(identifier: identifier).matching(NSPredicate(format: "label == %@", "订阅")).firstMatch
+        XCTAssertTrue(resubscribe.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("discover-row-ui-discover-channel", in: app).exists)
+        app.segmentedControls.buttons["我的"].tap()
+        XCTAssertFalse(app.staticTexts["发现测试频道"].exists)
     }
 
     func testAccountCardHitRegions() throws {

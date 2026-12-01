@@ -14,7 +14,7 @@ final class ChannelStore {
     private(set) var myChannels: [Channel] = []
     /// 我订阅的频道（owner == subscriber && subscribed）。
     private(set) var subscribedChannels: [Channel] = []
-    /// 可订阅的频道（discover=1 里 subscribed == false 且不是自己创建的）。
+    /// 别人的公开频道；订阅后仍留在 Discover，可在原卡取消订阅。
     private(set) var discoverableChannels: [Channel] = []
 
     private(set) var latestRuns: [String: Run] = [:]
@@ -41,6 +41,8 @@ final class ChannelStore {
     private(set) var createError: APIError?
 
     @ObservationIgnored private let client: APIClient
+    /// A relation write invalidates list requests started before it completed.
+    @ObservationIgnored private var relationRevision = 0
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
 
     init(client: APIClient) {
@@ -80,6 +82,7 @@ final class ChannelStore {
         error = nil
         discoverError = nil
         defer { isLoading = false }
+        let revision = relationRevision
 
         async let defaultList: Result<[Channel], Error> = fetchAllChannels(discover: false)
         async let discoverList: Result<[Channel], Error> = fetchAllChannels(discover: true)
@@ -87,14 +90,16 @@ final class ChannelStore {
         // 两个请求并行；任一失败只影响自己那一段。
         // 先取 discover 再取 default：default 成功分支里的 refreshVisibleRuns 会等到最后才返回。
         let discoverResult = await discoverList
-        switch discoverResult {
-        case .success(let channels):
-            discoverableChannels = channels.filter { $0.canSubscribe }
-        case .failure(let failure):
-            self.discoverError = Self.normalized(failure)
+        if revision == relationRevision {
+            switch discoverResult {
+            case .success(let channels):
+                discoverableChannels = channels.filter { $0.published && !$0.owner.isCreator }
+            case .failure(let failure):
+                self.discoverError = Self.normalized(failure)
+            }
         }
-
         let defaultResult = await defaultList
+        guard revision == relationRevision else { return }
         switch defaultResult {
         case .success(let channels):
             apply(channels)
@@ -110,10 +115,13 @@ final class ChannelStore {
         isDiscovering = true
         discoverError = nil
         defer { isDiscovering = false }
+        let revision = relationRevision
         do {
             let channels = try await fetchAll(discover: true)
-            discoverableChannels = channels.filter { $0.canSubscribe }
+            guard revision == relationRevision else { return }
+            discoverableChannels = channels.filter { $0.published && !$0.owner.isCreator }
         } catch {
+            guard revision == relationRevision else { return }
             discoverError = Self.normalized(error)
         }
     }
@@ -246,8 +254,8 @@ final class ChannelStore {
             )
             // 订阅响应只带订阅对象，用一次单频道读取拿到完整 DTO 以刷新卡片。
             let subscribed = try await client.channel(id: channelID)
+            relationRevision += 1
             replace(subscribed)
-            discoverableChannels.removeAll { $0.id == channelID }
             return subscribed
         } catch {
             discoverError = Self.normalized(error)
@@ -275,28 +283,41 @@ final class ChannelStore {
         }
     }
 
-    /// 取消订阅：频道与本机列表立即移除；频道与历史日报在服务端保留。
+    /// 取消订阅：从 Mine 移除，在 Discover 保留为未订阅；历史日报在服务端保留。
     @discardableResult
     func unsubscribe(_ channelID: String) async -> Bool {
         guard !pendingChannelIDs.contains(channelID) else { return false }
         pendingChannelIDs.insert(channelID)
+        error = nil
+        discoverError = nil
         defer { pendingChannelIDs.remove(channelID) }
 
         do {
             try await client.unsubscribe(channelID: channelID)
-            subscribedChannels.removeAll { $0.id == channelID }
-            latestRuns.removeValue(forKey: channelID)
-            // 取消后它会重新变成可订阅项。
-            await loadDiscoverable()
+            markUnsubscribed(channelID)
             return true
         } catch let apiError as APIError where apiError == .notFound {
-            // 关系已不存在：按已取消处理。
-            subscribedChannels.removeAll { $0.id == channelID }
+            markUnsubscribed(channelID)
             return true
         } catch {
-            self.error = Self.normalized(error)
+            let failure = Self.normalized(error)
+            self.error = failure
+            self.discoverError = failure
             return false
         }
+    }
+
+    private func markUnsubscribed(_ channelID: String) {
+        relationRevision += 1
+        if var updated = channel(id: channelID) {
+            updated.subscribed = false
+            updated.subscriptionColor = nil
+            updated.subscriptionID = nil
+            replace(updated)
+        } else {
+            subscribedChannels.removeAll { $0.id == channelID }
+        }
+        latestRuns.removeValue(forKey: channelID)
     }
 
     /// fork 成自己的频道；服务端同时取消原订阅。
@@ -307,10 +328,8 @@ final class ChannelStore {
         defer { isCreating = false }
         do {
             let created = try await client.forkChannel(id: channelID)
-            subscribedChannels.removeAll { $0.id == channelID }
-            latestRuns.removeValue(forKey: channelID)
+            markUnsubscribed(channelID)
             myChannels.insert(created, at: 0)
-            discoverableChannels.removeAll { $0.id == channelID }
             return created
         } catch {
             self.error = Self.normalized(error)
@@ -346,6 +365,16 @@ final class ChannelStore {
 
     /// 用服务端返回的频道对象替换本地项；不存在时按 owner 落到对应段。
     func replace(_ channel: Channel) {
+        // Keep both surfaces in sync even when the Mine branch below returns early.
+        if let index = discoverableChannels.firstIndex(where: { $0.id == channel.id }) {
+            if channel.published && !channel.owner.isCreator {
+                discoverableChannels[index] = channel
+            } else {
+                discoverableChannels.remove(at: index)
+            }
+        } else if channel.published && !channel.owner.isCreator {
+            discoverableChannels.append(channel)
+        }
         if let index = myChannels.firstIndex(where: { $0.id == channel.id }) {
             myChannels[index] = channel
             if !channel.owner.isCreator {
@@ -368,7 +397,6 @@ final class ChannelStore {
         }
         if let index = discoverableChannels.firstIndex(where: { $0.id == channel.id }) {
             discoverableChannels[index] = channel
-            if !channel.canSubscribe { discoverableChannels.remove(at: index) }
             if channel.isSubscription { subscribedChannels.insert(channel, at: 0) }
             return
         }
