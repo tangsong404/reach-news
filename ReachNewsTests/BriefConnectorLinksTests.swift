@@ -51,6 +51,14 @@ final class BriefConnectorLinksTests: XCTestCase {
         XCTAssertTrue(store.failedIDs.contains("a"))
     }
 
+    func testNativeBrowserAllowsOnlySafeWebDestinations() {
+        XCTAssertNotNil(InAppBrowserDestination(validating: URL(string: "https://example.test/article")!))
+        XCTAssertNotNil(InAppBrowserDestination(validating: URL(string: "http://example.test/article")!))
+        XCTAssertNil(InAppBrowserDestination(validating: URL(string: "javascript:alert(1)")!))
+        XCTAssertNil(InAppBrowserDestination(validating: URL(string: "file:///tmp/document")!))
+        XCTAssertNil(InAppBrowserDestination(validating: URL(string: "https://user:secret@example.test/a")!))
+    }
+
     func testChannelWeekdaysAreShortAndNeverHavePeriods() {
         let schedule = Schedule(timesByWeekday: ["mon": ["08:00"], "sat": ["08:00"]])
         for locale in [Locale(identifier: "en"), Locale(identifier: "zh-Hans")] {

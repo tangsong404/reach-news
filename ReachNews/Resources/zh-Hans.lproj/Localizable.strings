@@ -363,3 +363,4 @@
 "brief.sources.empty" = "本期暂无明确归属于此连接器的链接。";
 "brief.sources.failed" = "链接加载失败";
 "channel.detail.title" = "频道";
+"channel.connectors.empty" = "暂未配置连接器";

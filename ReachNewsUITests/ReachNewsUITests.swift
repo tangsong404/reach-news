@@ -264,6 +264,12 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertEqual(subscribedPreview.value as? String, "1")
         XCTAssertFalse(app.buttons["保存"].exists)
         screenshot("subscribed-source-preview")
+        subscribedPreview.tap()
+        XCTAssertTrue(element("connector-source-list", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["离线采集方法"].exists)
+        XCTAssertFalse(app.buttons["collector-picker-done"].exists)
+        XCTAssertFalse(app.buttons["connector-source-ui-fixture-skill"].exists)
+        screenshot("subscribed-connectors-readonly")
     }
 
     func testBriefHistoricalConnectorsExpandIncludingDeletedSource() throws {
@@ -283,6 +289,21 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(element("brief-detail", in: app).exists)
     }
 
+    func testBodyLinkOpensNativeInAppBrowser() throws {
+        let app = launch()
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        XCTAssertTrue(element("brief-detail", in: app).waitForExistence(timeout: 10))
+        let link = app.links.matching(NSPredicate(format: "label CONTAINS %@", "来源")).firstMatch
+        for _ in 0..<3 {
+            if link.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        XCTAssertTrue(element("native-in-app-browser", in: app).waitForExistence(timeout: 10))
+        screenshot("body-native-browser")
+    }
+
     func testConnectorExpandsThisBriefsLinksInNativeBrowser() throws {
         let app = launch()
         element("feed-row-ui-fixture-brief", in: app).tap()
@@ -293,6 +314,7 @@ final class ReachNewsUITests: XCTestCase {
         sources.tap()
         let connector = app.buttons["connector-source-ui-historical-1"]
         XCTAssertTrue(connector.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(connector.frame.height, 46, "Header must not stack system row padding on top of a 44pt minimum")
         connector.tap()
         let link = app.buttons["connector-link-ui-source-1"]
         XCTAssertTrue(link.waitForExistence(timeout: 10))
@@ -322,6 +344,15 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(subscribe.exists)
         XCTAssertTrue(app.staticTexts["Mon 08:00"].exists)
         screenshot("discover-readonly-detail")
+        let connectors = app.buttons["subscribed-detail-connectors"]
+        if !connectors.isHittable { app.swipeUp() }
+        connectors.tap()
+        XCTAssertTrue(element("connector-source-list", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["离线采集方法"].exists)
+        XCTAssertFalse(app.buttons["connector-source-ui-fixture-skill"].exists)
+        XCTAssertFalse(app.buttons["collector-picker-done"].exists)
+        screenshot("discover-connectors-readonly")
+        app.buttons["完成"].firstMatch.tap()
         subscribe.tap()
         XCTAssertTrue(element("subscribed-detail-menu", in: app).waitForExistence(timeout: 10))
         app.navigationBars.buttons.element(boundBy: 0).tap()

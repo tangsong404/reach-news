@@ -363,3 +363,4 @@
 "brief.sources.empty" = "No links attributed to this connector in this brief.";
 "brief.sources.failed" = "Link could not be loaded";
 "channel.detail.title" = "Channel";
+"channel.connectors.empty" = "No connectors configured";

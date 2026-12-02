@@ -45,7 +45,8 @@ struct ConnectorListSheet: View {
     var body: some View {
         NavigationStack {
             List(items) { item in
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if links != nil {
                     Button {
                         expandedID = expandedID == item.id ? nil : item.id
                         if expandedID == item.id {
@@ -67,9 +68,29 @@ struct ConnectorListSheet: View {
                     .accessibilityIdentifier("connector-source-\(item.id)")
                     if expandedID == item.id, let links {
                         sourceLinks(item.id, store: links)
+                            .padding(.bottom, 4)
+                    }
+                    } else {
+                        HStack(spacing: 10) {
+                            CollectorIconView(iconURLPath: item.iconURLPath, origin: env.session.resolvedBaseURL)
+                            Text(item.name).font(typography.body(16)).foregroundStyle(Palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("connector-source-\(item.id)")
                     }
                 }
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
+            }
+            .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 44)
+            .overlay {
+                if items.isEmpty {
+                    Text(L10n.string("channel.connectors.empty", locale: locale))
+                        .font(typography.body(14)).foregroundStyle(Palette.inkSecondary)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -105,7 +126,7 @@ struct ConnectorListSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("connector-link-\(id)")

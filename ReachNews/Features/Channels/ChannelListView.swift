@@ -380,7 +380,7 @@ struct DiscoverableChannelRow: View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 7) {
-                    ChannelCardHeading(channel: channel, colorIndex: colorIndex)
+                    ChannelCardHeading(channel: channel, colorIndex: colorIndex, showsColor: false)
                     if !channel.prompt.isEmpty {
                         Text(channel.prompt)
                             .font(typography.body(14))
@@ -430,11 +430,15 @@ struct DiscoverableChannelRow: View {
 private struct ChannelCardHeading: View {
     let channel: Channel
     var colorIndex: Int?
+    var showsColor = true
     @AppTypography private var typography
 
     private var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            ChannelDot(channelID: channel.id, diameter: 7, colorIndex: colorIndex)
+            if showsColor {
+                ChannelDot(channelID: channel.id, diameter: 7, colorIndex: colorIndex)
+                    .accessibilityIdentifier("channel-color-dot-\(channel.id)")
+            }
             Text(channel.name)
                 .font(typography.heading(16)).foregroundStyle(Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -455,7 +459,7 @@ private struct ChannelCardHeading: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 title
-                if channel.isSubscription || channel.kind.isFollow { badges.padding(.leading, 15) }
+                if channel.isSubscription || channel.kind.isFollow { badges.padding(.leading, showsColor ? 15 : 0) }
             }
         }
     }

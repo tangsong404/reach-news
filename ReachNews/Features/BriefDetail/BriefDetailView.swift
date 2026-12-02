@@ -10,7 +10,7 @@ struct BriefDetailView: View {
     let brief: Brief
     @State var store: BriefDetailStore
     @Environment(\.appLocale) private var locale
-    @Environment(\.openURL) private var openURL
+    @State private var browserDestination: InAppBrowserDestination?
     @Environment(AppEnvironment.self) private var env
 
     @State private var showsAsk = false
@@ -33,7 +33,9 @@ struct BriefDetailView: View {
                 // 读者端只呈现正文：分组与条目不再进入这个界面。
                 BriefBodyView(
                     content: store.brief.body,
-                    onOpenURL: { url in openURL(url) },
+                    onOpenURL: { url in
+                        browserDestination = InAppBrowserDestination(validating: url)
+                    },
                     onTrackHeading: { heading in
                         pendingFollowHeading = heading
                     },
@@ -96,6 +98,9 @@ struct BriefDetailView: View {
                 store: env.makeAskStore(briefID: brief.id),
                 initialQuestion: pendingQuestion
             )
+        }
+        .fullScreenCover(item: $browserDestination) { destination in
+            InAppBrowser(url: destination.url).ignoresSafeArea()
         }
         .sheet(isPresented: $showsConnectors) {
             ConnectorListSheet(items: store.brief.connectorDisplayItems,

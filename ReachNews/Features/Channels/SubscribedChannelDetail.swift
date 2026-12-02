@@ -17,6 +17,7 @@ struct SubscribedChannelDetail: View {
     @Environment(\.appLocale) private var locale
 
     @State private var showsColorPicker = false
+    @State private var showsConnectors = false
     @State private var showsUnsubscribeConfirm = false
     @State private var showsForkConfirm = false
     @State private var isWorking = false
@@ -64,7 +65,17 @@ struct SubscribedChannelDetail: View {
                 }
 
                 field(titleKey: "collector.sources") {
-                    ConnectorIconStack(items: displayed.connectorDisplayItems)
+                    Button { showsConnectors = true } label: {
+                        HStack {
+                            ConnectorIconStack(items: displayed.connectorDisplayItems)
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11)).foregroundStyle(Palette.inkTertiary)
+                        }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(Text("\(displayed.connectorDisplayItems.count)"))
                     .accessibilityIdentifier("subscribed-detail-connectors")
                 }
 
@@ -146,6 +157,9 @@ struct SubscribedChannelDetail: View {
         .onAppear {
             colorSelection = env.channelColors.displayIndex(for: displayed)
         }
+        .sheet(isPresented: $showsConnectors) {
+            ConnectorListSheet(items: displayed.connectorDisplayItems)
+        }
         .sheet(isPresented: $showsColorPicker) {
             ColorPickerSheet(selection: $colorSelection, isPresented: $showsColorPicker)
                 .presentationDetents(SheetMetrics.detents)
@@ -189,11 +203,14 @@ struct SubscribedChannelDetail: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                ChannelDot(
-                    channelID: displayed.id,
-                    diameter: 10,
-                    colorIndex: env.channelColors.displayIndex(for: displayed)
-                )
+                if displayed.isSubscription {
+                    ChannelDot(
+                        channelID: displayed.id,
+                        diameter: 10,
+                        colorIndex: env.channelColors.displayIndex(for: displayed)
+                    )
+                    .accessibilityIdentifier("channel-detail-color-dot")
+                }
                 Text(displayed.name)
                     .font(typography.heading(19))
                     .foregroundStyle(Palette.ink)
