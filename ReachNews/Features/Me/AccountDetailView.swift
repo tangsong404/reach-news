@@ -292,7 +292,7 @@ struct TierBadge: View {
         case "pro":
             return (
                 Color(light: 0xF4EBD7, dark: 0x342D20),
-                Color(light: 0x8C753E, dark: 0xC5B27D)
+                Color(light: 0x7E6836, dark: 0xC5B27D)
             )
         case "ultra":
             return (

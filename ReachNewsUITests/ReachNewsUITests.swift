@@ -272,6 +272,7 @@ final class ReachNewsUITests: XCTestCase {
         let sources = element("brief-connectors", in: app)
         XCTAssertTrue(sources.waitForExistence(timeout: 10))
         XCTAssertLessThanOrEqual(sources.frame.width, 54, "Four overlapping 16pt icons must remain compact")
+        XCTAssertGreaterThanOrEqual(sources.frame.width, 50, "The four visible icons must not collapse into an empty or single-icon layout")
         screenshot("brief-connectors-stacked")
         sources.tap()
         XCTAssertTrue(element("connector-source-list", in: app).waitForExistence(timeout: 5))
