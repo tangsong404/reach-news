@@ -322,28 +322,11 @@ private struct MineChannelCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: Space.s) {
-                        ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
-                        Text(channel.name).font(typography.heading(16)).foregroundStyle(Palette.ink)
-                        if channel.isSubscription { ChannelBadge(textKey: "channel.kind.subscribed") }
-                        if channel.kind.isFollow { ChannelBadge(textKey: "channel.kind.follow") }
-                        Spacer(minLength: 0)
-                    }
+                    ChannelCardHeading(channel: channel, colorIndex: colorIndex)
                     if !channel.prompt.isEmpty {
                         Text(channel.prompt)
                             .font(typography.body(14)).foregroundStyle(Palette.inkSecondary)
                             .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    }
-                    HStack(spacing: Space.s) {
-                        if channel.canEdit && !channel.enabled {
-                            StatusChip(style: .neutral, text: L10n.string("channel.state.disabled", locale: locale))
-                        } else if let status = RunStatusChip.make(run: run, locale: locale) {
-                            status
-                        }
-                        if let schedule = ScheduleDisplay.summary(channel.schedule, locale: locale) {
-                            Text(schedule).font(typography.condensed(11, weight: .semibold))
-                                .foregroundStyle(Palette.inkTertiary)
-                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -352,14 +335,14 @@ private struct MineChannelCard: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("channel-open-\(channel.id)")
             HStack(spacing: 12) {
-                ConnectorIconStack(items: channel.connectorDisplayItems)
-                    .accessibilityIdentifier("channel-connectors-\(channel.id)")
-                Spacer(minLength: 12)
+                ChannelCardMetadata(channel: channel, run: run, identifierPrefix: "channel")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: onAction) {
                     Group {
                         if isPending { ProgressView().controlSize(.small) }
                         else { Text(L10n.string(actionKey, locale: locale)).font(typography.label(12)) }
                     }
+                    .fixedSize(horizontal: true, vertical: true)
                     .foregroundStyle(Palette.canvas)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Capsule().fill(env.appearance.accent))
@@ -393,14 +376,7 @@ struct DiscoverableChannelRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: Space.s) {
-                ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
-                Text(channel.name)
-                    .font(typography.heading(16))
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
+            ChannelCardHeading(channel: channel, colorIndex: colorIndex)
             if !channel.prompt.isEmpty {
                 Text(channel.prompt)
                     .font(typography.body(14))
@@ -408,22 +384,16 @@ struct DiscoverableChannelRow: View {
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let scheduleText = ScheduleDisplay.summary(channel.schedule, locale: locale) {
-                Text(scheduleText)
-                    .font(typography.condensed(11, weight: .semibold))
-                    .foregroundStyle(Palette.inkTertiary)
-                    .accessibilityIdentifier("discover-schedule-\(channel.id)")
-            }
-            HStack {
-                ConnectorIconStack(items: channel.connectorDisplayItems)
-                    .accessibilityIdentifier("discover-connectors-\(channel.id)")
-                Spacer(minLength: 12)
+            HStack(spacing: 12) {
+                ChannelCardMetadata(channel: channel, run: nil, identifierPrefix: "discover")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: onSubscribe) {
                     if isPending {
                         ProgressView().controlSize(.small)
                     } else {
                         Text(L10n.string("channel.subscribe.action", locale: locale))
                             .font(typography.label(12))
+                            .fixedSize(horizontal: true, vertical: true)
                             .foregroundStyle(Palette.canvas)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
@@ -444,6 +414,74 @@ struct DiscoverableChannelRow: View {
         .accessibilityIdentifier("discover-row-\(channel.id)")
     }
 
+}
+
+/// Badges yield a second line before a long title is squeezed into a narrow column.
+private struct ChannelCardHeading: View {
+    let channel: Channel
+    var colorIndex: Int?
+    @AppTypography private var typography
+
+    private var title: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            ChannelDot(channelID: channel.id, diameter: 7, colorIndex: colorIndex)
+            Text(channel.name)
+                .font(typography.heading(16)).foregroundStyle(Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private var badges: some View {
+        HStack(spacing: 5) {
+            if channel.isSubscription { ChannelBadge(textKey: "channel.kind.subscribed") }
+            if channel.kind.isFollow { ChannelBadge(textKey: "channel.kind.follow") }
+        }
+    }
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                title.fixedSize(horizontal: true, vertical: false)
+                badges
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                title
+                if channel.isSubscription || channel.kind.isFollow { badges.padding(.leading, 15) }
+            }
+        }
+    }
+}
+
+/// Source icons and schedule share the same row when space permits, stack only when needed.
+private struct ChannelCardMetadata: View {
+    let channel: Channel
+    let run: Run?
+    let identifierPrefix: String
+    @Environment(\.appLocale) private var locale
+    @AppTypography private var typography
+
+    private var icons: some View {
+        ConnectorIconStack(items: channel.connectorDisplayItems)
+            .accessibilityIdentifier("\(identifierPrefix)-connectors-\(channel.id)")
+    }
+    @ViewBuilder private var schedule: some View {
+        if let text = ScheduleDisplay.summary(channel.schedule, locale: locale) {
+            Text(text).font(typography.label(11))
+                .foregroundStyle(Palette.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("\(identifierPrefix)-schedule-\(channel.id)")
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if channel.canEdit && !channel.enabled {
+                StatusChip(style: .neutral, text: L10n.string("channel.state.disabled", locale: locale))
+            } else if let status = RunStatusChip.make(run: run, locale: locale) { status }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 7) { icons; schedule.fixedSize(horizontal: true, vertical: false) }
+                VStack(alignment: .leading, spacing: 5) { icons; schedule }
+            }
+        }
+    }
 }
 
 // MARK: - 小徽标

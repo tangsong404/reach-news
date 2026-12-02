@@ -33,11 +33,15 @@ struct AccountHeaderView: View {
                     .lineLimit(1)
                     .accessibilityIdentifier("account-email")
 
-
+                TierBadge(tier: profile.planLabel)
+                    .padding(.top, 3)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer(minLength: Space.s)
-            TierBadge(tier: profile.planLabel)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.inkTertiary)
+                .accessibilityHidden(true)
         }
         .padding(.vertical, Space.s)
         .accessibilityElement(children: .combine)

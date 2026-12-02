@@ -7,7 +7,7 @@ final class ReachNewsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial") -> XCUIApplication {
+    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         if accessibilityText {
@@ -15,6 +15,7 @@ final class ReachNewsUITests: XCTestCase {
         }
         app.launchEnvironment["UI_TEST_APPEARANCE"] = appearance
         app.launchEnvironment["UI_TEST_STYLE"] = style
+        if layoutStress { app.launchEnvironment["UI_TEST_LAYOUT_STRESS"] = "1" }
         app.launch()
         XCTAssertTrue(element("feed-row-ui-fixture-brief", in: app).waitForExistence(timeout: 15))
         return app
@@ -270,7 +271,7 @@ final class ReachNewsUITests: XCTestCase {
         element("feed-row-ui-fixture-brief", in: app).tap()
         let sources = element("brief-connectors", in: app)
         XCTAssertTrue(sources.waitForExistence(timeout: 10))
-        XCTAssertLessThanOrEqual(sources.frame.width, 74, "Four overlapping 22pt icons must remain compact")
+        XCTAssertLessThanOrEqual(sources.frame.width, 54, "Four overlapping 16pt icons must remain compact")
         screenshot("brief-connectors-stacked")
         sources.tap()
         XCTAssertTrue(element("connector-source-list", in: app).waitForExistence(timeout: 5))
@@ -307,6 +308,38 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(element("discover-row-ui-discover-channel", in: app).exists)
         app.segmentedControls.buttons["我的"].tap()
         XCTAssertFalse(app.staticTexts["发现测试频道"].exists)
+    }
+
+    func testCompactChannelMetadataUsesOneFooterRow() throws {
+        let app = launch()
+        app.tabBars.buttons["频道"].tap()
+        app.segmentedControls.buttons["发现"].tap()
+        let card = element("discover-row-ui-discover-channel", in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let icons = element("discover-connectors-ui-discover-channel", in: app)
+        let schedule = element("discover-schedule-ui-discover-channel", in: app)
+        XCTAssertEqual(icons.frame.midY, schedule.frame.midY, accuracy: 5)
+        XCTAssertLessThanOrEqual(icons.frame.height, 18)
+        XCTAssertLessThan(card.frame.height, 140)
+        screenshot("polished-discover-compact")
+    }
+
+    func testLongChannelMetadataDarkAndAccessibilityLayouts() throws {
+        for largeText in [false, true] {
+            let app = launch(appearance: "dark", accessibilityText: largeText, layoutStress: true)
+            app.tabBars.buttons["频道"].tap()
+            app.segmentedControls.buttons["发现"].tap()
+            let card = element("discover-row-ui-discover-channel", in: app)
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            let action = app.buttons["channel-subscribe-ui-discover-channel"]
+            XCTAssertTrue(action.isHittable)
+            XCTAssertGreaterThanOrEqual(card.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(card.frame.maxX, app.frame.maxX + 1)
+            XCTAssertLessThanOrEqual(action.frame.maxX, card.frame.maxX)
+            XCTAssertGreaterThanOrEqual(action.frame.minX, card.frame.minX)
+            screenshot(largeText ? "polished-discover-long-ax" : "polished-discover-long-dark")
+            app.terminate()
+        }
     }
 
     func testAccountCardHitRegions() throws {

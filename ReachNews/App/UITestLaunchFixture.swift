@@ -100,6 +100,13 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
         channel["published"] = true
         channel["subscribed"] = subscribed
         channel["creator"] = ["id": "ui-public-creator", "name": "林川", "avatarUrl": NSNull()]
+        if ProcessInfo.processInfo.environment["UI_TEST_LAYOUT_STRESS"] == "1" {
+            channel["name"] = "很长的频道名称：全球技术与市场动态持续跟踪观察"
+            channel["prompt"] = "较长的频道方向描述用于检查不同长度的内容如何自然换行，不把文字和操作按钮挤在一起，也不留下过大的空白区域。"
+            channel["collectorSkillIds"] = (1...5).map { "stress-source-\($0)" }
+            channel["collectorSkills"] = (1...5).map { ["id": "stress-source-\($0)", "name": "连接器\($0)", "available": true, "iconUrl": NSNull()] as [String: Any] }
+            channel["schedule"] = ["mon": ["08:00", "18:00"], "wed": ["08:00", "18:00"], "fri": ["08:00", "18:00"]]
+        }
         return channel
     }
 

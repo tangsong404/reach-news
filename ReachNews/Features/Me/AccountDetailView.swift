@@ -289,7 +289,12 @@ struct TierBadge: View {
                 Color(light: 0x6A4FA0, dark: 0xA98FD8).opacity(0.16),
                 Color(light: 0x6A4FA0, dark: 0xC3B0EE)
             )
-        case "pro", "ultra":
+        case "pro":
+            return (
+                Color(light: 0xF4EBD7, dark: 0x342D20),
+                Color(light: 0x8C753E, dark: 0xC5B27D)
+            )
+        case "ultra":
             return (
                 Color(light: 0xF7DC98, dark: 0x664911),
                 Color(light: 0x6B4500, dark: 0xFFE09A)
@@ -306,10 +311,11 @@ struct TierBadge: View {
             .padding(.horizontal, Space.xs)
             .padding(.vertical, 2.5)
             .background(
-                RoundedRectangle(cornerRadius: 6).fill(colors.background)
+                RoundedRectangle(cornerRadius: tier.lowercased() == "pro" ? 9 : 6).fill(colors.background)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 6).strokeBorder(colors.foreground.opacity(0.45), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: tier.lowercased() == "pro" ? 9 : 6)
+                    .strokeBorder(colors.foreground.opacity(tier.lowercased() == "pro" ? 0.16 : 0.45), lineWidth: 0.75)
             }
             .accessibilityIdentifier("account-tier-badge")
     }

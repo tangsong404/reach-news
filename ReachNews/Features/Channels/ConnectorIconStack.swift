@@ -6,14 +6,14 @@ struct ConnectorIconStack: View {
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
-        HStack(spacing: -6) {
+        HStack(spacing: -4) {
             ForEach(Array(items.prefix(4))) { item in
-                CollectorIconView(iconURLPath: item.iconURLPath, origin: env.session.resolvedBaseURL)
-                    .padding(2)
+                CollectorIconView(iconURLPath: item.iconURLPath, origin: env.session.resolvedBaseURL, size: 14)
+                    .padding(1)
                     .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
-                                in: RoundedRectangle(cornerRadius: 5))
+                                in: RoundedRectangle(cornerRadius: 4))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 5)
+                        RoundedRectangle(cornerRadius: 4)
                             .strokeBorder(Palette.lineStrong, lineWidth: 1)
                     }
                     .accessibilityHidden(true)
