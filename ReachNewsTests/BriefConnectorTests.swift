@@ -74,6 +74,17 @@ final class BriefConnectorTests: XCTestCase {
         XCTAssertEqual(detail.connectors.first?.deleted, true)
     }
 
+    func testChannelSummaryShowsNamesThenCountAndEmptyState() {
+        let items = (1...3).map { ConnectorDisplayItem(id: "id\($0)", name: "来源\($0)", iconURLPath: nil) }
+        let locale = Locale(identifier: "zh-Hans")
+        XCTAssertEqual(ConnectorDisplayItem.summary(Array(items.prefix(1)), locale: locale), "来源1")
+        XCTAssertEqual(ConnectorDisplayItem.summary(Array(items.prefix(2)), locale: locale), "来源1、来源2")
+        XCTAssertEqual(ConnectorDisplayItem.summary(items, locale: locale),
+                       L10n.format("channelEdit.connectors.someSelected", locale: locale, 3))
+        XCTAssertEqual(ConnectorDisplayItem.summary([], locale: locale),
+                       L10n.string("channel.connectors.empty", locale: locale))
+    }
+
     func testChannelDraftPreviewRetainsMissingIDsWithoutPromotingHistoricalSources() {
         let skills = [CollectorSkill(id: "active", name: "当前来源", available: true)]
         let items = ConnectorDisplayItem.selected(ids: ["missing", "active", "active"], skills: skills)

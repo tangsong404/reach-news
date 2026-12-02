@@ -262,6 +262,10 @@ final class ReachNewsUITests: XCTestCase {
         }
         XCTAssertTrue(subscribedPreview.exists)
         XCTAssertEqual(subscribedPreview.value as? String, "1")
+        XCTAssertTrue(subscribedPreview.label.contains("离线采集方法"))
+        let subscribedIcons = element("subscribed-detail-connector-preview", in: app)
+        XCTAssertTrue(subscribedIcons.exists)
+        XCTAssertGreaterThanOrEqual(subscribedIcons.frame.minY, subscribedPreview.frame.maxY)
         XCTAssertFalse(app.buttons["保存"].exists)
         screenshot("subscribed-source-preview")
         subscribedPreview.tap()
@@ -346,6 +350,10 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("discover-readonly-detail")
         let connectors = app.buttons["subscribed-detail-connectors"]
         if !connectors.isHittable { app.swipeUp() }
+        XCTAssertTrue(connectors.label.contains("离线采集方法"))
+        let previewIcons = element("subscribed-detail-connector-preview", in: app)
+        XCTAssertTrue(previewIcons.exists)
+        XCTAssertGreaterThanOrEqual(previewIcons.frame.minY, connectors.frame.maxY)
         connectors.tap()
         XCTAssertTrue(element("connector-source-list", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["离线采集方法"].exists)

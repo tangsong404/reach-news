@@ -65,18 +65,18 @@ struct SubscribedChannelDetail: View {
                 }
 
                 field(titleKey: "collector.sources") {
-                    Button { showsConnectors = true } label: {
-                        HStack {
-                            ConnectorIconStack(items: displayed.connectorDisplayItems)
-                            Spacer(minLength: 8)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11)).foregroundStyle(Palette.inkTertiary)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        SelectorRow(
+                            text: ConnectorDisplayItem.summary(displayed.connectorDisplayItems, locale: locale),
+                            isPlaceholder: displayed.connectorDisplayItems.isEmpty
+                        ) {
+                            showsConnectors = true
                         }
-                        .frame(minHeight: 44).contentShape(Rectangle())
+                        .accessibilityValue(Text("\(displayed.connectorDisplayItems.count)"))
+                        .accessibilityIdentifier("subscribed-detail-connectors")
+                        ConnectorIconStack(items: displayed.connectorDisplayItems)
+                            .accessibilityIdentifier("subscribed-detail-connector-preview")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityValue(Text("\(displayed.connectorDisplayItems.count)"))
-                    .accessibilityIdentifier("subscribed-detail-connectors")
                 }
 
                 if displayed.isSubscription {

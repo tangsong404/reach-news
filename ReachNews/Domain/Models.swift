@@ -253,6 +253,12 @@ struct ConnectorDisplayItem: Identifiable, Equatable, Hashable {
     let name: String
     let iconURLPath: String?
 
+    static func summary(_ items: [ConnectorDisplayItem], locale: Locale) -> String {
+        if items.isEmpty { return L10n.string("channel.connectors.empty", locale: locale) }
+        if items.count <= 2 { return items.map(\.name).joined(separator: "、") }
+        return L10n.format("channelEdit.connectors.someSelected", locale: locale, items.count)
+    }
+
     static func selected(ids: [String], skills: [CollectorSkill]) -> [ConnectorDisplayItem] {
         var seen = Set<String>()
         return ids.filter { seen.insert($0).inserted }.map { id in
