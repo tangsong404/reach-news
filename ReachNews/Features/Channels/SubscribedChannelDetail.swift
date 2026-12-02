@@ -68,6 +68,7 @@ struct SubscribedChannelDetail: View {
                     .accessibilityIdentifier("subscribed-detail-connectors")
                 }
 
+                if displayed.isSubscription {
                 field(titleKey: "channelEdit.color") {
                     // 标题 + 控件即可，不额外解释颜色只影响本机。
                     Button {
@@ -100,6 +101,7 @@ struct SubscribedChannelDetail: View {
                     .disabled(isWorking)
                     .accessibilityIdentifier("subscribed-detail-color-field")
                 }
+                }
             }
             .padding(.horizontal, Space.l)
             .padding(.top, Space.l)
@@ -109,10 +111,17 @@ struct SubscribedChannelDetail: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                NavTitle(text: L10n.string("subscribed.detail.title", locale: locale))
+                NavTitle(text: L10n.string(displayed.isSubscription ? "subscribed.detail.title" : "channel.detail.title", locale: locale))
             }
             // 订阅频道的动作放导航栏菜单，不用底部通栏按钮。
             ToolbarItem(placement: .topBarTrailing) {
+                if displayed.canSubscribe {
+                    Button(L10n.string("channel.subscribe.action", locale: locale)) {
+                        Task { await subscribe() }
+                    }
+                    .disabled(isWorking || env.channels.pendingChannelIDs.contains(displayed.id))
+                    .accessibilityIdentifier("channel-detail-subscribe")
+                } else if displayed.isSubscription {
                 Menu {
                     Button {
                         showsForkConfirm = true
@@ -131,6 +140,7 @@ struct SubscribedChannelDetail: View {
                 }
                 .disabled(isWorking)
                 .accessibilityIdentifier("subscribed-detail-menu")
+                }
             }
         }
         .onAppear {
@@ -187,6 +197,7 @@ struct SubscribedChannelDetail: View {
                 Text(displayed.name)
                     .font(typography.heading(19))
                     .foregroundStyle(Palette.ink)
+                if displayed.isSubscription {
                 Text(L10n.string("channel.kind.subscribed", locale: locale))
                     .font(typography.condensed(9.5, weight: .semibold))
                     .foregroundStyle(Palette.inkTertiary)
@@ -196,12 +207,28 @@ struct SubscribedChannelDetail: View {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .strokeBorder(Palette.lineStrong, lineWidth: 1)
                     }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: 动作实现
+
+    private func subscribe() async {
+        guard !isWorking, displayed.canSubscribe else { return }
+        isWorking = true
+        actionError = nil
+        defer { isWorking = false }
+        let index = env.channelColors.displayIndex(for: displayed)
+        if let updated = await env.channels.subscribe(displayed.id, colorIndex: index) {
+            current = updated
+            env.channelColors.setColorIndex(index, for: updated.id)
+            onUpdated(updated)
+        } else {
+            actionError = env.channels.discoverError
+        }
+    }
 
     private func applyColor() async {
         guard !isWorking else { return }

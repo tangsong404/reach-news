@@ -283,6 +283,53 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(element("brief-detail", in: app).exists)
     }
 
+    func testConnectorExpandsThisBriefsLinksInNativeBrowser() throws {
+        let app = launch()
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        let sources = element("brief-connectors", in: app)
+        XCTAssertTrue(sources.waitForExistence(timeout: 10))
+        let date = element("brief-published-time", in: app)
+        XCTAssertLessThanOrEqual(sources.frame.minY - date.frame.maxY, 2)
+        sources.tap()
+        let connector = app.buttons["connector-source-ui-historical-1"]
+        XCTAssertTrue(connector.waitForExistence(timeout: 5))
+        connector.tap()
+        let link = app.buttons["connector-link-ui-source-1"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["example.invalid"].exists)
+        screenshot("connector-links-expanded")
+        connector.tap()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5))
+        connector.tap()
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        XCTAssertTrue(element("native-in-app-browser", in: app).waitForExistence(timeout: 10))
+        screenshot("connector-native-browser")
+    }
+
+    func testDiscoverDetailAllowsReadOnlyViewingAndToolbarSubscribe() throws {
+        let app = launch()
+        app.tabBars.buttons["频道"].tap()
+        app.segmentedControls.buttons["发现"].tap()
+        let open = app.buttons["discover-open-ui-discover-channel"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        XCTAssertTrue(element("subscribed-channel-detail", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["channel-edit-save"].exists)
+        XCTAssertFalse(element("channel-edit-menu", in: app).exists)
+        XCTAssertFalse(element("subscribed-detail-menu", in: app).exists)
+        let subscribe = app.buttons["channel-detail-subscribe"]
+        XCTAssertTrue(subscribe.exists)
+        XCTAssertTrue(app.staticTexts["Mon 08:00"].exists)
+        screenshot("discover-readonly-detail")
+        subscribe.tap()
+        XCTAssertTrue(element("subscribed-detail-menu", in: app).waitForExistence(timeout: 10))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertFalse(element("discover-row-ui-discover-channel", in: app).exists)
+        app.segmentedControls.buttons["我的"].tap()
+        XCTAssertTrue(app.buttons["channel-unsubscribe-ui-discover-channel"].waitForExistence(timeout: 5))
+    }
+
     func testDiscoverHidesSubscriptionAndMineConfirmsUnsubscribe() throws {
         let app = launch()
         app.tabBars.buttons["频道"].tap()

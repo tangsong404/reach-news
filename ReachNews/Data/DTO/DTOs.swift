@@ -204,13 +204,15 @@ struct BriefSectionDTO: Decodable {
 
     let title: String
     let items: [EntryDTO]?
+    let connectorId: String?
 
     func toDomain() -> BriefSection {
         BriefSection(
             title: title,
             entries: (items ?? []).map {
                 Entry(title: $0.title, summary: $0.summary ?? "", materialIDs: $0.itemIds ?? [])
-            }
+            },
+            connectorID: connectorId
         )
     }
 }

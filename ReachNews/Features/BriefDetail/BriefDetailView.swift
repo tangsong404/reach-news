@@ -40,7 +40,7 @@ struct BriefDetailView: View {
                     style: env.appearance.style
                 )
                 .padding(.horizontal, Space.xl)
-                .padding(.top, Space.m)
+                .padding(.top, 4)
             }
             .padding(.bottom, Space.l)
         }
@@ -98,7 +98,8 @@ struct BriefDetailView: View {
             )
         }
         .sheet(isPresented: $showsConnectors) {
-            ConnectorListSheet(items: store.brief.connectorDisplayItems)
+            ConnectorListSheet(items: store.brief.connectorDisplayItems,
+                               links: env.makeConnectorLinksStore(brief: store.brief))
         }
         .accessibilityIdentifier("brief-detail")
         // 只有三个一级页面保留标签栏，推入的页面全部隐藏（用户确认）。
@@ -189,22 +190,24 @@ struct BriefDetailView: View {
                     .accessibilityIdentifier("brief-summary")
             }
 
-            // 分组数与素材数来自 sections，读者端不再展示，只留日期时刻。
-            MetaLine(text: DisplayTime.monthDayTime(store.brief.createdAt, locale: locale))
-            if !store.brief.connectorDisplayItems.isEmpty {
-                Button { showsConnectors = true } label: {
-                    ConnectorIconStack(items: store.brief.connectorDisplayItems)
-                        .frame(minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 0) {
+                MetaLine(text: DisplayTime.monthDayTime(store.brief.createdAt, locale: locale))
+                    .accessibilityIdentifier("brief-published-time")
+                if !store.brief.connectorDisplayItems.isEmpty {
+                    Button { showsConnectors = true } label: {
+                        ConnectorIconStack(items: store.brief.connectorDisplayItems)
+                            .frame(minHeight: 44, alignment: .center)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("brief-connectors")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("brief-connectors")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.xl)
         .padding(.top, Space.l)
-        .padding(.bottom, Space.l)
+        .padding(.bottom, 0)
     }
 
 }

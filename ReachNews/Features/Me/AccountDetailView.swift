@@ -309,12 +309,12 @@ struct TierBadge: View {
             .font(typography.label(13))
             .foregroundStyle(colors.foreground)
             .padding(.horizontal, Space.xs)
-            .padding(.vertical, 2.5)
+            .padding(.vertical, tier.lowercased() == "pro" ? 0.5 : 2.5)
             .background(
-                RoundedRectangle(cornerRadius: tier.lowercased() == "pro" ? 9 : 6).fill(colors.background)
+                RoundedRectangle(cornerRadius: tier.lowercased() == "pro" ? 7 : 6).fill(colors.background)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: tier.lowercased() == "pro" ? 9 : 6)
+                RoundedRectangle(cornerRadius: tier.lowercased() == "pro" ? 7 : 6)
                     .strokeBorder(colors.foreground.opacity(tier.lowercased() == "pro" ? 0.16 : 0.45), lineWidth: 0.75)
             }
             .accessibilityIdentifier("account-tier-badge")

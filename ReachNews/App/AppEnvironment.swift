@@ -61,6 +61,10 @@ final class AppEnvironment {
         )
     }
 
+    func makeConnectorLinksStore(brief: Brief) -> BriefConnectorLinksStore {
+        BriefConnectorLinksStore(brief: brief, client: client)
+    }
+
     func makeDetailStore(brief: Brief) -> BriefDetailStore {
         BriefDetailStore(brief: brief, client: client)
     }

@@ -29,6 +29,14 @@ struct ConnectorIconStack: View {
 /// Uses only the passed snapshot, never looks up a channel to infer a brief's historical sources.
 struct ConnectorListSheet: View {
     let items: [ConnectorDisplayItem]
+    @State private var links: BriefConnectorLinksStore?
+    @State private var expandedID: String?
+    @State private var browserDestination: InAppBrowserDestination?
+
+    init(items: [ConnectorDisplayItem], links: BriefConnectorLinksStore? = nil) {
+        self.items = items
+        self._links = State(initialValue: links)
+    }
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.dismiss) private var dismiss
@@ -37,14 +45,30 @@ struct ConnectorListSheet: View {
     var body: some View {
         NavigationStack {
             List(items) { item in
-                HStack(spacing: 12) {
-                    CollectorIconView(iconURLPath: item.iconURLPath, origin: env.session.resolvedBaseURL)
-                    Text(item.name)
-                        .font(typography.body(16))
-                        .foregroundStyle(Palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 10) {
+                    Button {
+                        expandedID = expandedID == item.id ? nil : item.id
+                        if expandedID == item.id {
+                            Task { await links?.load(connectorID: item.id) }
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            CollectorIconView(iconURLPath: item.iconURLPath, origin: env.session.resolvedBaseURL)
+                            Text(item.name)
+                                .font(typography.body(16)).foregroundStyle(Palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 8)
+                            Image(systemName: expandedID == item.id ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 11)).foregroundStyle(Palette.inkTertiary)
+                        }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("connector-source-\(item.id)")
+                    if expandedID == item.id, let links {
+                        sourceLinks(item.id, store: links)
+                    }
                 }
-                .accessibilityIdentifier("connector-source-\(item.id)")
                 .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
             }
             .scrollContentBackground(.hidden)
@@ -58,7 +82,45 @@ struct ConnectorListSheet: View {
             }
             .accessibilityIdentifier("connector-source-list")
         }
+        .fullScreenCover(item: $browserDestination) { destination in
+            InAppBrowser(url: destination.url).ignoresSafeArea()
+        }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private func sourceLinks(_ connectorID: String, store: BriefConnectorLinksStore) -> some View {
+        let ids = store.brief.materialIDs(connectorID: connectorID)
+        if ids.isEmpty {
+            Text(L10n.string("brief.sources.empty", locale: locale))
+                .font(typography.body(13)).foregroundStyle(Palette.inkSecondary)
+        }
+        ForEach(ids, id: \.self) { id in
+            if let material = store.materials[id] {
+                Button { browserDestination = InAppBrowserDestination(url: material.url) } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(material.title).font(typography.body(14)).foregroundStyle(env.appearance.accent)
+                        Text(material.host).font(typography.label(11)).foregroundStyle(Palette.inkTertiary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 5)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("connector-link-\(id)")
+            } else if store.failedIDs.contains(id) {
+                HStack {
+                    Text(L10n.string("brief.sources.failed", locale: locale)).font(typography.body(13))
+                    Spacer(minLength: 8)
+                    Button(L10n.string("common.retry", locale: locale)) {
+                        Task { await store.retry(id: id, connectorID: connectorID) }
+                    }
+                    .accessibilityIdentifier("connector-link-retry-\(id)")
+                }
+            } else {
+                ProgressView().accessibilityLabel(L10n.string("common.loading", locale: locale))
+            }
+        }
     }
 }

@@ -360,3 +360,6 @@
 "account.avatar.compressFailed" = "图片无法压缩到上传大小，请选择其它图片";
 
 "account.avatar.removeConfirm" = "删除当前头像？";
+"brief.sources.empty" = "本期暂无明确归属于此连接器的链接。";
+"brief.sources.failed" = "链接加载失败";
+"channel.detail.title" = "频道";

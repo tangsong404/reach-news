@@ -307,7 +307,7 @@ struct ScheduleEditor: View {
         guard !weekdays.isEmpty else {
             return L10n.string("schedule.notSet", locale: locale)
         }
-        let names = weekdays.map { L10n.string($0.shortKey, locale: locale) }.joined(separator: " ")
+        let names = weekdays.map { $0.key.prefix(1).uppercased() + $0.key.dropFirst() }.joined(separator: " ")
         return "\(names)  \(draftTime)"
     }
 
@@ -342,7 +342,7 @@ struct ScheduleEditor: View {
                         Button {
                             toggle(weekday)
                         } label: {
-                            Text(L10n.string(weekday.shortKey, locale: locale))
+                            Text(weekday.key.prefix(1).uppercased() + weekday.key.dropFirst())
                                 .font(typography.label(13))
                                 .foregroundStyle(isOn ? Palette.canvas : Palette.inkSecondary)
                                 .frame(maxWidth: .infinity)

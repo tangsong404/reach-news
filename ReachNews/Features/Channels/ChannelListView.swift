@@ -241,7 +241,8 @@ struct ChannelListView: View {
                                 env.channelColors.setColorIndex(index, for: subscribed.id)
                             }
                         }
-                    }
+                    },
+                    onOpen: { path.append(Route.subscribed(channel)) }
                 )
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -370,20 +371,29 @@ struct DiscoverableChannelRow: View {
     var surface: Color = Palette.surface
     var stroke: Color = Palette.line
     var onSubscribe: () -> Void
+    var onOpen: () -> Void = {}
 
     @Environment(\.appLocale) private var locale
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ChannelCardHeading(channel: channel, colorIndex: colorIndex)
-            if !channel.prompt.isEmpty {
-                Text(channel.prompt)
-                    .font(typography.body(14))
-                    .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 7) {
+                    ChannelCardHeading(channel: channel, colorIndex: colorIndex)
+                    if !channel.prompt.isEmpty {
+                        Text(channel.prompt)
+                            .font(typography.body(14))
+                            .foregroundStyle(Palette.inkSecondary)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("discover-open-\(channel.id)")
             HStack(spacing: 12) {
                 ChannelCardMetadata(channel: channel, run: nil, identifierPrefix: "discover")
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -540,11 +550,7 @@ enum ScheduleDisplay {
         if allWeekdays {
             return L10n.format("schedule.everyDay", locale: locale, timeText)
         }
-        if active.count == 1, let first = active.first {
-            let label = L10n.string(first.symbolKey, locale: locale)
-            return L10n.format("schedule.singleWeekday", locale: locale, label, timeText)
-        }
-        let names = active.map { L10n.string($0.symbolKey, locale: locale) }
-        return L10n.format("schedule.multiWeekday", locale: locale, names.joined(separator: "、"), timeText)
+        let names = active.map { $0.key.prefix(1).uppercased() + $0.key.dropFirst() }
+        return "\(names.joined(separator: " ")) \(timeText)"
     }
 }

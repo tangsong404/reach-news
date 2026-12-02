@@ -271,6 +271,7 @@ extension Channel {
 struct BriefSection: Identifiable, Equatable, Hashable {
     let title: String
     let entries: [Entry]
+    var connectorID: String? = nil
 
     var id: String { title }
 }
@@ -305,6 +306,13 @@ struct Brief: Identifiable, Equatable, Hashable {
         BriefConnector.unique(connectors).map {
             ConnectorDisplayItem(id: $0.id, name: $0.name, iconURLPath: $0.iconURLPath)
         }
+    }
+
+    func materialIDs(connectorID: String) -> [String] {
+        var seen = Set<String>()
+        return sections.filter { $0.connectorID == connectorID }
+            .flatMap(\.entries).flatMap(\.materialIDs)
+            .filter { seen.insert($0).inserted }
     }
 
     /// 有可读正文（body 非空且不是空白段落）。

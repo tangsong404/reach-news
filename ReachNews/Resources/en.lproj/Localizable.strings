@@ -360,3 +360,6 @@
 "account.avatar.compressFailed" = "This image could not be reduced to the upload size. Choose another image.";
 
 "account.avatar.removeConfirm" = "Remove current photo?";
+"brief.sources.empty" = "No links attributed to this connector in this brief.";
+"brief.sources.failed" = "Link could not be loaded";
+"channel.detail.title" = "Channel";

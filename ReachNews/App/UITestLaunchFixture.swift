@@ -146,6 +146,8 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
             payload = Self.publicChannel(subscribed: publicSubscribed)
         case "/api/v1/briefs":
             payload = ["items": [Self.brief], "nextCursor": NSNull()]
+        case "/api/v1/briefs/ui-fixture-brief/items/ui-source-1":
+            payload = ["id": "ui-source-1", "title": "本期来源文章", "url": "https://example.invalid/source-one", "metadata": [:]]
         case "/api/v1/briefs/ui-fixture-brief":
             var saved = Self.brief
             saved.removeValue(forKey: "channelName")
@@ -191,7 +193,8 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
         "id": "ui-fixture-brief", "channelId": "ui-fixture-channel",
         "channelName": "离线测试频道", "title": "离线测试日报：市场与技术动态",
         "summary": "固定测试数据，用于验证文章点击、布局与直接提问。",
-        "createdAt": "2026-11-20T00:00:00.000Z", "sections": [],
+        "createdAt": "2026-11-20T00:00:00.000Z",
+        "sections": [["title": "历史连接器1", "connectorId": "ui-historical-1", "items": [["title": "本期来源文章", "itemIds": ["ui-source-1"]]]]],
         "connectors": (1...5).map { index -> [String: Any] in
             ["id": "ui-historical-\(index)", "name": "历史连接器\(index)", "iconUrl": NSNull(), "deleted": index == 5]
         },
