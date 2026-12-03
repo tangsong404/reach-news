@@ -141,8 +141,8 @@ acceptance:
   - id: A23
     source: brief.md
     text: 既有 store / V2 / 恢复 / 决策安全测试全绿；单元 + UI 测试数量不低于基线、失败数为 0。
-    result: pending
-    reason: Needs the CI run on the PR: unit + UI tests green, 0 failures.
+    result: passed
+    reason: CI run 47218365408 on PR #7 (sha cbc6dae) all green: iOS Unit Tests, iOS Offline UI Regression Tests, iOS SwiftUI Device IPA, iOS Visual Preview and Android Compose APK all success, 0 failures. The run took 14 CI cycles to get here (compile fixes, an accessibility-identifier propagation fix, a synthesised-Codable defaulted-let decode fix, fixture and UI-test timing fixes); the final code is what shipped in the IPA artifact reach-news-ios-ipa (2,322,500 bytes).
   - id: A24
     source: brief.md
     text: 附录 B 中将失效的 id 已全部迁移；ask-agent-avatar 不被空状态大头像占用。
