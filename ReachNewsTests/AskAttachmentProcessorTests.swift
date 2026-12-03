@@ -73,7 +73,12 @@ final class AskAttachmentProcessorTests: XCTestCase {
         let attachment = try await processor.process(input, requestID: requestID)
         let stored = try Data(contentsOf: attachment.fileURL)
         let properties = CGImageSourceCopyPropertiesAtIndex(CGImageSourceCreateWithData(stored as CFData, nil)!, 0, nil) as? [String: Any]
-        XCTAssertNil(properties?[kCGImagePropertyExifDictionary as String])
+        // ImageIO synthesises a minimal {Exif} dict (ColorSpace, pixel
+        // dimensions) for every JPEG, so the check is that the original
+        // Exif field is gone, not that the dict is empty. GPS must be
+        // fully absent.
+        let exif = properties?[kCGImagePropertyExifDictionary as String] as? [String: Any]
+        XCTAssertNil(exif?[kCGImagePropertyExifDateTimeOriginal as String])
         XCTAssertNil(properties?[kCGImagePropertyGPSDictionary as String])
     }
 

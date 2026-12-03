@@ -227,6 +227,20 @@ struct AskPendingMessage: Identifiable, Codable, Equatable {
     }
 }
 
+extension AskPendingMessage {
+    /// Old journal entries predate `attachments` (and some predate
+    /// `unknown`): both keys are optional on decode so a stored entry
+    /// never fails to load. The memberwise init is preserved because
+    /// this lives in an extension, not in the struct body.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        text = try container.decode(String.self, forKey: .text)
+        unknown = try container.decodeIfPresent(Bool.self, forKey: .unknown) ?? false
+        attachments = try container.decodeIfPresent([AskPendingAttachment].self, forKey: .attachments) ?? []
+    }
+}
+
 /// A locally processed image waiting to be uploaded with its message. The
 /// file lives under Caches/AskAttachments/<requestId>/<id>.jpg and is
 /// referenced by relative path, so the journal entry stays small and the

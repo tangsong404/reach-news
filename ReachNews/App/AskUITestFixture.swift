@@ -89,11 +89,14 @@ final class AskUITestFixture: @unchecked Sendable {
                 messages.append(makeMessage(id: "ui-assistant-1", execution: "ui-execution-1", text: text, role: "assistant"))
             }
             // In the default phase the canned assistant reply is the whole
-            // answer: once it exists, the execution is done, so the status
-            // line clears and the composer slot returns to send (mirrors
-            // production). The waiting/tool phases stay running by design,
-            // and the chat phase stays waiting_approval.
+            // answer: once it exists, a still-running execution is done, so
+            // the status line clears and the composer slot returns to send
+            // (mirrors production). Only a running execution completes:
+            // a cancelled one must stay cancelled. The waiting/tool phases
+            // stay running by design, and the chat phase stays
+            // waiting_approval.
             if phase == nil, !executions.isEmpty,
+               (executions[0]["status"] as? String) == "running",
                messages.contains(where: { ($0["role"] as? String) == "assistant" }) {
                 executions[0]["status"] = "completed"
             }
