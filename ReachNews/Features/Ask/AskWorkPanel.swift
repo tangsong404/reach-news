@@ -265,14 +265,13 @@ struct AskProposalDetail: View {
         }
         .alert(L10n.string(decision == "approve" ? "ask.private.approveConfirm" : "ask.private.rejectConfirm", locale: locale), isPresented: Binding(
             get: { decision != nil }, set: { if !$0 { decision = nil } }
-        )) {
+        ), presenting: decision) { capturedDecision in
             Button(L10n.string("common.cancel", locale: locale), role: .cancel) { decision = nil }
-            Button(L10n.string(decision == "approve" ? "ask.private.approve" : "ask.private.reject", locale: locale)) {
-                guard let proposal, let decision else { return }
-                self.decision = nil
-                Task { await store.decide(proposal, decision: decision, sourceChannelID: brief.channelID) }
+            Button(L10n.string(capturedDecision == "approve" ? "ask.private.approve" : "ask.private.reject", locale: locale)) {
+                guard let proposal else { return }
+                Task { await store.decide(proposal, decision: capturedDecision, sourceChannelID: brief.channelID) }
             }
-        } message: {
+        } message: { _ in
             if sourceAccessWarning { Text(L10n.string("ask.private.accessWarning", locale: locale)) }
         }
     }
