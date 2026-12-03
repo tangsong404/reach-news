@@ -46,6 +46,7 @@ final class AskDecisionSafetyTests: XCTestCase {
         await store.send()
         XCTAssertEqual(store.draft, "Keep this question")
         XCTAssertEqual(store.pending.count, 1)
+        XCTAssertEqual(store.errorKey, "ask.private.queueFull")
         XCTAssertTrue(store.messages.isEmpty)
         let pending = try XCTUnwrap(store.pending.first)
         await store.retry(pending)

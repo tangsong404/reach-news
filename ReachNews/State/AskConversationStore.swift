@@ -209,7 +209,11 @@ final class AskConversationStore {
             if let index = pending.firstIndex(where: { $0.id == item.id }) { pending[index].unknown = true }
             persistPending()
             handle(error, scope: scope)
+            let failureKey = errorKey
             if !inaccessible { await refresh() }
+            if valid(scope), !inaccessible, pending.contains(where: { $0.id == item.id }) {
+                errorKey = failureKey
+            }
         }
     }
 
