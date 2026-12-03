@@ -28,8 +28,8 @@ actor AskAttachmentProcessor {
         _ data: Data,
         requestID: String,
         id: String = UUID().uuidString,
-        maxBytes: Int = Self.maxBytes,
-        maxLongEdge: CGFloat = Self.maxLongEdge
+        maxBytes: Int = AskAttachmentProcessor.maxBytes,
+        maxLongEdge: CGFloat = AskAttachmentProcessor.maxLongEdge
     ) throws -> AskPendingAttachment {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let type = CGImageSourceGetType(source),

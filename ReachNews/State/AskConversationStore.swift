@@ -222,8 +222,8 @@ final class AskConversationStore {
     /// How many more images the user may add to this draft. The limit comes
     /// from the server capability when present, else the client fallback.
     var remainingAttachmentSlots: Int {
-        let max = attachmentCapability?.maxCount ?? AskAttachmentProcessor.maxCount
-        return max(0, max - draftAttachments.count)
+        let limit = attachmentCapability?.maxCount ?? AskAttachmentProcessor.maxCount
+        return max(0, limit - draftAttachments.count)
     }
 
     /// Processes one picked image into the draft. Returns an error key when

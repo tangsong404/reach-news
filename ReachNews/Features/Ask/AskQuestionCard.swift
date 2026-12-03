@@ -213,9 +213,16 @@ struct AskQuestionCard: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
-            let now = context.date
-            let phase = model.phase(at: now)
-            VStack(alignment: .leading, spacing: 12) {
+            cardContent(now: context.date)
+        }
+    }
+
+    /// The card itself. Kept out of the TimelineView closure so its
+    /// Content type is inferred from this helper alone.
+    @ViewBuilder
+    private func cardContent(now: Date) -> some View {
+        let phase = model.phase(at: now)
+        VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 6) {
                     Image(systemName: "questionmark.circle")
                         .font(.system(size: 14))
@@ -227,11 +234,13 @@ struct AskQuestionCard: View {
                 }
                 .accessibilityElement(children: .combine)
 
-                Text(model.title)
-                    .font(typography.body(15))
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let title = model.title {
+                    Text(title)
+                        .font(typography.body(15))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 ForEach(model.details, id: \.self) { detail in
                     Text(detail)

@@ -172,7 +172,7 @@ struct AskView: View {
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: timelineSignature)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .scrollEdgeEffectStyle(.soft)
+                .scrollEdgeEffectStyle(.soft, for: .all)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     Self.isNearBottom(visibleMaxY: geometry.visibleRect.maxY, contentHeight: geometry.contentSize.height)
                 } action: { _, nearBottom in
