@@ -484,3 +484,4 @@
 "ask.attachment.remove" = "移除附件";
 "ask.attachment.tooLarge" = "图片过大";
 "ask.attachment.unsupportedType" = "不支持的图片类型";
+"ask.context.remove" = "移除引用";

@@ -36,7 +36,7 @@ struct AskView: View {
         }
         .safeAreaBar(edge: .bottom) {
             if !store.inaccessible {
-                AskComposerBar(store: store)
+                AskComposerBar(store: store, contextRef: AskContextRef(id: brief.id, kind: .brief, title: brief.title))
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))

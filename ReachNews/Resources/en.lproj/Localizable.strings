@@ -484,3 +484,4 @@
 "ask.attachment.remove" = "Remove attachment";
 "ask.attachment.tooLarge" = "This image is too large";
 "ask.attachment.unsupportedType" = "This image type isn’t supported";
+"ask.context.remove" = "Remove reference";

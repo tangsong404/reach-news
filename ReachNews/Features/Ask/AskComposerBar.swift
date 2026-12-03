@@ -17,9 +17,13 @@ struct AskComposerBar: View {
     @AppTypography private var typography
 
     @Bindable var store: AskConversationStore
+    /// The brief reference carried in from the brief detail page. Phase 1
+    /// is display-only; nil hides the chip.
+    var contextRef: AskContextRef? = nil
 
     @State private var selectedItems: [PhotosPickerItem] = []
     @State private var attachmentErrorKey: String?
+    @State private var contextChipRemoved = false
 
     private var draftIsEmpty: Bool {
         store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -27,6 +31,10 @@ struct AskComposerBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if let contextRef, !contextChipRemoved {
+                AskContextChip(ref: contextRef) { contextChipRemoved = true }
+                    .padding(.horizontal, 16)
+            }
             if let attachmentErrorKey {
                 Text(L10n.string(attachmentErrorKey, locale: locale))
                     .font(typography.label(12))
