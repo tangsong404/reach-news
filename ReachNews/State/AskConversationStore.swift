@@ -503,6 +503,14 @@ final class AskConversationStore {
         if let execution = decode(event.payload["execution"], as: AskExecution.self), execution.conversationId == conversation?.id {
             mergeExecution(execution)
         }
+        if event.type.hasPrefix("activity."),
+           let activity = decode(event.payload["activity"], as: AskActivity.self), activity.conversationId == conversation?.id {
+            if let index = activities.firstIndex(where: { $0.id == activity.id }) {
+                activities[index] = activity
+            } else {
+                activities.append(activity)
+            }
+        }
         if let message = decode(event.payload["decisionMessage"], as: AskMessage.self), message.conversationId == conversation?.id {
             merge(message, into: &messages); messages.sort { $0.seq < $1.seq }
         }

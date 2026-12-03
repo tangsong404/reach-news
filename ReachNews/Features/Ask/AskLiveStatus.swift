@@ -87,4 +87,10 @@ struct AskStatusDwell {
         lastChangeAt = now
         return key
     }
+
+    /// Seconds until a new key may be shown (0 once the dwell has expired).
+    func remainingDelay(at now: Date) -> TimeInterval {
+        guard let lastChangeAt else { return 0 }
+        return max(0, Self.minimumInterval - now.timeIntervalSince(lastChangeAt))
+    }
 }

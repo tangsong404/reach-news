@@ -97,4 +97,12 @@ final class AskLiveStatusTests: XCTestCase {
         XCTAssertEqual(dwell.display(for: "ask.chat.readingBrief", now: start.addingTimeInterval(0.65)), "ask.chat.working")
         XCTAssertEqual(dwell.display(for: "ask.chat.readingBrief", now: start.addingTimeInterval(0.75)), "ask.chat.readingBrief")
     }
+
+    func testRemainingDelayCountsDownFromLastChange() {
+        var dwell = AskStatusDwell()
+        let start = Date()
+        XCTAssertEqual(dwell.display(for: "ask.chat.working", now: start), "ask.chat.working")
+        XCTAssertEqual(dwell.remainingDelay(at: start.addingTimeInterval(0.3)), 0.4, accuracy: 0.001)
+        XCTAssertEqual(dwell.remainingDelay(at: start.addingTimeInterval(0.8)), 0)
+    }
 }
