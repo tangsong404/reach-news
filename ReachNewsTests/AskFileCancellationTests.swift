@@ -3,6 +3,29 @@ import XCTest
 
 @MainActor
 final class AskFileCancellationTests: XCTestCase {
+    func testMissingArtifactDoesNotRevokeStillAccessibleConversation() async throws {
+        let fixture = AskUITestFixture()
+        let transport = StubTransport { request in
+            if request.url!.path.contains("/files/") {
+                return (404, Data("{\"error\":{\"code\":\"not_found\"}}".utf8))
+            }
+            let (data, response) = try fixture.response(request)
+            return (response.statusCode, data)
+        }
+        let api = AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"), transport: transport)
+        _ = try await api.enqueue(briefID: "ui-fixture-brief", text: "Make a file", requestID: "file-missing")
+        let journal = AskPendingJournal(directory: FileManager.default.temporaryDirectory.appendingPathComponent("ask-file-missing-\(UUID().uuidString)"))
+        let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal)
+        await store.refresh()
+        let artifact = try XCTUnwrap(store.artifacts.first)
+        await store.preview(artifact)
+        XCTAssertFalse(store.inaccessible)
+        XCTAssertFalse(store.messages.isEmpty)
+        XCTAssertNotNil(store.conversation)
+        XCTAssertEqual(store.errorKey, "ask.private.fileUnavailable")
+        XCTAssertNil(store.fileText)
+    }
+
     func testClosingPreviewCancelsDownloadAndDoesNotRestorePrivateText() async throws {
         let started = expectation(description: "Download started")
         let cancelled = expectation(description: "Download task cancelled")
