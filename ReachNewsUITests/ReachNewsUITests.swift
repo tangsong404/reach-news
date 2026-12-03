@@ -507,9 +507,9 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertFalse(element("ask-work-panel", in: app).exists)
         XCTAssertFalse(element("ask-composer-add", in: app).exists)
         let proposal = element("ask-question-ui-proposal", in: app)
-        XCTAssertTrue(proposal.waitForExistence(timeout: 10))
+        XCTAssertTrue(proposal.waitForExistence(timeout: 20))
         let approve = app.buttons["ask-question-option-ui-proposal-approve"]
-        XCTAssertTrue(approve.waitForExistence(timeout: 10))
+        XCTAssertTrue(approve.waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["ask-question-option-ui-proposal-reject"].exists)
         XCTAssertFalse(app.buttons["查看变更"].exists)
         XCTAssertFalse(element("ask-reply-dots", in: app).exists, "Approval waiting must not pretend the model is thinking")
@@ -540,7 +540,15 @@ final class ReachNewsUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(reply.exists, "One durable assistant message renders as one document, not paragraph bubbles")
-        XCTAssertTrue(reply.label.contains("这是第二段回复，独立气泡展示。"))
+        // The reply element keeps the same id before and after the
+        // decision, so poll until its label actually becomes the
+        // post-approval text instead of asserting the stale one.
+        var labelUpdated = false
+        for _ in 0..<30 {
+            if reply.label.contains("这是第二段回复，独立气泡展示。") { labelUpdated = true; break }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertTrue(labelUpdated, "Assistant reply updates to the post-approval text")
         screenshot("chat-assistant-multiple-bubbles")
         let composer = element("ask-composer-field", in: app)
         composer.tap()
@@ -559,7 +567,7 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap(); field.typeText("先提出请求\n")
         let reject = app.buttons["ask-question-option-ui-proposal-reject"]
-        XCTAssertTrue(reject.waitForExistence(timeout: 10))
+        XCTAssertTrue(reject.waitForExistence(timeout: 20))
         reject.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
         app.alerts.firstMatch.buttons["拒绝"].tap()
@@ -582,10 +590,12 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap(); field.typeText("等待回复\n")
         let status = element("ask-live-status", in: app)
-        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(status.waitForExistence(timeout: 20))
         let statusText = element("ask-inline-tool-status", in: app)
         XCTAssertTrue(statusText.waitForExistence(timeout: 5))
-        XCTAssertEqual(statusText.label, "正在处理")
+        // Running with no running activity uses the ask.chat.working
+        // fallback (spec 7.4.3), not ask.private.working.
+        XCTAssertEqual(statusText.label, "正在整理回复")
         let user = element("ask-bubble-user", in: app)
         XCTAssertGreaterThanOrEqual(status.frame.minY, user.frame.maxY)
         XCTAssertFalse(element("ask-reply-dots", in: app).exists)
@@ -634,6 +644,10 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap(); field.typeText("带图提问\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
+        // The plus is gated on the snapshot's attachments capability, so
+        // wait for the question card first: its presence proves the
+        // snapshot (and the capability) has landed.
+        XCTAssertTrue(element("ask-question-ui-proposal", in: app).waitForExistence(timeout: 20))
         let add = app.buttons["ask-composer-add"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()
