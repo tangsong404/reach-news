@@ -73,6 +73,7 @@
 # 交付
 
 - 实现分支：从 `feat/brief-heading-track` 拉出 `feat/ask-chat-redesign`，按规格 §10.2 里程碑提交。
+- 推送走 Git Data API（`custom.github` 的 `push-api` 命令）：本机的 surrogate 只在 `api.github.com` 上被换成真 token，`github.com` 的 git 协议端点不认，普通 `git push` 会 401。
 - 提交分支后提 PR 到 main 触发 CI（`.github/workflows/build.yml`：推 main 与 PR 触发；含单元测试、UI 测试与未签名 IPA 打包 `reach-news-ios-ipa`）。
 - CI 完成后把 IPA 文件发给用户。
 - 仓库规则：界面文案克制（只给标题 + 交互组件，不写解释性小字，见 `AGENTS.md`）；不使用底部大按钮；二次确认统一用 SwiftUI 原生 `.alert`（brief-heading-track change A42 已定）。
