@@ -1,15 +1,13 @@
 import PhotosUI
 import SwiftUI
 
-/// The composer: one capsule holding the text field and a single slot that
-/// is either send or stop.
+/// The composer: one capsule holding the text field and a send-only slot.
 ///
-/// Slot table (user decision Q4): when the execution is running and the
-/// user starts typing, the slot becomes send — and stop stays available on
-/// the status line. When running with an empty draft, the slot itself is
-/// stop. Otherwise the slot is send (disabled while the draft cannot be
-/// sent). There is no microphone, and the plus button is not exposed yet:
-/// it arrives with attachments in M8, inside this same capsule.
+/// There is no stop affordance anywhere in the Ask UI (user decision,
+/// round 2 — this reverses Q4's "stop + send both"). Leaving the page
+/// still ends observation; `store.cancel` stays for the API, with no UI
+/// call site. There is no microphone, and the plus button is not exposed
+/// yet: it arrives with attachments in M8, inside this same capsule.
 struct AskComposerBar: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
@@ -24,10 +22,6 @@ struct AskComposerBar: View {
     @State private var selectedItems: [PhotosPickerItem] = []
     @State private var attachmentErrorKey: String?
     @State private var contextChipRemoved = false
-
-    private var draftIsEmpty: Bool {
-        store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -143,46 +137,29 @@ struct AskComposerBar: View {
         .accessibilityIdentifier("ask-composer-add")
     }
 
-    @ViewBuilder
+    /// The slot is send-only: no stop button, no stop state. Disabled
+    /// while the draft cannot be sent.
     private var slot: some View {
-        if let running = store.running, draftIsEmpty {
-            Button {
-                HapticManager.shared.play(.light)
-                Task { await store.cancel(running) }
-            } label: {
-                Image(systemName: "stop.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
-                    .overlay(Circle().stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5))
-                    .foregroundStyle(Palette.ink)
-            }
-            .buttonStyle(.plain)
-            .disabled(store.cancellingIDs.contains(running.id) || running.cancelRequestedAt != nil)
-            .accessibilityLabel(L10n.string("ask.private.stop", locale: locale))
-            .accessibilityIdentifier("ask-stop")
-        } else {
-            Button {
-                HapticManager.shared.play(.light)
-                Task { await store.send() }
-            } label: {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .background(
-                        store.canSend ? env.appearance.accent : Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
-                        in: Circle()
-                    )
-                    .foregroundStyle(
-                        store.canSend
-                            ? env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme)
-                            : Palette.inkTertiary
-                    )
-            }
-            .buttonStyle(.plain)
-            .disabled(!store.canSend)
-            .accessibilityLabel(L10n.string("ask.composer.send", locale: locale))
-            .accessibilityIdentifier("ask-composer-send")
+        Button {
+            HapticManager.shared.play(.light)
+            Task { await store.send() }
+        } label: {
+            Image(systemName: "arrow.up")
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .background(
+                    store.canSend ? env.appearance.accent : Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
+                    in: Circle()
+                )
+                .foregroundStyle(
+                    store.canSend
+                        ? env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme)
+                        : Palette.inkTertiary
+                )
         }
+        .buttonStyle(.plain)
+        .disabled(!store.canSend)
+        .accessibilityLabel(L10n.string("ask.composer.send", locale: locale))
+        .accessibilityIdentifier("ask-composer-send")
     }
 }

@@ -477,8 +477,8 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(composer.frame.height, 44)
         let send = app.buttons["ask-composer-send"]
-        // The execution only finishes after the fixture's reply lands, so
-        // the slot is stop until then; wait for it to flip to send.
+        // The slot is send-only (no stop affordance anywhere in Ask):
+        // it exists from the start and enables once a send is possible.
         XCTAssertTrue(send.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(send.frame.width, 44)
         XCTAssertLessThanOrEqual(composer.frame.maxX, send.frame.minX)
@@ -559,8 +559,10 @@ final class ReachNewsUITests: XCTestCase {
         composer.typeText("继续补充")
         XCTAssertTrue(app.buttons["ask-composer-send"].isEnabled)
         app.buttons["ask-composer-send"].tap()
-        XCTAssertTrue(app.buttons["ask-execution-cancel-ui-execution-2"].waitForExistence(timeout: 15))
-        XCTAssertFalse(element("ask-reply-dots", in: app).exists)
+        // A follow-up send starts a new execution: the animated dots
+        // appear, and no stop control exists anywhere.
+        XCTAssertTrue(element("ask-reply-dots", in: app).waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["ask-execution-cancel-ui-execution-2"].exists)
         screenshot("chat-continuous-send")
     }
 
@@ -595,14 +597,12 @@ final class ReachNewsUITests: XCTestCase {
         field.tap(); field.typeText("等待回复\n")
         let status = element("ask-live-status", in: app)
         XCTAssertTrue(status.waitForExistence(timeout: 20))
-        let statusText = element("ask-inline-tool-status", in: app)
-        XCTAssertTrue(statusText.waitForExistence(timeout: 5))
-        // Running with no running activity uses the ask.chat.working
-        // fallback (spec 7.4.3), not ask.private.working.
-        XCTAssertEqual(statusText.label, "正在整理回复")
+        // Running with no running activity shows the animated dots, not
+        // a status text line (spec 7.4.3 fallback key is the dots' label).
+        let dots = element("ask-reply-dots", in: app)
+        XCTAssertTrue(dots.waitForExistence(timeout: 5))
         let user = element("ask-bubble-user", in: app)
         XCTAssertGreaterThanOrEqual(status.frame.minY, user.frame.maxY)
-        XCTAssertFalse(element("ask-reply-dots", in: app).exists)
         XCTAssertFalse(element("ask-work-button", in: app).exists)
         screenshot("chat-live-status-below-user")
     }
@@ -613,11 +613,11 @@ final class ReachNewsUITests: XCTestCase {
         let field = app.searchFields["brief-ask-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap(); field.typeText("查阅日报\n")
-        let status = element("ask-inline-tool-status", in: app)
-        XCTAssertTrue(status.waitForExistence(timeout: 10))
-        XCTAssertEqual(status.label, "正在读取本篇日报")
-        XCTAssertGreaterThanOrEqual(status.frame.minY, element("ask-bubble-user", in: app).frame.maxY)
-        XCTAssertFalse(element("ask-reply-dots", in: app).exists)
+        // The running tool activity shows the animated dots in the reply
+        // slot, below the latest user message — no status text line.
+        let dots = element("ask-reply-dots", in: app)
+        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(dots.frame.minY, element("ask-bubble-user", in: app).frame.maxY)
         screenshot("chat-semantic-tool-same-slot")
     }
 

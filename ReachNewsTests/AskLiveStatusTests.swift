@@ -19,14 +19,13 @@ final class AskLiveStatusTests: XCTestCase {
             execution: execution(status: "running", cancelRequestedAt: "2026-12-03T00:00:01Z"),
             activities: [activity(tool: "get_brief", status: "running")])
         XCTAssertEqual(status?.key, "ask.private.stopping")
-        XCTAssertFalse(status?.showsStop ?? true)
+        XCTAssertFalse(status?.isTerminal ?? true)
     }
 
-    func testQueuedShowsStop() {
+    func testQueuedIsActiveWaiting() {
         let status = AskLiveStatus.resolve(execution: execution(status: "queued"), activities: [])
         XCTAssertEqual(status?.key, "ask.private.queued")
-        XCTAssertEqual(status?.symbol, "clock")
-        XCTAssertTrue(status?.showsStop ?? false)
+        XCTAssertFalse(status?.isTerminal ?? true)
     }
 
     func testRunningWithToolMapsToKnownCopy() {
@@ -34,8 +33,6 @@ final class AskLiveStatusTests: XCTestCase {
             execution: execution(status: "running"),
             activities: [activity(tool: "get_brief", status: "running")])
         XCTAssertEqual(status?.key, "ask.chat.readingBrief")
-        XCTAssertEqual(status?.symbol, "doc.text.magnifyingglass")
-        XCTAssertTrue(status?.showsStop ?? false)
     }
 
     func testRunningWithUnknownToolFallsBackToWorking() {
@@ -43,7 +40,6 @@ final class AskLiveStatusTests: XCTestCase {
             execution: execution(status: "running"),
             activities: [activity(tool: "secret_tool", status: "running")])
         XCTAssertEqual(status?.key, "ask.chat.working")
-        XCTAssertEqual(status?.symbol, "sparkles")
     }
 
     func testRunningWithoutActivityUsesWorkingCopy() {
@@ -73,36 +69,10 @@ final class AskLiveStatusTests: XCTestCase {
         let status = AskLiveStatus.resolve(execution: execution(status: "failed"), activities: [])
         XCTAssertEqual(status?.key, "ask.private.status.failed")
         XCTAssertTrue(status?.isTerminal ?? false)
-        XCTAssertFalse(status?.showsStop ?? true)
     }
 
     func testInterruptedUsesItsOwnCopy() {
         let status = AskLiveStatus.resolve(execution: execution(status: "failed", error: "interrupted"), activities: [])
         XCTAssertEqual(status?.key, "ask.private.interrupted")
-    }
-
-    func testDwellHoldsFastChangesFor700ms() {
-        var dwell = AskStatusDwell()
-        let start = Date()
-        XCTAssertEqual(dwell.display(for: "ask.chat.working", now: start), "ask.chat.working")
-        XCTAssertEqual(dwell.display(for: "ask.chat.readingBrief", now: start.addingTimeInterval(0.3)), "ask.chat.working")
-        XCTAssertEqual(dwell.display(for: "ask.chat.readingBrief", now: start.addingTimeInterval(0.8)), "ask.chat.readingBrief")
-    }
-
-    func testDwellDoesNotResetOnRepeatedKey() {
-        var dwell = AskStatusDwell()
-        let start = Date()
-        XCTAssertEqual(dwell.display(for: "ask.chat.working", now: start), "ask.chat.working")
-        XCTAssertEqual(dwell.display(for: "ask.chat.working", now: start.addingTimeInterval(0.6)), "ask.chat.working")
-        XCTAssertEqual(dwell.display(for: "ask.chat.readingBrief", now: start.addingTimeInterval(0.65)), "ask.chat.working")
-        XCTAssertEqual(dwell.display(for: "ask.chat.readingBrief", now: start.addingTimeInterval(0.75)), "ask.chat.readingBrief")
-    }
-
-    func testRemainingDelayCountsDownFromLastChange() {
-        var dwell = AskStatusDwell()
-        let start = Date()
-        XCTAssertEqual(dwell.display(for: "ask.chat.working", now: start), "ask.chat.working")
-        XCTAssertEqual(dwell.remainingDelay(at: start.addingTimeInterval(0.3)), 0.4, accuracy: 0.001)
-        XCTAssertEqual(dwell.remainingDelay(at: start.addingTimeInterval(0.8)), 0)
     }
 }

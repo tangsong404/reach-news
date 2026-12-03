@@ -1,78 +1,64 @@
 import SwiftUI
 
-/// The status line under a turn's last assistant message. Not a bubble: a
-/// 14pt label with a 14pt symbol, a leading 16pt indent, and a small stop
-/// button while the execution is active (queued or running — user decision
-/// Q4: stop must survive on the status line whenever the execution is
-/// active, not only while queued).
+/// The status at a turn's tail. While the execution is active (queued or
+/// running) it is an animated three-dot typing indicator — no status text,
+/// no stop affordance. A terminal failed/cancelled execution keeps a short
+/// error line (error reasons are required by the repo conventions).
 ///
-/// The text key passes through a 700ms dwell so fast tool switches do not
-/// flicker. The line gently pulses while the execution is working, and
-/// stays static with Reduce Motion or once the execution is terminal.
+/// The dots highlight one at a time on a 0.4s step, the cadence the old
+/// three-dot progress used. With Reduce Motion they stay static.
 struct AskLiveStatusLine: View {
     @Environment(\.appLocale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppTypography private var typography
 
     let status: AskLiveStatus
-    var onStop: (() -> Void)?
 
-    @State private var dwell = AskStatusDwell()
-    @State private var displayedKey: String
-    @State private var shimmerOn = false
-
-    init(status: AskLiveStatus, onStop: (() -> Void)? = nil) {
-        self.status = status
-        self.onStop = onStop
-        self._displayedKey = State(initialValue: status.key)
-    }
+    @State private var phase = 0
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: status.symbol)
-                .font(.system(size: 14))
-            Text(L10n.string(displayedKey, locale: locale))
-                .font(typography.label(14))
-                .lineLimit(1)
-                .accessibilityIdentifier("ask-inline-tool-status")
-            if status.showsStop, let onStop {
-                Button { onStop() } label: {
-                    Image(systemName: "stop.fill")
-                        .font(.system(size: 12))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+        if status.isTerminal {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.circle")
+                    .font(.system(size: 14))
+                Text(L10n.string(status.key, locale: locale))
+                    .font(typography.label(14))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Palette.inkSecondary)
+            .padding(.leading, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("ask-live-status")
+        } else {
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .fill(Palette.inkSecondary)
+                        .frame(width: 6, height: 6)
+                        .opacity(dotOpacity(index))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.string("ask.composer.stop", locale: locale))
-                .accessibilityIdentifier("ask-execution-cancel-\(status.executionID)")
             }
-        }
-        .foregroundStyle(Palette.inkSecondary)
-        .padding(.leading, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("ask-live-status")
-        .opacity(shimmerOpacity)
-        .task(id: status.key) {
-            let now = Date()
-            displayedKey = dwell.display(for: status.key, now: now)
-            let remaining = dwell.remainingDelay(at: now)
-            if remaining > 0 {
-                try? await Task.sleep(for: .seconds(remaining))
-                guard !Task.isCancelled else { return }
-                displayedKey = dwell.display(for: status.key, now: Date())
-            }
-        }
-        .onAppear {
-            guard !reduceMotion, !status.isTerminal else { return }
-            withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
-                shimmerOn = true
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.string(status.key, locale: locale))
+            .accessibilityIdentifier("ask-reply-dots")
+            .padding(.leading, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("ask-live-status")
+            .task {
+                guard !reduceMotion else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(0.4))
+                    guard !Task.isCancelled else { return }
+                    phase = (phase + 1) % 3
+                }
             }
         }
     }
 
-    private var shimmerOpacity: Double {
-        guard !reduceMotion, !status.isTerminal else { return 1 }
-        return shimmerOn ? 0.55 : 1
+    private func dotOpacity(_ index: Int) -> Double {
+        if reduceMotion { return 1 }
+        return phase == index ? 1 : 0.35
     }
 }

@@ -39,7 +39,7 @@ final class AskUITestFixture: @unchecked Sendable {
                 let message = makeMessage(id: "ui-message-\(n)", execution: id, text: text, role: "user")
                 // Only the first execution in the chat phase waits for the
                 // approval decision; a follow-up send is a plain running
-                // execution, so its status line (and stop button) appears.
+                // execution, so its animated dots appear.
                 var execution: [String: Any] = ["id": id, "conversationId": conversation["id"]!, "messageId": message["id"]!, "requestId": key,
                                               "status": phase == "chat" && n == 1 ? "waiting_approval" : "running", "cancelRequestedAt": NSNull(), "leaseUntil": NSNull(), "error": NSNull(),
                                               "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z",

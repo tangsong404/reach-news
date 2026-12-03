@@ -255,11 +255,7 @@ struct AskView: View {
             Text(L10n.string(key, locale: locale))
                 .font(typography.label(12)).foregroundStyle(Palette.failedForeground)
         case .status(let status):
-            AskLiveStatusLine(status: status, onStop: {
-                if let execution = store.executions.first(where: { $0.id == status.executionID }) {
-                    Task { await store.cancel(execution) }
-                }
-            })
+            AskLiveStatusLine(status: status)
         case .pending(let item):
             AskPendingBubble(item: item, sending: store.sendingIDs.contains(item.id)) {
                 Task { await store.retry(item) }
