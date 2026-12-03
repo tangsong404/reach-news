@@ -34,6 +34,8 @@ struct RootTabView: View {
         .fontDesign(.default)
         .readingTypography(textScale: env.appearance.textScale)
         .preferredColorScheme(env.appearance.resolvedColorScheme)
+        .onChange(of: env.session.session?.token) { _, _ in env.validateAskIdentity() }
+        .onChange(of: env.session.resolvedBaseURL) { _, _ in env.validateAskIdentity() }
         .task {
             // 启动时若已有会话，静默验证一次，不弹登录页。
             await env.session.validateStoredSession()

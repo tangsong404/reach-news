@@ -64,16 +64,21 @@ final class AskConversationStore {
             && !pending.contains { $0.text == draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
     var running: AskExecution? { executions.first { $0.status == "running" } }
-    var pendingProposals: [AskProposal] { proposals.filter { $0.actionable() } }
+    var pendingProposals: [AskProposal] { proposals.filter { canDecide($0) } }
+    func canDecide(_ proposal: AskProposal, at date: Date = Date()) -> Bool {
+        guard proposal.actionable(at: date), !inaccessible,
+              let execution = executions.first(where: { $0.id == proposal.executionId }) else { return false }
+        return execution.cancelRequestedAt == nil && !["failed", "cancelled"].contains(execution.status)
+    }
     var activeExecutions: [AskExecution] { executions.filter(\.active) }
     var hasWork: Bool { !activeExecutions.isEmpty }
 
-    func activate(initialQuestion: String? = nil) async {
+    func activate(initialQuestion: String? = nil, requestID: String? = nil) async {
         guard checkIdentity() else { return }
         if let initialQuestion, !initialQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if initialQuestionText != initialQuestion {
+            if initialQuestionText != initialQuestion || (requestID != nil && initialQuestionID != requestID) {
                 initialQuestionText = initialQuestion
-                initialQuestionID = UUID().uuidString
+                initialQuestionID = requestID ?? UUID().uuidString
                 persistPending()
             }
         }
@@ -221,7 +226,7 @@ final class AskConversationStore {
     }
 
     func decide(_ proposal: AskProposal, decision: String, sourceChannelID: String) async {
-        guard let conversation, proposal.conversationId == conversation.id, proposal.actionable(),
+        guard let conversation, proposal.conversationId == conversation.id, canDecide(proposal),
               ["approve", "reject"].contains(decision), !decidingIDs.contains(proposal.id),
               !inaccessible, checkIdentity() else { return }
         decidingIDs.insert(proposal.id)
@@ -281,6 +286,7 @@ final class AskConversationStore {
 
     func fileForExport() throws -> URL? {
         guard let text = fileText, let artifact = fileArtifact, !inaccessible, checkIdentity() else { return nil }
+        if let exportedURL, FileManager.default.fileExists(atPath: exportedURL.path) { return exportedURL }
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
         let name = String(artifact.name.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" }.prefix(100))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ask-export-\(UUID().uuidString)", isDirectory: true)

@@ -58,6 +58,9 @@ final class AskConversationTests: XCTestCase {
         restored.suspendObservation()
         XCTAssertEqual(restored.executions.count, 1)
         XCTAssertEqual(restored.executions.first?.requestId, original)
+        await restored.activate(initialQuestion: "Initial", requestID: "a-new-explicit-send")
+        restored.suspendObservation()
+        XCTAssertEqual(restored.executions.count, 2, "An explicit new send of identical text must not be silently swallowed")
     }
 
     func testIdentityChangeImmediatelyClearsPrivateContent() async {
@@ -89,11 +92,19 @@ final class AskConversationTests: XCTestCase {
         let file = try XCTUnwrap(snapshot.artifacts.first)
         let data = try await api.download(conversationID: "ui-ask-conversation", artifact: file)
         XCTAssertTrue(String(decoding: data, as: UTF8.self).hasPrefix("<html>"), "HTML is bytes for plain Text, never a web preview")
+        let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal())
+        await store.refresh()
+        await store.preview(file)
+        let firstExport = try XCTUnwrap(store.fileForExport())
+        let secondExport = try XCTUnwrap(store.fileForExport())
+        XCTAssertEqual(firstExport, secondExport, "Repeated share must not leak older private temporary copies")
+        store.closeFile()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: firstExport.path))
     }
 
     private func makeAPI(_ fixture: AskUITestFixture) -> AskAPIClient {
-        let transport = StubTransport { request in let (d,r) = try fixture.response(request); return (r.statusCode,d) }
-        return AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"), transport: transport)
+        AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"),
+                     transport: AskFixtureHTTPTransport(fixture: fixture))
     }
 }
 

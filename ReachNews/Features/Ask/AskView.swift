@@ -4,6 +4,7 @@ struct AskView: View {
     let brief: Brief
     @State var store: AskConversationStore
     var initialQuestion: String?
+    var initialRequestID: String? = nil
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -45,7 +46,7 @@ struct AskView: View {
         .task {
             guard !activated else { return }
             activated = true
-            await store.activate(initialQuestion: initialQuestion)
+            await store.activate(initialQuestion: initialQuestion, requestID: initialRequestID)
         }
         .onDisappear { store.suspendObservation(); store.closeFile(); activated = false }
         .onChange(of: scenePhase) { _, phase in

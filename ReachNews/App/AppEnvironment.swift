@@ -21,6 +21,8 @@ final class AppEnvironment {
     let savedFeed: SavedFeedStore
 
     @ObservationIgnored private let client: APIClient
+    @ObservationIgnored private var askStores: [String: AskConversationStore] = [:]
+    @ObservationIgnored private var askIdentity: String?
 
     init(
         client: APIClient,
@@ -69,11 +71,27 @@ final class AppEnvironment {
         BriefDetailStore(brief: brief, client: client)
     }
 
+    func validateAskIdentity() {
+        let current = client.makePrivateAskClient().identity
+        guard askIdentity != current else { return }
+        for store in askStores.values { store.validateIdentity(); store.suspendObservation() }
+        askStores.removeAll()
+        askIdentity = current
+    }
+
     func makeAskStore(briefID: String) -> AskConversationStore {
         let api = client.makePrivateAskClient()
+        if askIdentity != api.identity {
+            for store in askStores.values { store.validateIdentity(); store.suspendObservation() }
+            askStores.removeAll()
+            askIdentity = api.identity
+        }
+        if let store = askStores[briefID] { return store }
         let eventStream: AskEventStreaming? = client.usesLiveTransport ? AskURLSessionEventStream() : nil
-        return AskConversationStore(briefID: briefID, api: api, stream: eventStream,
-                                    onUnauthorized: { [weak self] in self?.session.handleUnauthorized() })
+        let store = AskConversationStore(briefID: briefID, api: api, stream: eventStream,
+                                         onUnauthorized: { [weak self] in self?.session.handleUnauthorized() })
+        askStores[briefID] = store
+        return store
     }
 
     func makeChannelEditor(channel: Channel) -> ChannelEditor {

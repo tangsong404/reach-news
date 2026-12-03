@@ -18,6 +18,7 @@ struct BriefDetailView: View {
     @State private var questionDraft = ""
     /// 带着问题跳进追问页时，那一句要自动发出。
     @State private var pendingQuestion: String?
+    @State private var pendingQuestionID: String?
     /// 点了「跟踪事件」后要预填到创建页的标题；nil 表示不是事件模式。
     @State private var trackedEventHeading: String?
     @State private var pendingFollowHeading: String?
@@ -61,6 +62,7 @@ struct BriefDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         pendingQuestion = nil
+                        pendingQuestionID = nil
                         showsAsk = true
                     } label: {
                         Image(systemName: "bubble.left.and.text.bubble.right")
@@ -96,7 +98,8 @@ struct BriefDetailView: View {
             AskView(
                 brief: brief,
                 store: env.makeAskStore(briefID: brief.id),
-                initialQuestion: pendingQuestion
+                initialQuestion: pendingQuestion,
+                initialRequestID: pendingQuestionID
             )
         }
         .fullScreenCover(item: $browserDestination) { destination in
@@ -175,6 +178,7 @@ struct BriefDetailView: View {
         let question = questionDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
         pendingQuestion = question
+        pendingQuestionID = UUID().uuidString
         questionDraft = ""
         showsAsk = true
     }

@@ -242,7 +242,7 @@ struct AskProposalDetail: View {
                             Button(L10n.string("ask.private.approve", locale: locale)) { decision = "approve" }
                             Button(L10n.string("ask.private.reject", locale: locale), role: .destructive) { decision = "reject" }
                         } label: { Image(systemName: "ellipsis.circle") }
-                        .disabled(!proposal.actionable(at: context.date) || store.decidingIDs.contains(proposal.id) || store.inaccessible)
+                        .disabled(!store.canDecide(proposal, at: context.date) || store.decidingIDs.contains(proposal.id) || store.inaccessible)
                     }
                 }
             }
