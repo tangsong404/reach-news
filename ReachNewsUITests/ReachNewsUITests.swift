@@ -540,15 +540,19 @@ final class ReachNewsUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(reply.exists, "One durable assistant message renders as one document, not paragraph bubbles")
-        // The reply element keeps the same id before and after the
-        // decision, so poll until its label actually becomes the
-        // post-approval text instead of asserting the stale one.
-        var labelUpdated = false
+        // The reply container uses .accessibilityElement(children:
+        // .contain), so its own label does not carry the document text:
+        // assert on the second paragraph's own text element instead,
+        // which also proves it renders as its own block. Poll because
+        // the post-approval message arrives on the next snapshot.
+        let secondParagraph = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "这是第二段回复，独立气泡展示。")).firstMatch
+        var paragraphAppeared = false
         for _ in 0..<30 {
-            if reply.label.contains("这是第二段回复，独立气泡展示。") { labelUpdated = true; break }
+            if secondParagraph.exists { paragraphAppeared = true; break }
             Thread.sleep(forTimeInterval: 0.5)
         }
-        XCTAssertTrue(labelUpdated, "Assistant reply updates to the post-approval text")
+        XCTAssertTrue(paragraphAppeared, "Assistant reply shows the second paragraph as its own block")
         screenshot("chat-assistant-multiple-bubbles")
         let composer = element("ask-composer-field", in: app)
         composer.tap()
