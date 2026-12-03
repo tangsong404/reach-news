@@ -5,7 +5,15 @@ import Foundation
 final class AskUITestFixture: @unchecked Sendable {
     private let lock = NSLock()
     private let phase: String?
-    init(phase: String? = nil) { self.phase = phase }
+    /// Whether the snapshot advertises image attachments. Defaults to the
+    /// UI_TEST_ASK_ATTACHMENTS launch environment; unit tests pass it
+    /// directly because the test runner's environment cannot be changed
+    /// from inside the process.
+    private let attachmentsEnabled: Bool
+    init(phase: String? = nil, attachments: Bool? = nil) {
+        self.phase = phase
+        self.attachmentsEnabled = attachments ?? (ProcessInfo.processInfo.environment["UI_TEST_ASK_ATTACHMENTS"] == "1")
+    }
     private var messages: [[String: Any]] = []
     private var executions: [[String: Any]] = []
     private var decision: String?
@@ -102,7 +110,7 @@ final class AskUITestFixture: @unchecked Sendable {
             }
             let activity: [String: Any] = ["id": "ui-activity", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "toolName": "get_brief", "title": "读取本篇日报", "status": phase == "tool" ? "running" : "completed", "args": [:], "createdAt": "2026-12-03T00:00:00Z", "finishedAt": NSNull(), "result": ["status": "completed"]]
             var capabilities: [String: Any] = ["approvalContinuation": true, "askPromptEditable": true]
-            if ProcessInfo.processInfo.environment["UI_TEST_ASK_ATTACHMENTS"] == "1" {
+            if attachmentsEnabled {
                 capabilities["attachments"] = ["images": true, "maxCount": 4, "maxBytes": 5242880]
             }
             payload = ["protocolVersion": 2, "capabilities": capabilities,

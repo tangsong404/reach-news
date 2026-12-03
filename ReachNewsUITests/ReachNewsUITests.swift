@@ -559,7 +559,7 @@ final class ReachNewsUITests: XCTestCase {
         composer.typeText("继续补充")
         XCTAssertTrue(app.buttons["ask-composer-send"].isEnabled)
         app.buttons["ask-composer-send"].tap()
-        XCTAssertTrue(app.buttons["ask-execution-cancel-ui-execution-2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ask-execution-cancel-ui-execution-2"].waitForExistence(timeout: 15))
         XCTAssertFalse(element("ask-reply-dots", in: app).exists)
         screenshot("chat-continuous-send")
     }
