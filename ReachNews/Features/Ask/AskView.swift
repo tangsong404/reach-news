@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// The Ask page, rendered from the timeline model: one turn at a time, with
+/// the status line and reply actions attached to the turn they belong to.
+///
+/// The navigation bar is hidden; the top is a floating vertical header
+/// (octopus avatar above, the name "可及" in a pill below — user decision
+/// Q2) with a custom back button at the leading edge. Content scrolls
+/// underneath it and fades out at the top edge.
 struct AskView: View {
     let brief: Brief
     @State var store: AskConversationStore
@@ -10,18 +17,15 @@ struct AskView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showsSources = false
     @State private var browser: InAppBrowserDestination?
     @State private var atBottom = true
     @State private var hasNewMessages = false
     @State private var visibleMessageCount = 80
     @State private var activated = false
-    @FocusState private var composerFocused: Bool
     @AppTypography private var typography
 
     var body: some View {
         VStack(spacing: 0) {
-            if !store.inaccessible { contextHeader }
             if store.inaccessible {
                 MessageStateView(title: L10n.string(store.noticeKey ?? "ask.private.inaccessible", locale: locale),
                                  message: nil, kind: .empty)
@@ -31,12 +35,8 @@ struct AskView: View {
                 composer
             }
         }
-        .background(Palette.askBackground)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) { AskAgentAvatar() }
-
-        }
+        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+        .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .task {
             guard !activated else { return }
@@ -51,45 +51,79 @@ struct AskView: View {
         .onChange(of: env.session.session?.token) { _, _ in store.validateIdentity() }
         .onChange(of: env.session.resolvedBaseURL) { _, _ in store.validateIdentity() }
         .onChange(of: store.inaccessible) { _, revoked in
-            if revoked { showsSources = false; browser = nil }
+            if revoked { browser = nil }
         }
         .sheet(isPresented: Binding(get: { store.fileText != nil }, set: { if !$0 { store.closeFile() } })) {
             AskFilePreview(store: store)
-        }
-        .sheet(isPresented: $showsSources) {
-            ConnectorListSheet(items: brief.connectorDisplayItems, links: env.makeConnectorLinksStore(brief: brief))
         }
         .fullScreenCover(item: $browser) { InAppBrowser(url: $0.url).ignoresSafeArea() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-view")
     }
 
-    private var contextHeader: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Button { dismiss() } label: {
-                Text(brief.title).font(typography.label(13)).foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-            HStack(spacing: 10) {
-                if !brief.connectorDisplayItems.isEmpty {
-                    Button { showsSources = true } label: { ConnectorIconStack(items: brief.connectorDisplayItems) }
-                        .buttonStyle(.plain).frame(minHeight: 32)
-                        .accessibilityIdentifier("ask-brief-sources")
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 8)
+    private var timelineItems: [AskTimelineItem] {
+        AskTimelineBuilder.build(
+            AskTimelineInput(
+                messages: store.messages,
+                executions: store.executions,
+                activities: store.activities,
+                proposals: store.proposals,
+                artifacts: store.artifacts,
+                pending: store.pending,
+                transientRunningProposals: store.transientRunningProposals,
+                decidingIDs: store.decidingIDs,
+                supportsApprovalV2: store.supportsApprovalV2,
+                briefChannelID: brief.channelID,
+                visibleMessageCount: visibleMessageCount,
+                approveLabel: L10n.string("ask.v2.allow", locale: locale),
+                rejectLabel: L10n.string("ask.private.reject", locale: locale)
+            ),
+            canDecide: { proposal, date in store.canDecide(proposal, at: date) }
+        )
     }
+
     private var timelineSignature: String {
         store.messages.map { $0.id }.joined(separator: "|")
+            + store.executions.map { $0.id + $0.status + ($0.cancelRequestedAt ?? "") }.joined(separator: "|")
+            + store.activities.map { $0.id + $0.status }.joined(separator: "|")
             + store.proposals.map { $0.id + $0.status + ($0.actionStatus ?? "") }.joined(separator: "|")
             + store.artifacts.map { $0.id }.joined(separator: "|")
+            + store.pending.map { $0.id }.joined(separator: "|")
     }
+
+    private var topBar: some View {
+        ZStack {
+            AskHeader()
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.string("ask.nav.back", locale: locale))
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+        .frame(height: 86, alignment: .top)
+        .background(
+            LinearGradient(
+                colors: [
+                    Theme.canvas(for: env.appearance.style, mode: env.appearance.mode),
+                    Theme.canvas(for: env.appearance.style, mode: env.appearance.mode).opacity(0),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        )
+    }
+
     private var conversation: some View {
         ScrollViewReader { proxy in
-            ZStack(alignment: .bottom) {
+            ZStack {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         if store.isLoading { LoadingLine(text: L10n.string("common.loading", locale: locale)) }
@@ -97,55 +131,21 @@ struct AskView: View {
                             InlineNotice(text: L10n.string(error, locale: locale), kind: .error)
                             Button(L10n.string("common.retry", locale: locale)) { Task { await store.activate() } }
                         }
-                        if store.messages.isEmpty && store.pending.isEmpty && !store.isLoading && store.errorKey == nil {
+                        if timelineItems.isEmpty && !store.isLoading && store.errorKey == nil {
                             Text(L10n.string("ask.private.empty", locale: locale))
                                 .font(typography.body(15)).foregroundStyle(Palette.inkSecondary)
                         }
-                        if store.messages.count > visibleMessageCount {
-                            Button(L10n.string("ask.loadEarlier", locale: locale)) {
-                                let anchor = store.messages.suffix(visibleMessageCount).first?.id
-                                visibleMessageCount += 80
-                                if let anchor {
-                                    Task { @MainActor in
-                                        await Task.yield()
-                                        proxy.scrollTo(anchor, anchor: .top)
-                                    }
-                                }
-                            }
-                                .font(typography.label(12))
-                        }
-                        ForEach(Array(store.messages.suffix(visibleMessageCount))) { message in
-                            AskMessageRow(message: message) { url in browser = InAppBrowserDestination(validating: url) }
-                                .id(message.id)
-                            if message.role == "user", let execution = store.executions.first(where: {
-                                $0.messageId == message.id || (message.kind == "approval_decision" && message.executionId == $0.id)
-                            }) {
-                                let anchor = store.messages.last { $0.role == "user" && $0.executionId == execution.id }
-                                if anchor?.id == message.id {
-                                    executionContent(execution, isLatest: message.id == store.messages.last(where: { $0.role == "user" })?.id)
-                                }
-                            }
-                        }
-                        ForEach(store.pending) { item in
-                            HStack {
-                                Spacer(minLength: 32)
-                                VStack(alignment: .trailing, spacing: 5) {
-                                    Text(item.text).font(typography.body(15)).textSelection(.enabled)
-                                        .foregroundStyle(Palette.askUserText).padding(12)
-                                        .background(Palette.askUser, in: RoundedRectangle(cornerRadius: 17))
-                                    Text(L10n.string(store.sendingIDs.contains(item.id) ? "ask.private.sending" : "ask.private.sendUnknown", locale: locale))
-                                        .font(typography.label(11)).foregroundStyle(Palette.inkTertiary)
-                                    if !store.sendingIDs.contains(item.id) {
-                                        Button(L10n.string("common.retry", locale: locale)) { Task { await store.retry(item) } }
-                                    }
-                                }
-                            }
+                        ForEach(timelineItems) { item in
+                            timelineRow(for: item, proxy: proxy)
                         }
                         Color.clear.frame(height: 1).id("ask-bottom")
                     }
-                    .padding(16)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 86)
+                    .padding(.bottom, 8)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .scrollEdgeEffectStyle(.soft)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.visibleRect.maxY >= geometry.contentSize.height - 32
                 } action: { _, nearBottom in
@@ -158,59 +158,83 @@ struct AskView: View {
                         else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
                     } else { hasNewMessages = true }
                 }
+
+                topBar
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
                 if hasNewMessages {
                     Button(L10n.string("ask.private.newMessages", locale: locale)) {
                         proxy.scrollTo("ask-bottom", anchor: .bottom); hasNewMessages = false
                     }
-                    .font(typography.label(12)).padding(8).background(Palette.askSurface, in: Capsule())
+                    .font(typography.label(12)).padding(8)
+                    .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Capsule())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 12)
                 }
             }
         }
     }
 
-    @ViewBuilder private func executionContent(_ execution: AskExecution, isLatest: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if execution.working {
-                let activity = store.activities.last { $0.executionId == execution.id && $0.status == "running" }
-                if isLatest || activity != nil {
-                    AskReplyProgress(textKey: execution.cancelRequestedAt != nil ? "ask.private.stopping" : activity.map { AskActivityPresentation.key(for: $0.toolName) },
-                                     waiting: execution.status == "queued")
-                } else {
-                    Text(L10n.string("ask.private.status.\(execution.status)", locale: locale)).font(typography.label(12))
+    @ViewBuilder
+    private func timelineRow(for item: AskTimelineItem, proxy: ScrollViewProxy) -> some View {
+        switch item {
+        case .user(let message):
+            AskUserBubble(text: message.text)
+                .id(message.id)
+        case .assistant(let message):
+            AskAssistantDocument(message: message) { url in browser = InAppBrowserDestination(validating: url) }
+                .id(message.id)
+        case .replyActions(_, let messageID, let text):
+            AskReplyActions(messageID: messageID, text: text)
+        case .question(let model):
+            AskQuestionCard(model: model, store: store, briefChannelID: brief.channelID, onStop: {
+                if let execution = store.executions.first(where: { $0.id == model.executionID }) {
+                    Task { await store.cancel(execution) }
                 }
-                if execution.status == "queued" {
-                    Button(L10n.string("ask.private.stop", locale: locale)) { Task { await store.cancel(execution) } }
-                        .disabled(store.cancellingIDs.contains(execution.id) || execution.cancelRequestedAt != nil)
-                        .accessibilityIdentifier("ask-execution-cancel-\(execution.id)")
+            })
+        case .artifact(let artifact):
+            Button { Task { await store.preview(artifact) } } label: {
+                Label(artifact.name, systemImage: "doc.text")
+                    .font(typography.body(15)).padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5)
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isDownloading)
+            .accessibilityIdentifier("ask-file-\(artifact.id)")
+        case .note(_, let key):
+            Text(L10n.string(key, locale: locale))
+                .font(typography.label(12)).foregroundStyle(Palette.failedForeground)
+        case .status(let status):
+            AskLiveStatusLine(status: status, onStop: {
+                if let execution = store.executions.first(where: { $0.id == status.executionID }) {
+                    Task { await store.cancel(execution) }
                 }
-            } else if ["failed", "cancelled"].contains(execution.status) {
-                Text(L10n.string(execution.error == "interrupted" ? "ask.private.interrupted" : "ask.private.status.\(execution.status)", locale: locale))
-                    .font(typography.label(12))
+            })
+        case .pending(let item):
+            AskPendingBubble(item: item, sending: store.sendingIDs.contains(item.id)) {
+                Task { await store.retry(item) }
             }
-            if execution.status == "waiting_approval" {
-                Button(L10n.string("ask.private.stop", locale: locale)) { Task { await store.cancel(execution) } }
-                    .disabled(store.cancellingIDs.contains(execution.id))
-                    .accessibilityIdentifier("ask-execution-cancel-\(execution.id)")
-            }
-            ForEach(store.activities.filter { $0.executionId == execution.id && $0.status == "failed" }) { activity in
-                Text(L10n.string(activity.toolName == "web_search" ? "ask.private.searchUnavailable" : "ask.private.activityFailed", locale: locale))
-                    .font(typography.label(12)).foregroundStyle(Palette.failedForeground)
-            }
-            ForEach(store.proposals.filter { $0.executionId == execution.id }) { proposal in
-                AskInlineProposal(brief: brief, proposal: proposal, store: store)
-            }
-            ForEach(store.artifacts.filter { $0.executionId == execution.id }) { artifact in
-                Button { Task { await store.preview(artifact) } } label: {
-                    Label(artifact.name, systemImage: "doc.text")
-                        .font(typography.body(15)).padding(12)
-                        .background(Palette.askBubble, in: RoundedRectangle(cornerRadius: 16))
+        case .loadEarlier:
+            Button(L10n.string("ask.loadEarlier", locale: locale)) {
+                let anchor = store.messages.suffix(visibleMessageCount).first?.id
+                visibleMessageCount += 80
+                if let anchor {
+                    Task { @MainActor in
+                        await Task.yield()
+                        proxy.scrollTo(anchor, anchor: .top)
+                    }
                 }
-                .disabled(store.isDownloading).accessibilityIdentifier("ask-file-\(artifact.id)")
             }
+            .font(typography.label(12))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("ask-execution-content-\(execution.id)")
     }
 
     private var composer: some View {
@@ -227,7 +251,7 @@ struct AskView: View {
                                     fontSize: typography.scaledSize(15))
                     .accessibilityIdentifier("ask-composer-field")
             }
-            .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 15))
+            .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: RoundedRectangle(cornerRadius: 15))
             if let running = store.running {
                 Button { Task { await store.cancel(running) } } label: {
                     Image(systemName: "stop.fill").frame(width: 44, height: 44)
@@ -238,7 +262,7 @@ struct AskView: View {
             }
             Button { Task { await store.send() } } label: {
                 Image(systemName: "arrow.up").frame(width: 44, height: 44)
-                    .background(store.canSend ? env.appearance.accent : Palette.askSurface, in: Circle())
+                    .background(store.canSend ? env.appearance.accent : Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
                     .foregroundStyle(store.canSend ? Palette.canvas : Palette.inkTertiary)
             }
             .disabled(!store.canSend)
@@ -246,44 +270,6 @@ struct AskView: View {
             .accessibilityIdentifier("ask-composer-send")
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Palette.askBackground)
-    }
-}
-
-private struct AskMessageRow: View {
-    @Environment(\.appLocale) private var locale
-    let message: AskMessage
-    let onURL: (URL) -> Void
-    @AppTypography private var typography
-    var body: some View {
-        HStack(alignment: .top) {
-            if message.role == "user" { Spacer(minLength: 32) }
-            Group {
-                if message.role == "assistant" {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(Array(AskBubbleSplitter.parts(message.text).enumerated()), id: \.offset) { index, part in
-                            MarkdownBodyView(markdown: part, onOpenURL: onURL, onTrackHeading: nil, style: .plain)
-                                .padding(12).background(Palette.askBubble, in: RoundedRectangle(cornerRadius: 17))
-                                .accessibilityIdentifier("ask-assistant-part-\(message.id)-\(index)")
-                        }
-                    }
-                } else {
-                    Text(message.text).font(typography.body(15))
-                        .foregroundStyle(message.role == "user" ? Palette.askUserText : Palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .textSelection(.enabled)
-            .contextMenu {
-                Button(L10n.string("ask.chat.copyMessage", locale: locale)) {
-                    UIPasteboard.general.string = message.text
-                }
-            }
-            .padding(message.role == "user" ? 12 : 0)
-            .background(message.role == "user" ? Palette.askUser : Color.clear, in: RoundedRectangle(cornerRadius: 17))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("ask-bubble-\(message.role)")
-            if message.role != "user" { Spacer(minLength: 20) }
-        }
+        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
     }
 }

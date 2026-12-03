@@ -12,6 +12,7 @@
 "ask.empty.title" = "No questions yet";
 "ask.loadEarlier" = "Load earlier questions";
 "ask.nav.title" = "This brief";
+"ask.nav.back" = "Back";
 "ask.pill" = "Ask";
 "ask.bar.placeholder" = "Ask about this brief";
 "ask.bar.send" = "Send";
@@ -468,3 +469,7 @@
 "ask.action.copy" = "Copy reply";
 "ask.action.share" = "Share";
 "ask.agent.name" = "Reach";
+"ask.question.freeText.placeholder" = "Type your answer…";
+"ask.question.header" = "Confirmation needed";
+"ask.question.header.choice" = "Choose an option";
+"ask.question.remainingMinutes" = "%d minutes left";

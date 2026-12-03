@@ -12,6 +12,7 @@
 "ask.empty.title" = "还没有追问";
 "ask.loadEarlier" = "加载更早的追问";
 "ask.nav.title" = "本期日报";
+"ask.nav.back" = "返回";
 "ask.pill" = "追问";
 "ask.bar.placeholder" = "就这期日报提问";
 "ask.bar.send" = "发送";
@@ -468,3 +469,7 @@
 "ask.action.copy" = "复制回复";
 "ask.action.share" = "分享";
 "ask.agent.name" = "可及";
+"ask.question.freeText.placeholder" = "输入你的回答…";
+"ask.question.header" = "需要确认";
+"ask.question.header.choice" = "请选择";
+"ask.question.remainingMinutes" = "还剩 %d 分钟";

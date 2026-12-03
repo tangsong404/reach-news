@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 struct AskQuestionOption: Identifiable, Equatable {
     enum Role: Equatable { case primary, secondary, destructive }
@@ -175,3 +176,213 @@ extension AskQuestionModel {
     }
 }
 #endif
+
+// MARK: - View
+
+/// The approval/question card: a theme surface card, not a bubble. Real
+/// buttons (≥ 48pt), approve as primary accent — destructive red when the
+/// operation deletes or unsubscribes — reject as secondary. The native
+/// `.alert` confirmation is kept, with the loses-access warning in its
+/// message. The phase is computed from the timeline's clock, so expiry
+/// flips without rebuilding the timeline.
+struct AskQuestionCard: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.appLocale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+    @AppTypography private var typography
+
+    let model: AskQuestionModel
+    @Bindable var store: AskConversationStore
+    let briefChannelID: String?
+    var onStop: (() -> Void)?
+
+    @State private var decision: String?
+
+    private var proposal: AskProposal? {
+        if case .approval(let proposal) = model.source { return proposal }
+        return nil
+    }
+
+    private var headerKey: String {
+        switch model.source {
+        case .approval: return "ask.question.header"
+        case .choice: return "ask.question.header.choice"
+        }
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            let now = context.date
+            let phase = model.phase(at: now)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 6) {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Palette.inkSecondary)
+                    Text(L10n.string(headerKey, locale: locale))
+                        .font(typography.label(13))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Palette.inkSecondary)
+                }
+                .accessibilityElement(children: .combine)
+
+                Text(model.title)
+                    .font(typography.body(15))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                ForEach(model.details, id: \.self) { detail in
+                    Text(detail)
+                        .font(typography.body(14))
+                        .foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(model.warnings, id: \.code) { warning in
+                    Text(warning.message)
+                        .font(typography.footnote)
+                        .foregroundStyle(Palette.failedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if model.losesAccess {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 13))
+                        Text(L10n.string("ask.private.accessWarning", locale: locale))
+                            .font(typography.footnote)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(Palette.failedForeground)
+                }
+                if phase == .pending, let minutes = remainingMinutes(at: now) {
+                    Text(L10n.format("ask.question.remainingMinutes", locale: locale, minutes))
+                        .font(typography.label(12))
+                        .foregroundStyle(Palette.inkTertiary)
+                }
+
+                switch phase {
+                case .pending, .submitting:
+                    HStack(spacing: 12) {
+                        ForEach(model.options) { option in
+                            Button {
+                                decision = option.id
+                            } label: {
+                                Text(option.label)
+                                    .font(typography.label(15))
+                                    .fontWeight(.semibold)
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                            }
+                            .buttonStyle(AskOptionButtonStyle(
+                                role: option.role,
+                                accent: env.appearance.accent,
+                                onAccent: env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme),
+                                surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
+                                stroke: Theme.cardStroke(for: env.appearance.style)))
+                            .accessibilityIdentifier("ask-question-option-\(model.id)-\(option.id)")
+                            .disabled(!model.canDecide || phase == .submitting)
+                        }
+                    }
+                default:
+                    if let key = model.statusKey(at: now) {
+                        Text(L10n.string(key, locale: locale))
+                            .font(typography.label(12))
+                            .foregroundStyle(Palette.inkSecondary)
+                    }
+                }
+
+                if (phase == .pending || phase == .submitting), let onStop {
+                    Button { onStop() } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "stop.fill")
+                                .font(.system(size: 11))
+                            Text(L10n.string("ask.composer.stop", locale: locale))
+                                .font(typography.label(13))
+                        }
+                        .foregroundStyle(Palette.inkSecondary)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ask-execution-cancel-\(model.executionID)")
+                }
+            }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5)
+            )
+            .accessibilityIdentifier("ask-question-\(model.id)")
+            .accessibilityElement(children: .contain)
+            .alert(
+                L10n.string(decision == "approve" ? "ask.private.approveConfirm" : "ask.private.rejectConfirm", locale: locale),
+                isPresented: Binding(get: { decision != nil }, set: { if !$0 { decision = nil } }),
+                presenting: decision
+            ) { choice in
+                Button(L10n.string("common.cancel", locale: locale), role: .cancel) { decision = nil }
+                Button(L10n.string(choice == "approve" ? "ask.private.approve" : "ask.private.reject", locale: locale)) {
+                    guard let proposal else { decision = nil; return }
+                    Task { await store.decide(proposal, decision: choice, sourceChannelID: briefChannelID) }
+                }
+            } message: { _ in
+                if model.losesAccess { Text(L10n.string("ask.private.accessWarning", locale: locale)) }
+            }
+        }
+    }
+
+    /// Remaining time, shown only in the last 5 minutes.
+    private func remainingMinutes(at now: Date) -> Int? {
+        guard let expiresAt = model.expiresAt else { return nil }
+        let remaining = expiresAt.timeIntervalSince(now)
+        guard remaining > 0, remaining <= 5 * 60 else { return nil }
+        return Int(ceil(remaining / 60))
+    }
+}
+
+/// The option button chrome: primary fills with the theme accent (text in
+/// `onAccent`), secondary fills with the theme surface and a stroke,
+/// destructive fills with the system red. Press feedback is a light fade.
+struct AskOptionButtonStyle: ButtonStyle {
+    let role: AskQuestionOption.Role
+    let accent: Color
+    let onAccent: Color
+    let surface: Color
+    let stroke: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(foreground)
+            .background(background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(border, lineWidth: 0.5)
+            )
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+
+    private var background: Color {
+        switch role {
+        case .primary: return accent
+        case .secondary: return surface
+        case .destructive: return Color.red
+        }
+    }
+
+    private var foreground: Color {
+        switch role {
+        case .primary: return onAccent
+        case .secondary: return Palette.ink
+        case .destructive: return Color.white
+        }
+    }
+
+    private var border: Color {
+        switch role {
+        case .secondary: return stroke
+        default: return Color.clear
+        }
+    }
+}
