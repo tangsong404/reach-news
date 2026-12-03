@@ -328,7 +328,6 @@ struct AskQuestionCard: View {
                 if model.losesAccess { Text(L10n.string("ask.private.accessWarning", locale: locale)) }
             }
         }
-    }
 
     @ViewBuilder
     private func optionButtons(disabled: Bool) -> some View {
