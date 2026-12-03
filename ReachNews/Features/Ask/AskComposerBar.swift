@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 
 /// The composer: one capsule holding the text field and a send-only slot.
 ///
@@ -99,16 +100,13 @@ struct AskComposerBar: View {
         .padding(.leading, 6)
         .padding(.trailing, 6)
         .padding(.vertical, 6)
+        // Native search-field chrome, like BriefDetailView's bottom input
+        // (NativeSearchField): a system fill, no custom stroke, shadow or
+        // glass. The send button keeps its accent circle.
         .background {
             Capsule()
-                .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
-                .overlay(
-                    Capsule()
-                        .stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5)
-                )
-                .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                .fill(Color(uiColor: .systemFill))
         }
-        .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 12)
     }
 
@@ -125,11 +123,11 @@ struct AskComposerBar: View {
             }
             .disabled(store.remainingAttachmentSlots <= 0)
         } label: {
+            // Plain glyph, no circle chrome: the native search field has
+            // no button chrome around its icons.
             Image(systemName: "plus")
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: 44, height: 44)
-                .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
-                .overlay(Circle().stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5))
                 .foregroundStyle(Palette.ink)
         }
         .buttonStyle(.plain)

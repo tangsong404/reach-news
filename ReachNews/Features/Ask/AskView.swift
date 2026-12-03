@@ -3,10 +3,11 @@ import SwiftUI
 /// The Ask page, rendered from the timeline model: one turn at a time, with
 /// the status line and reply actions attached to the turn they belong to.
 ///
-/// The navigation bar is hidden; the top is a floating vertical header
+/// The navigation bar is the system one — real system back button, empty
+/// title so no "Ask" text appears — and the floating vertical header
 /// (octopus avatar above, the name "可及" in a pill below — user decision
-/// Q2) with a custom back button at the leading edge. Content scrolls
-/// underneath it and fades out at the top edge.
+/// Q2) sits below it. Content scrolls underneath the header and fades out
+/// at the top edge.
 struct AskView: View {
     let brief: Brief
     @State var store: AskConversationStore
@@ -15,7 +16,6 @@ struct AskView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var browser: InAppBrowserDestination?
     @State private var atBottom = true
@@ -42,7 +42,8 @@ struct AskView: View {
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .task {
             guard !activated else { return }
@@ -104,33 +105,19 @@ struct AskView: View {
     }
 
     private var topBar: some View {
-        ZStack {
-            AskHeader()
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.string("ask.nav.back", locale: locale))
-                Spacer()
-            }
-        }
-        .padding(.horizontal, 8)
-        .padding(.top, 4)
-        .frame(height: 86, alignment: .top)
-        .background(
-            LinearGradient(
-                colors: [
-                    Theme.canvas(for: env.appearance.style, mode: env.appearance.mode),
-                    Theme.canvas(for: env.appearance.style, mode: env.appearance.mode).opacity(0),
-                ],
-                startPoint: .top, endPoint: .bottom
+        AskHeader()
+            .padding(.horizontal, 8)
+            .padding(.top, 4)
+            .frame(height: 86, alignment: .top)
+            .background(
+                LinearGradient(
+                    colors: [
+                        Theme.canvas(for: env.appearance.style, mode: env.appearance.mode),
+                        Theme.canvas(for: env.appearance.style, mode: env.appearance.mode).opacity(0),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
             )
-        )
     }
 
     private var conversation: some View {
