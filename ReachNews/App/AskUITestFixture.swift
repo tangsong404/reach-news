@@ -59,9 +59,13 @@ final class AskUITestFixture: @unchecked Sendable {
                 HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!)
     }
     private var proposal: [String: Any] {
-        ["id": "ui-proposal", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "operation": "channel.create",
+        let result: Any
+        if decision == "approve" { result = ["channelId": "ui-created"] }
+        else if decision == "reject" { result = ["rejected": true] }
+        else { result = NSNull() }
+        return ["id": "ui-proposal", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "operation": "channel.create",
          "payload": ["name": "测试频道", "enabled": false], "status": decision == "approve" ? "approved" : decision == "reject" ? "rejected" : "pending",
-         "result": decision == "approve" ? ["channelId": "ui-created"] : decision == "reject" ? ["rejected": true] : NSNull(),
+         "result": result,
          "preview": ["target": ["id": NSNull(), "name": "测试频道"], "before": NSNull(), "after": ["name": "测试频道", "enabled": false, "published": false],
                      "changes": [["field": "name", "before": NSNull(), "after": "测试频道"], ["field": "enabled", "before": NSNull(), "after": false]],
                      "sources": [], "enabled": false, "schedule": [:], "timeZone": "Asia/Shanghai", "quota": ["ownedCount": 1, "limit": 10, "afterCount": 2], "warnings": []],
