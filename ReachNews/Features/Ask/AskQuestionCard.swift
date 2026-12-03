@@ -194,7 +194,7 @@ struct AskQuestionCard: View {
 
     let model: AskQuestionModel
     @Bindable var store: AskConversationStore
-    let briefChannelID: String?
+    let briefChannelID: String
     var onStop: (() -> Void)?
 
     @State private var decision: String?

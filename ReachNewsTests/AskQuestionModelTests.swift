@@ -80,7 +80,7 @@ final class AskQuestionModelTests: XCTestCase {
     }
 
     func testLegacyProposalWithoutV2IsUnsupported() {
-        let model = make(proposal(toolCallId: nil, version: nil))
+        let model = make(proposal(version: nil, toolCallId: nil))
         XCTAssertEqual(model.phase(at: Date()), .unsupported)
     }
 
