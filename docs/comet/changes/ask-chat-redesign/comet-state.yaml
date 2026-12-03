@@ -1,0 +1,158 @@
+# comet-execution: managed-run
+schema: comet.native.v4
+name: ask-chat-redesign
+language: zh-CN
+phase: build
+status: active
+state_version: 1
+brief: brief.md
+document_constraints_version: 3
+spec_changes:
+  - capability: ios-client
+    operation: modify
+    source: specs/ios-client/spec.md
+workspace:
+  isolation: worktree
+  change_branch: comet/ask-chat-redesign
+  target_branch: main
+  finish: null
+loop:
+  stage: build
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: build-in-progress
+acceptance:
+  - id: A1
+    source: brief.md
+    text: 助手消息一条一个想法一个气泡，分界由服务端下发的结构定；客户端不按段落切。
+    result: pending
+    reason: null
+  - id: A2
+    source: brief.md
+    text: 仅用户消息（含 approval_decision）为右对齐气泡；用户气泡跟随主题色。
+    result: pending
+    reason: null
+  - id: A3
+    source: brief.md
+    text: 每个助手回合下方有操作行；复制写入剪贴板的是原始 Markdown；无实现的按钮（重新生成 / 反馈 / 朗读）不出现。
+    result: pending
+    reason: null
+  - id: A4
+    source: brief.md
+    text: contextHeader（日报标题 + 连接器）已移除；顶部为悬浮头：圆形章鱼头像在上、名字 pill 在下，名字为“可及”；导航栏无名为“Ask”的标题。
+    result: pending
+    reason: null
+  - id: A5
+    source: brief.md
+    text: Lottie 仍是 reach-octopus.json，换色与 Reduce Motion / 后台暂停逻辑保持；JSON 文件未被修改。
+    result: pending
+    reason: null
+  - id: A6
+    source: brief.md
+    text: 任何状态下都不再出现三点；运行中显示实时状态行，文案随 AskLiveStatus 变化；未知工具不泄露原始名称；running 时状态行挂小“停止”。
+    result: pending
+    reason: null
+  - id: A7
+    source: brief.md
+    text: 状态行在该轮末尾（用户消息之下、新助手消息之下）；ask-inline-tool-status 仍可用于测试。
+    result: pending
+    reason: null
+  - id: A8
+    source: brief.md
+    text: 输入栏为悬浮胶囊（描边或玻璃 + 投影，对比度可辨）；无麦克风。
+    result: pending
+    reason: null
+  - id: A9
+    source: brief.md
+    text: 发送与停止同一槽位按状态表互斥替换；running 且有文字时槽位为发送，停止在状态行（停止+发送两边都有）。
+    result: pending
+    reason: null
+  - id: A10
+    source: brief.md
+    text: 审批为带真实按钮（高度 ≥ 44/48）的卡片；同意 / 拒绝条件与原来一致，不放宽；默认仍有原生 alert 二次确认。
+    result: pending
+    reason: null
+  - id: A11
+    source: brief.md
+    text: 选项问题 / 自由文本仅 DEBUG fixture / Preview 可见，生产路径不出现。
+    result: pending
+    reason: null
+  - id: A12
+    source: brief.md
+    text: 空状态含大号章鱼（id ask-empty-mascot）、标题、副标题、三条静态建议（已定文案）；首次加载不闪空状态；点建议直接发送。
+    result: pending
+    reason: null
+  - id: A13
+    source: brief.md
+    text: 加号仅在 capabilities.attachments 为真时出现；只支持图片（长边 2048、每张 ≤ 5MB、一次最多 4 张、剥离 EXIF/GPS）；关闭时 UI 测试断言 ask-composer-add 不存在。
+    result: pending
+    reason: null
+  - id: A14
+    source: brief.md
+    text: 从日报进入时携带该日报引用 chip（Phase 1）；不把引用伪装成已由服务端记录；不改 askStores 分区键。
+    result: pending
+    reason: null
+  - id: A15
+    source: brief.md
+    text: 从 BriefDetailView 推入 Ask，编辑 / 简洁 × 亮 / 暗四种组合下背景无跳变（与详情页同一 Theme.canvas）。
+    result: pending
+    reason: null
+  - id: A16
+    source: brief.md
+    text: 用户气泡 24 种组合文字对比度 ≥ 4.5:1（AskThemeContrastTests）。
+    result: pending
+    reason: null
+  - id: A17
+    source: brief.md
+    text: Features/Ask/ 内无硬编码十六进制 / Color(red:) / UIColor(red:。
+    result: pending
+    reason: null
+  - id: A18
+    source: brief.md
+    text: 可点区域 ≥ 44×44；图标按钮有本地化 label；Dynamic Type 到 accessibility3 时卡片按钮可纵向堆叠、头部封顶、胶囊不撑破屏。
+    result: pending
+    reason: null
+  - id: A19
+    source: brief.md
+    text: Reduce Motion：无流光、无弹性位移；Lottie 停在第 0 帧；状态文字仍可切换。
+    result: pending
+    reason: null
+  - id: A20
+    source: brief.md
+    text: 新 key 在 zh-Hans 与 en 均有；LocalizationCoverageTests 通过。
+    result: pending
+    reason: null
+  - id: A21
+    source: brief.md
+    text: 发送 / 重试仍用稳定 requestId；取消、决定、回执核对路径行为不变；revoke() 仍清空私有实体，并清附件临时文件。
+    result: pending
+    reason: null
+  - id: A22
+    source: brief.md
+    text: 不展示工具原始标题 / 参数 / 路径；不伪造 token 流或引用卡。
+    result: pending
+    reason: null
+  - id: A23
+    source: brief.md
+    text: 既有 store / V2 / 恢复 / 决策安全测试全绿；单元 + UI 测试数量不低于基线、失败数为 0。
+    result: pending
+    reason: null
+  - id: A24
+    source: brief.md
+    text: 附录 B 中将失效的 id 已全部迁移；ask-agent-avatar 不被空状态大头像占用。
+    result: pending
+    reason: null
+  - id: A25
+    source: brief.md
+    text: iOS 26 的 glassEffect / safeAreaBar / scrollEdgeEffectStyle 若编译失败，已用规格 §7.2 的等价降级，且几何与对比度仍满足规格。
+    result: pending
+    reason: null
+blockers: []
+verification: null
+history: []

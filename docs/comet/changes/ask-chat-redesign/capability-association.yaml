@@ -1,0 +1,20 @@
+schema: comet.capability-association.v1
+status: suggested
+workflow: native
+capability: ios-client
+current_spec: docs/comet/specs/ios-client/spec.md
+current_hash: c1849754c47c64f023c06907dbdaa6bc88039e1d416b3b34eb5fd35443a87250
+confidence: high
+query: 追问（Ask）聊天界面重设计：助手消息一条一个想法一个气泡、悬浮胶囊输入栏、停止与发送同槽、加号只传图片、悬浮头部（章鱼 + 可及）、实时状态行、审批卡片、跟随 App 主题、好的空状态；从日报进入时携带该日报的引用。
+reason: 新 change，与 brief-heading-track 无关；按用户已定事项（Q1/Q2/Q4/Q8/Q10/Q12/Q13 + 日报引用）实施。
+historical_sources:
+  - docs/comet/changes/brief-heading-track/specs/ios-client/spec.md
+evidence:
+  - source: workspace/user/files/ask-chat-redesign-spec.md
+    kind: design-spec
+    title: 可及 Reach News · 「追问 / Ask」聊天界面重设计规格书
+    snippet: >-
+      面向负责实现的 coding agent（SwiftUI / iOS），只写规格不含代码改动；
+      基线 tangsong404/reach-news feat/brief-heading-track @ d4c6ced。
+      助手消息一条一个想法一个气泡（用户已定，见 brief.md）、悬浮胶囊输入栏、
+      停止与发送同槽、加号只传图片、悬浮头部、实时状态行、审批卡片、跟随主题、空状态。
