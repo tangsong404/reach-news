@@ -190,6 +190,10 @@ struct AskView: View {
                 Text(L10n.string(execution.error == "interrupted" ? "ask.private.interrupted" : "ask.private.status.\(execution.status)", locale: locale))
                     .font(typography.label(12))
             }
+            ForEach(store.activities.filter { $0.executionId == execution.id && $0.status == "failed" }) { activity in
+                Text(L10n.string(activity.toolName == "web_search" ? "ask.private.searchUnavailable" : "ask.private.activityFailed", locale: locale))
+                    .font(typography.label(12)).foregroundStyle(Palette.failedForeground)
+            }
             ForEach(store.proposals.filter { $0.executionId == execution.id }) { proposal in
                 AskInlineProposal(brief: brief, proposal: proposal, store: store) { selectedProposal = proposal }
             }
