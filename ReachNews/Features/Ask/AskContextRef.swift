@@ -54,7 +54,7 @@ struct AskContextChip: View {
             Capsule()
                 .stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5)
         )
-        .accessibilityIdentifier("ask-context-chip")
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ask-context-chip")
     }
 }

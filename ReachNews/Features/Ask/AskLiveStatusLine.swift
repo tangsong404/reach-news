@@ -50,8 +50,8 @@ struct AskLiveStatusLine: View {
         .foregroundStyle(Palette.inkSecondary)
         .padding(.leading, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityIdentifier("ask-live-status")
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ask-live-status")
         .opacity(shimmerOpacity)
         .task(id: status.key) {
             let now = Date()

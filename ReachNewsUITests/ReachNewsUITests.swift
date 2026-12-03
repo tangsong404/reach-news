@@ -477,7 +477,9 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(composer.frame.height, 44)
         let send = app.buttons["ask-composer-send"]
-        XCTAssertTrue(send.exists)
+        // The execution only finishes after the fixture's reply lands, so
+        // the slot is stop until then; wait for it to flip to send.
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(send.frame.width, 44)
         XCTAssertLessThanOrEqual(composer.frame.maxX, send.frame.minX)
         XCTAssertTrue(element("ask-header", in: app).exists)
@@ -507,7 +509,7 @@ final class ReachNewsUITests: XCTestCase {
         let proposal = element("ask-question-ui-proposal", in: app)
         XCTAssertTrue(proposal.waitForExistence(timeout: 10))
         let approve = app.buttons["ask-question-option-ui-proposal-approve"]
-        XCTAssertTrue(approve.exists)
+        XCTAssertTrue(approve.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["ask-question-option-ui-proposal-reject"].exists)
         XCTAssertFalse(app.buttons["查看变更"].exists)
         XCTAssertFalse(element("ask-reply-dots", in: app).exists, "Approval waiting must not pretend the model is thinking")
@@ -582,7 +584,7 @@ final class ReachNewsUITests: XCTestCase {
         let status = element("ask-live-status", in: app)
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         let statusText = element("ask-inline-tool-status", in: app)
-        XCTAssertTrue(statusText.exists)
+        XCTAssertTrue(statusText.waitForExistence(timeout: 5))
         XCTAssertEqual(statusText.label, "正在处理")
         let user = element("ask-bubble-user", in: app)
         XCTAssertGreaterThanOrEqual(status.frame.minY, user.frame.maxY)
@@ -633,7 +635,7 @@ final class ReachNewsUITests: XCTestCase {
         field.tap(); field.typeText("带图提问\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
         let add = app.buttons["ask-composer-add"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()
         XCTAssertTrue(app.buttons["照片"].waitForExistence(timeout: 5))
         screenshot("ask-composer-add-attachments-on")

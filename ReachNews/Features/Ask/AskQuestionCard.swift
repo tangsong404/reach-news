@@ -312,8 +312,8 @@ struct AskQuestionCard: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5)
             )
-            .accessibilityIdentifier("ask-question-\(model.id)")
             .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("ask-question-\(model.id)")
             .alert(
                 L10n.string(decision == "approve" ? "ask.private.approveConfirm" : "ask.private.rejectConfirm", locale: locale),
                 isPresented: Binding(get: { decision != nil }, set: { if !$0 { decision = nil } }),

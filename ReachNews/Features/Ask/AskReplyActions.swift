@@ -38,8 +38,8 @@ struct AskReplyActions: View {
             .accessibilityLabel(L10n.string("ask.action.share", locale: locale))
             .accessibilityIdentifier("ask-action-share-\(messageID)")
         }
-        .accessibilityIdentifier("ask-reply-actions-\(messageID)")
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ask-reply-actions-\(messageID)")
     }
 
     private func copy() {

@@ -88,6 +88,15 @@ final class AskUITestFixture: @unchecked Sendable {
                 let text = decision == "approve" ? "已创建测试频道，当前保持停用。\n\n这是第二段回复，独立气泡展示。\n\n联网搜索尚未配置。" : "已跳过，不会创建该频道。"
                 messages.append(makeMessage(id: "ui-assistant-1", execution: "ui-execution-1", text: text, role: "assistant"))
             }
+            // In the default phase the canned assistant reply is the whole
+            // answer: once it exists, the execution is done, so the status
+            // line clears and the composer slot returns to send (mirrors
+            // production). The waiting/tool phases stay running by design,
+            // and the chat phase stays waiting_approval.
+            if phase == nil, !executions.isEmpty,
+               messages.contains(where: { ($0["role"] as? String) == "assistant" }) {
+                executions[0]["status"] = "completed"
+            }
             let activity: [String: Any] = ["id": "ui-activity", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "toolName": "get_brief", "title": "读取本篇日报", "status": phase == "tool" ? "running" : "completed", "args": [:], "createdAt": "2026-12-03T00:00:00Z", "finishedAt": NSNull(), "result": ["status": "completed"]]
             var capabilities: [String: Any] = ["approvalContinuation": true, "askPromptEditable": true]
             if ProcessInfo.processInfo.environment["UI_TEST_ASK_ATTACHMENTS"] == "1" {

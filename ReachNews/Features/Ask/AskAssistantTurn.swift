@@ -30,7 +30,7 @@ struct AskAssistantDocument: View {
             }
         }
         .textSelection(.enabled)
-        .accessibilityIdentifier("ask-assistant-\(message.id)")
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ask-assistant-\(message.id)")
     }
 }
