@@ -40,6 +40,7 @@ final class AskConversationStore {
     @ObservationIgnored private var initialQuestionText: String?
     @ObservationIgnored private let onUnauthorized: () -> Void
     @ObservationIgnored private var exportedURL: URL?
+    @ObservationIgnored private var fileEpoch = UUID()
 
     init(briefID: String, api: AskServing, stream: AskEventStreaming? = AskURLSessionEventStream(),
          journal: AskPendingJournal = AskPendingJournal(), onUnauthorized: @escaping () -> Void = {}) {
@@ -274,11 +275,12 @@ final class AskConversationStore {
               !inaccessible, checkIdentity() else { return }
         closeFile()
         isDownloading = true
+        let epoch = fileEpoch
         let scope = generation
         defer { if scope == generation { isDownloading = false } }
         do {
             let data = try await api.download(conversationID: conversation.id, artifact: artifact)
-            guard valid(scope), !inaccessible, let text = String(data: data, encoding: .utf8) else { return }
+            guard valid(scope), fileEpoch == epoch, !inaccessible, let text = String(data: data, encoding: .utf8) else { return }
             fileText = text
             fileArtifact = artifact
         } catch AskClientError.inaccessible {
@@ -301,6 +303,7 @@ final class AskConversationStore {
         return url
     }
     func closeFile() {
+        fileEpoch = UUID()
         fileText = nil; fileArtifact = nil
         if let url = exportedURL {
             // Only the exact temporary export created above is removed, never a user's saved copy.

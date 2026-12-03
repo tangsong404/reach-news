@@ -51,6 +51,7 @@ struct AskWorkPanel: View {
                 filePreview
             }
             .onChange(of: store.inaccessible) { _, revoked in if revoked { selectedProposal = nil; shareURL = nil } }
+            .onDisappear { store.closeFile() }
             .accessibilityIdentifier("ask-work-panel")
         }
         .presentationDetents([.large])
@@ -202,6 +203,10 @@ struct AskProposalDetail: View {
                         }
                     }
                     Section {
+                        if let published = preview["after"]["published"].bool {
+                            LabeledContent(L10n.string("ask.field.published", locale: locale),
+                                           value: L10n.string(published ? "common.on" : "common.off", locale: locale))
+                        }
                         if let enabled = preview["enabled"].bool {
                             LabeledContent(L10n.string("collector.enable", locale: locale), value: L10n.string(enabled ? "common.on" : "common.off", locale: locale))
                         }
@@ -242,6 +247,7 @@ struct AskProposalDetail: View {
                             Button(L10n.string("ask.private.approve", locale: locale)) { decision = "approve" }
                             Button(L10n.string("ask.private.reject", locale: locale), role: .destructive) { decision = "reject" }
                         } label: { Image(systemName: "ellipsis.circle") }
+                        .accessibilityIdentifier("ask-proposal-menu")
                         .disabled(!store.canDecide(proposal, at: context.date) || store.decidingIDs.contains(proposal.id) || store.inaccessible)
                     }
                 }

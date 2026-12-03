@@ -166,6 +166,7 @@ struct AskView: View {
                 AskComposerTextView(text: $store.draft,
                                     placeholder: L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale),
                                     fontSize: typography.scaledSize(15))
+                    .accessibilityIdentifier("ask-composer-field")
             }
             .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 15))
             if let running = store.running {

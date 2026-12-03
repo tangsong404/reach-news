@@ -471,7 +471,12 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(element("ask-bubble-assistant", in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(element("ask-composer-add", in: app).exists)
         let composer = element("ask-composer-field", in: app)
-        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        if !composer.waitForExistence(timeout: 5) {
+            screenshot("private-ask-composer-missing")
+            print("ASK_ACCESSIBILITY_TREE\n\(app.debugDescription)")
+            XCTFail("Ask input must be present in the actual accessibility tree")
+            return
+        }
         composer.tap()
         composer.typeText("继续补充")
         let send = app.buttons["ask-composer-send"]
