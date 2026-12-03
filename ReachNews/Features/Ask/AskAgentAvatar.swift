@@ -10,8 +10,8 @@ struct AskAgentAvatar: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var visible = false
 
-    /// Display size. The header uses 28; the empty state uses 80.
-    var size: CGFloat = 28
+    /// Display size. The header uses 44; the empty state uses 80.
+    var size: CGFloat = 44
     /// Accessibility identifier. The empty state passes its own id so the two
     /// octopus images never share one.
     var identifier: String = "ask-agent-avatar"

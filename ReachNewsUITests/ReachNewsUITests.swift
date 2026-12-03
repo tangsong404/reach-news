@@ -631,7 +631,7 @@ final class ReachNewsUITests: XCTestCase {
         field.typeText("后续影响是什么\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
         // The header avatar is hidden from VoiceOver so the name is read
-        // once; its 28pt size is set in AskHeader. The test checks the name.
+        // once; its 44pt size is set in AskHeader. The test checks the name.
         XCTAssertTrue(element("ask-header", in: app).exists)
         let agentName = element("ask-agent-name", in: app)
         XCTAssertTrue(agentName.waitForExistence(timeout: 5))

@@ -108,7 +108,7 @@ struct AskView: View {
         AskHeader()
             .padding(.horizontal, 8)
             .padding(.top, 4)
-            .frame(height: 86, alignment: .top)
+            .frame(height: 104, alignment: .top)
             .background(
                 LinearGradient(
                     colors: [
@@ -152,7 +152,7 @@ struct AskView: View {
                         Color.clear.frame(height: 1).id("ask-bottom")
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 86)
+                    .padding(.top, 104)
                     .padding(.bottom, 8)
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
