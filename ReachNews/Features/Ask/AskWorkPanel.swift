@@ -7,12 +7,12 @@ struct AskWorkPanel: View {
     @Environment(\.appLocale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var tab = 0
-    @State private var selectedProposal: AskProposal?
+    @State private var proposalPath: [String] = []
     @State private var shareURL: URL?
     @AppTypography private var typography
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $proposalPath) {
             VStack(spacing: 0) {
                 Picker(L10n.string("ask.private.work", locale: locale), selection: $tab) {
                     Text(L10n.string("ask.private.activities", locale: locale)).tag(0)
@@ -44,13 +44,13 @@ struct AskWorkPanel: View {
                     Button(L10n.string("common.done", locale: locale)) { dismiss() }
                 }
             }
-            .navigationDestination(item: $selectedProposal) { proposal in
-                AskProposalDetail(brief: brief, proposalID: proposal.id, store: store)
+            .navigationDestination(for: String.self) { proposalID in
+                AskProposalDetail(brief: brief, proposalID: proposalID, store: store)
             }
             .sheet(isPresented: Binding(get: { store.fileText != nil }, set: { if !$0 { store.closeFile() } })) {
                 filePreview
             }
-            .onChange(of: store.inaccessible) { _, revoked in if revoked { selectedProposal = nil; shareURL = nil } }
+            .onChange(of: store.inaccessible) { _, revoked in if revoked { proposalPath = []; shareURL = nil } }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ask-work-panel")
         }
@@ -102,7 +102,7 @@ struct AskWorkPanel: View {
     @ViewBuilder private var proposalRows: some View {
         if store.proposals.isEmpty { Text(L10n.string("ask.private.noProposals", locale: locale)) }
         ForEach(store.proposals) { proposal in
-            Button { selectedProposal = proposal } label: {
+            NavigationLink(value: proposal.id) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.string("ask.operation.\(proposal.operation)", locale: locale)).font(typography.body(15))
                     Text(L10n.string("ask.private.status.\(proposal.status)", locale: locale))
