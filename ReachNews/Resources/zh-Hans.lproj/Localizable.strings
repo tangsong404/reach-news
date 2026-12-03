@@ -454,3 +454,12 @@
 "ask.chat.preparingProposal" = "正在准备确认请求";
 "ask.chat.working" = "正在整理回复";
 "ask.agent.avatar" = "智能体";
+
+// Versioned agent approval continuation
+"ask.v2.unavailable" = "此服务器尚未支持新版审批";
+"ask.v2.legacyUnavailable" = "此历史请求不可继续审批";
+"ask.v2.allow" = "同意";
+"ask.v2.decisionRecorded" = "决定已记录，等待智能体继续";
+"ask.v2.skipped" = "已跳过此操作";
+"ask.v2.versionConflict" = "请求已更新，请核对后重新决定";
+"ask.v2.resultUnknown" = "结果尚待核对，请勿重复操作";

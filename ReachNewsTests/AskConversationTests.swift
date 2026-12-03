@@ -85,10 +85,11 @@ final class AskConversationTests: XCTestCase {
         let fixture = AskUITestFixture()
         let api = makeAPI(fixture)
         _ = try await api.enqueue(briefID: "ui-fixture-brief", text: "Create", requestID: "proposal-test")
-        let proposal = try await api.decide(conversationID: "ui-ask-conversation", proposalID: "ui-proposal", decision: "approve")
-        XCTAssertTrue(proposal.businessSucceeded)
-        XCTAssertEqual(proposal.result?["channelId"].string, "ui-created")
+        let receipt = try await api.decide(conversationID: "ui-ask-conversation", proposalID: "ui-proposal", decision: "approve", requestID: "decision-test", expectedVersion: 1)
+        XCTAssertFalse(receipt.proposal.businessSucceeded, "202 records the decision; the worker has not applied it yet")
         let snapshot = try await api.snapshot(briefID: "ui-fixture-brief", conversationID: nil, cursors: AskCursors())
+        XCTAssertTrue(snapshot.proposals.first?.businessSucceeded == true)
+        XCTAssertEqual(snapshot.proposals.first?.v2Result?.result?.channelId, "ui-created")
         let file = try XCTUnwrap(snapshot.artifacts.first)
         let data = try await api.download(conversationID: "ui-ask-conversation", artifact: file)
         XCTAssertTrue(String(decoding: data, as: UTF8.self).hasPrefix("<html>"), "HTML is bytes for plain Text, never a web preview")
@@ -103,7 +104,7 @@ final class AskConversationTests: XCTestCase {
     }
 
     func testCancelledExecutionImmediatelyDisablesItsPendingProposal() async throws {
-        let api = makeAPI(AskUITestFixture())
+        let api = makeAPI(AskUITestFixture(phase: "chat"))
         let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal())
         await store.refresh()
         store.draft = "Create proposal"
@@ -111,7 +112,7 @@ final class AskConversationTests: XCTestCase {
         await store.refresh()
         let proposal = try XCTUnwrap(store.proposals.first)
         XCTAssertTrue(store.canDecide(proposal))
-        let execution = try XCTUnwrap(store.running)
+        let execution = try XCTUnwrap(store.activeExecutions.first)
         await store.cancel(execution)
         XCTAssertFalse(store.canDecide(proposal))
         XCTAssertTrue(store.pendingProposals.isEmpty)
@@ -122,7 +123,7 @@ final class AskConversationTests: XCTestCase {
         for operation in operations {
             let json = """
             {"id":"p","conversationId":"c","executionId":"e","operation":"\(operation)","payload":{},
-             "status":"approved","result":{"channelId":"channel"},"preview":{"target":{"name":"Target"}},
+             "status":"approved","toolCallId":"call","version":3,"actionStatus":"succeeded","result":{"decision":"approve","status":"succeeded","result":{"channelId":"channel"}},"preview":{"target":{"name":"Target"}},
              "expiresAt":"2020-01-01T00:00:00Z","createdAt":"2020-01-01T00:00:00Z"}
             """
             let proposal = try JSONDecoder().decode(AskProposal.self, from: Data(json.utf8))

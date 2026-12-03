@@ -10,7 +10,6 @@ struct AskView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var selectedProposal: AskProposal?
     @State private var showsSources = false
     @State private var browser: InAppBrowserDestination?
     @State private var atBottom = true
@@ -26,6 +25,7 @@ struct AskView: View {
             if store.inaccessible {
                 MessageStateView(title: L10n.string(store.noticeKey ?? "ask.private.inaccessible", locale: locale),
                                  message: nil, kind: .empty)
+                Button(L10n.string("common.retry", locale: locale)) { Task { await store.refreshSafeReceipts() } }
             } else {
                 conversation
                 composer
@@ -51,15 +51,7 @@ struct AskView: View {
         .onChange(of: env.session.session?.token) { _, _ in store.validateIdentity() }
         .onChange(of: env.session.resolvedBaseURL) { _, _ in store.validateIdentity() }
         .onChange(of: store.inaccessible) { _, revoked in
-            if revoked { selectedProposal = nil; showsSources = false; browser = nil }
-        }
-        .sheet(item: $selectedProposal) { proposal in
-            NavigationStack {
-                AskProposalDetail(brief: brief, proposalID: proposal.id, store: store)
-                    .toolbar { ToolbarItem(placement: .topBarLeading) {
-                        Button(L10n.string("common.done", locale: locale)) { selectedProposal = nil }
-                    } }
-            }
+            if revoked { showsSources = false; browser = nil }
         }
         .sheet(isPresented: Binding(get: { store.fileText != nil }, set: { if !$0 { store.closeFile() } })) {
             AskFilePreview(store: store)
@@ -92,7 +84,7 @@ struct AskView: View {
     }
     private var timelineSignature: String {
         store.messages.map { $0.id }.joined(separator: "|")
-            + store.proposals.map { $0.id + $0.status }.joined(separator: "|")
+            + store.proposals.map { $0.id + $0.status + ($0.actionStatus ?? "") }.joined(separator: "|")
             + store.artifacts.map { $0.id }.joined(separator: "|")
     }
     private var conversation: some View {
@@ -125,8 +117,13 @@ struct AskView: View {
                         ForEach(Array(store.messages.suffix(visibleMessageCount))) { message in
                             AskMessageRow(message: message) { url in browser = InAppBrowserDestination(validating: url) }
                                 .id(message.id)
-                            if message.role == "user", let execution = store.executions.first(where: { $0.messageId == message.id }) {
-                                executionContent(execution, isLatest: message.id == store.messages.last(where: { $0.role == "user" })?.id)
+                            if message.role == "user", let execution = store.executions.first(where: {
+                                $0.messageId == message.id || (message.kind == "approval_decision" && message.executionId == $0.id)
+                            }) {
+                                let anchor = store.messages.last { $0.role == "user" && $0.executionId == execution.id }
+                                if anchor?.id == message.id {
+                                    executionContent(execution, isLatest: message.id == store.messages.last(where: { $0.role == "user" })?.id)
+                                }
                             }
                         }
                         ForEach(store.pending) { item in
@@ -173,7 +170,7 @@ struct AskView: View {
 
     @ViewBuilder private func executionContent(_ execution: AskExecution, isLatest: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if execution.active {
+            if execution.working {
                 let activity = store.activities.last { $0.executionId == execution.id && $0.status == "running" }
                 if isLatest || activity != nil {
                     AskReplyProgress(textKey: execution.cancelRequestedAt != nil ? "ask.private.stopping" : activity.map { AskActivityPresentation.key(for: $0.toolName) },
@@ -190,12 +187,17 @@ struct AskView: View {
                 Text(L10n.string(execution.error == "interrupted" ? "ask.private.interrupted" : "ask.private.status.\(execution.status)", locale: locale))
                     .font(typography.label(12))
             }
+            if execution.status == "waiting_approval" {
+                Button(L10n.string("ask.private.stop", locale: locale)) { Task { await store.cancel(execution) } }
+                    .disabled(store.cancellingIDs.contains(execution.id))
+                    .accessibilityIdentifier("ask-execution-cancel-\(execution.id)")
+            }
             ForEach(store.activities.filter { $0.executionId == execution.id && $0.status == "failed" }) { activity in
                 Text(L10n.string(activity.toolName == "web_search" ? "ask.private.searchUnavailable" : "ask.private.activityFailed", locale: locale))
                     .font(typography.label(12)).foregroundStyle(Palette.failedForeground)
             }
             ForEach(store.proposals.filter { $0.executionId == execution.id }) { proposal in
-                AskInlineProposal(brief: brief, proposal: proposal, store: store) { selectedProposal = proposal }
+                AskInlineProposal(brief: brief, proposal: proposal, store: store)
             }
             ForEach(store.artifacts.filter { $0.executionId == execution.id }) { artifact in
                 Button { Task { await store.preview(artifact) } } label: {

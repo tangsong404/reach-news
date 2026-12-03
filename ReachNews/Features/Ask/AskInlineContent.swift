@@ -4,28 +4,40 @@ struct AskInlineProposal: View {
     let brief: Brief
     let proposal: AskProposal
     @Bindable var store: AskConversationStore
-    let showDetails: () -> Void
     @Environment(\.appLocale) private var locale
     @State private var decision: String?
     @AppTypography private var typography
 
+    private var statusKey: String {
+        if proposal.businessSucceeded { return "ask.private.businessCompleted" }
+        if proposal.actionStatus == "failed" { return "ask.private.status.failed" }
+        if proposal.status == "expired" { return "ask.private.status.expired" }
+        if proposal.status == "invalidated" { return "ask.private.status.invalidated" }
+        if proposal.actionStatus == "skipped" { return "ask.v2.skipped" }
+        if ["queued", "running"].contains(proposal.actionStatus ?? "") { return "ask.v2.decisionRecorded" }
+        return "ask.private.status.\(proposal.status)"
+    }
     private var losesAccess: Bool {
         ["channel.unsubscribe", "channel.delete"].contains(proposal.operation)
             && proposal.payload["channelId"].string == brief.channelID
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.string("ask.operation.\(proposal.operation)", locale: locale)).font(typography.heading(15))
-            if let name = proposal.preview?["target"]["name"].string { Text(name).font(typography.body(15)) }
-            Button(L10n.string("ask.chat.viewChanges", locale: locale), action: showDetails)
-                .accessibilityIdentifier("ask-proposal-details-\(proposal.id)")
-            if losesAccess && proposal.status == "pending" {
-                Text(L10n.string("ask.private.accessWarning", locale: locale)).font(typography.footnote)
+            Text(proposal.summary ?? L10n.string("ask.v2.legacyUnavailable", locale: locale))
+                .font(typography.body(15)).fixedSize(horizontal: false, vertical: true)
+            ForEach(Array((proposal.effects ?? []).enumerated()), id: \.offset) { _, effect in
+                Text(effect).font(typography.body(14)).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(proposal.warnings ?? [], id: \.code) { warning in
+                Text(warning.message).font(typography.footnote).foregroundStyle(Palette.failedForeground)
+            }
+            if !store.supportsApprovalV2 || !proposal.isV2 {
+                Text(L10n.string("ask.v2.unavailable", locale: locale)).font(typography.label(12))
             }
             TimelineView(.periodic(from: .now, by: 15)) { context in
-                if proposal.status == "pending" && proposal.actionable(at: context.date) {
+                if store.supportsApprovalV2 && proposal.isV2 && proposal.status == "pending" && proposal.actionable(at: context.date) {
                     HStack(spacing: 18) {
-                        Button(L10n.string("ask.private.approve", locale: locale)) { decision = "approve" }
+                        Button(L10n.string("ask.v2.allow", locale: locale)) { decision = "approve" }
                             .accessibilityIdentifier("ask-proposal-approve-\(proposal.id)")
                         Button(L10n.string("ask.private.reject", locale: locale), role: .destructive) { decision = "reject" }
                             .accessibilityIdentifier("ask-proposal-reject-\(proposal.id)")
@@ -33,12 +45,12 @@ struct AskInlineProposal: View {
                     .frame(minHeight: 44)
                     .disabled(!store.canDecide(proposal, at: context.date) || store.decidingIDs.contains(proposal.id))
                 } else {
-                    Text(L10n.string(proposal.businessSucceeded ? "ask.private.businessCompleted" : "ask.private.status.\(proposal.status == "pending" ? "expired" : proposal.status)", locale: locale))
+                    Text(L10n.string(statusKey, locale: locale))
                         .font(typography.label(12))
                 }
             }
         }
-        .padding(14).background(Palette.askBubble, in: RoundedRectangle(cornerRadius: 17))
+        .padding(12).background(Palette.askBubble, in: RoundedRectangle(cornerRadius: 17))
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-inline-proposal-\(proposal.id)")

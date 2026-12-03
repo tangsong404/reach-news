@@ -57,6 +57,9 @@ struct AskMessage: Codable, Equatable, Identifiable {
     let text: String
     let status: String
     let createdAt: String
+    var kind: String? = nil
+    var proposalId: String? = nil
+    var decision: String? = nil
 }
 struct AskExecution: Codable, Equatable, Identifiable {
     let id: String
@@ -68,7 +71,11 @@ struct AskExecution: Codable, Equatable, Identifiable {
     var error: String?
     let createdAt: String
     var updatedAt: String
-    var active: Bool { status == "running" || status == "queued" }
+    var leaseUntil: String? = nil
+    var waitingRequestId: String? = nil
+    var resumeReason: String? = nil
+    var active: Bool { ["running", "queued", "waiting_approval"].contains(status) }
+    var working: Bool { status == "running" || status == "queued" }
 }
 struct AskActivity: Codable, Equatable, Identifiable {
     let id: String
@@ -93,10 +100,26 @@ struct AskProposal: Codable, Equatable, Hashable, Identifiable {
     let expiresAt: String
     let createdAt: String
     let decidedAt: String?
+    var toolCallId: String? = nil
+    var summary: String? = nil
+    var target: AskApprovalTarget? = nil
+    var effects: [String]? = nil
+    var warnings: [AskApprovalWarning]? = nil
+    var version: Int? = nil
+    var decision: String? = nil
+    var actionStatus: String? = nil
+    var appliedAt: String? = nil
+    var isV2: Bool { toolCallId?.isEmpty == false && version != nil }
+    var v2Result: AskActionResult? {
+        guard isV2, let result, let data = try? JSONEncoder().encode(result) else { return nil }
+        return try? JSONDecoder().decode(AskActionResult.self, from: data)
+    }
     func actionable(at date: Date = Date()) -> Bool {
         status == "pending" && (JSONDate.parse(expiresAt).map { $0 > date } ?? false)
     }
-    var businessSucceeded: Bool { status == "approved" && result?["channelId"].string != nil && result?["code"].string == nil }
+    var businessSucceeded: Bool {
+        isV2 && actionStatus == "succeeded" && v2Result?.status == "succeeded" && v2Result?.decision == "approve"
+    }
 }
 struct AskArtifact: Codable, Equatable, Identifiable {
     let id: String
@@ -142,6 +165,8 @@ struct AskCursors: Equatable {
     }
 }
 struct AskSnapshot: Decodable {
+    var protocolVersion: Int? = nil
+    var capabilities: AskCapabilities? = nil
     let conversation: AskConversation
     var messages: [AskMessage]
     var executions: [AskExecution]
@@ -156,6 +181,7 @@ struct AskSnapshot: Decodable {
     let nextProposalCursor: Int
     let nextArtifactCursor: Int
     let hasMore: AskPageFlags
+    var supportsApprovalV2: Bool { protocolVersion == 2 && capabilities?.approvalContinuation == true }
     var cursors: AskCursors {
         AskCursors(after: nextEventId, messageAfter: nextMessageSeq, executionAfter: nextExecutionCursor,
                    activityAfter: nextActivityCursor, proposalAfter: nextProposalCursor, artifactAfter: nextArtifactCursor)

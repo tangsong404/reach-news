@@ -6,6 +6,9 @@ import Observation
 final class AskConversationStore {
     let briefID: String
     private(set) var conversation: AskConversation?
+    private(set) var supportsApprovalV2 = false
+    private(set) var decisionOutbox: [AskPendingDecision] = []
+    private(set) var safeReceipts: [AskMinimalReceipt] = []
     private(set) var messages: [AskMessage] = []
     private(set) var executions: [AskExecution] = []
     private(set) var activities: [AskActivity] = []
@@ -42,6 +45,8 @@ final class AskConversationStore {
     @ObservationIgnored private var exportedURL: URL?
     @ObservationIgnored private var fileEpoch = UUID()
     @ObservationIgnored private var downloadTask: Task<Data, Error>?
+    @ObservationIgnored private var receiptHandles: [AskPendingDecision] = []
+    @ObservationIgnored private var refreshSerial = 0
 
     init(briefID: String, api: AskServing, stream: AskEventStreaming? = AskURLSessionEventStream(),
          journal: AskPendingJournal = AskPendingJournal(), onUnauthorized: @escaping () -> Void = {}) {
@@ -54,6 +59,8 @@ final class AskConversationStore {
         if let identity = api.identity {
             let entry = journal.load(identity: identity, briefID: briefID)
             self.pending = entry.pending
+            self.decisionOutbox = entry.decisions ?? []
+            self.receiptHandles = entry.receiptHandles ?? entry.decisions ?? []
             self.initialQuestionID = entry.initialID
             self.initialQuestionText = entry.initialText
         }
@@ -71,16 +78,19 @@ final class AskConversationStore {
         guard let current = proposals.first(where: { $0.id == proposal.id }),
               current == proposal else { return false }
         let operations: Set<String> = ["channel.create", "channel.edit", "channel.delete", "channel.subscribe", "channel.unsubscribe", "follow.create", "follow.cancel"]
-        guard proposal.actionable(at: date), !inaccessible, operations.contains(proposal.operation),
-              proposal.preview?["target"]["name"].string != nil,
+        guard supportsApprovalV2, proposal.isV2, proposal.summary?.isEmpty == false,
+              proposal.actionable(at: date), !inaccessible, operations.contains(proposal.operation),
               let execution = executions.first(where: { $0.id == proposal.executionId }) else { return false }
-        return execution.cancelRequestedAt == nil && !["failed", "cancelled"].contains(execution.status)
+        return proposal.actionStatus == "not_started" && proposal.decision == nil
+            && execution.status == "waiting_approval" && execution.waitingRequestId == proposal.id
+            && execution.cancelRequestedAt == nil
     }
     var activeExecutions: [AskExecution] { executions.filter(\.active) }
     var hasWork: Bool { !activeExecutions.isEmpty }
 
     func activate(initialQuestion: String? = nil, requestID: String? = nil) async {
         guard checkIdentity() else { return }
+        if inaccessible { await refreshSafeReceipts(); return }
         if let initialQuestion, !initialQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if initialQuestionText != initialQuestion || (requestID != nil && initialQuestionID != requestID) {
                 initialQuestionText = initialQuestion
@@ -94,6 +104,7 @@ final class AskConversationStore {
            !executions.contains(where: { $0.requestId == id }), !pending.contains(where: { $0.id == id }) {
             await submit(AskPendingMessage(id: id, text: text), clearDraft: false)
         }
+        for item in decisionOutbox { await retryDecision(item) }
         beginObservation()
     }
 
@@ -147,17 +158,25 @@ final class AskConversationStore {
             // The first page is the entity watermark. Replay every event read on later pages
             // over the assembled records before advancing the event cursor.
             let baseline = first.events.map(\.id).max() ?? 0
+            if let version = first.protocolVersion, version != 1 && version != 2 { throw AskClientError.protocolMismatch }
+            supportsApprovalV2 = first.supportsApprovalV2
             conversation = first.conversation
             messages = unique(pages.flatMap(\.messages)).sorted { $0.seq < $1.seq }
             executions = unique(pages.flatMap(\.executions)).sorted { $0.createdAt < $1.createdAt }
             activities = unique(pages.flatMap(\.activities))
+            let previousProposals = proposals
             proposals = unique(pages.flatMap(\.proposals))
+            for previous in previousProposals {
+                if let index = proposals.firstIndex(where: { $0.id == previous.id }),
+                   (previous.version ?? 0) > (proposals[index].version ?? 0) { proposals[index] = previous }
+            }
             artifacts = unique(pages.flatMap(\.artifacts))
             for event in pages.flatMap(\.events).filter({ $0.id > baseline }).sorted(by: { $0.id < $1.id }) {
                 patch(event)
             }
             lastEventID = max(lastEventID, baseline)
             reconcilePending()
+            refreshSerial += 1
             errorKey = nil
         } catch { handle(error, scope: scope) }
     }
@@ -238,40 +257,114 @@ final class AskConversationStore {
     func decide(_ proposal: AskProposal, decision: String, sourceChannelID: String) async {
         guard let conversation, proposal.conversationId == conversation.id, canDecide(proposal),
               ["approve", "reject"].contains(decision), !decidingIDs.contains(proposal.id),
-              !inaccessible, checkIdentity() else { return }
-        decidingIDs.insert(proposal.id)
+              !inaccessible, checkIdentity(), let version = proposal.version else { return }
+        if let original = decisionOutbox.first(where: { $0.proposalId == proposal.id }) {
+            await retryDecision(original)
+            return
+        }
+        let item = AskPendingDecision(conversationId: conversation.id, proposalId: proposal.id,
+                                      executionId: proposal.executionId, decision: decision,
+                                      requestId: UUID().uuidString, expectedVersion: version)
+        decisionOutbox.append(item)
+        receiptHandles.append(item)
+        guard persistPending() else { return }
+        await transmitDecision(item)
+    }
+
+    func retryDecision(_ item: AskPendingDecision) async {
+        guard checkIdentity(), !decidingIDs.contains(item.proposalId) else { return }
+        if inaccessible { await reconcileReceipt(item); return }
+        let serial = refreshSerial
+        await refresh()
+        guard refreshSerial > serial, !inaccessible, checkIdentity() else { return }
+        if let current = proposals.first(where: { $0.id == item.proposalId }), current.status != "pending" {
+            decisionOutbox.removeAll { $0.id == item.id }; persistPending(); return
+        }
+        // The exact original UUID/version/choice is reused; never authorize newly changed parameters.
+        await transmitDecision(item)
+    }
+
+    private func transmitDecision(_ item: AskPendingDecision) async {
+        guard !inaccessible, supportsApprovalV2, checkIdentity(), !decidingIDs.contains(item.proposalId) else { return }
+        decidingIDs.insert(item.proposalId)
         let scope = generation
-        let decisionIdentity = identity
-        defer { if scope == generation { decidingIDs.remove(proposal.id) } }
+        let actor = identity
+        defer { if scope == generation { decidingIDs.remove(item.proposalId) } }
         do {
-            let updated = try await api.decide(conversationID: conversation.id, proposalID: proposal.id, decision: decision)
-            guard updated.id == proposal.id, updated.conversationId == conversation.id else { return }
-            if scope != generation {
-                // Revocation can race an already committed source-unsubscribe decision.
-                // Keep only its non-private success receipt, never restore the cleared conversation.
-                if api.identity == decisionIdentity, decision == "approve", updated.businessSucceeded,
-                   proposal.payload["channelId"].string == sourceChannelID,
-                   ["channel.unsubscribe", "channel.delete"].contains(proposal.operation) {
-                    noticeKey = "ask.private.approvedAccessEnded"
-                }
-                return
+            let receipt = try await api.decide(conversationID: item.conversationId, proposalID: item.proposalId,
+                                               decision: item.decision, requestID: item.requestId, expectedVersion: item.expectedVersion)
+            guard api.identity == actor else { return }
+            if scope != generation { await reconcileReceipt(item); return }
+            guard receipt.proposal.id == item.proposalId, receipt.proposal.conversationId == item.conversationId,
+                  receipt.proposal.executionId == item.executionId else { throw AskClientError.protocolMismatch }
+            if let execution = receipt.execution {
+                guard execution.id == item.executionId, execution.conversationId == item.conversationId else { throw AskClientError.protocolMismatch }
             }
-            guard valid(scope) else { return }
+            if let message = receipt.decisionMessage {
+                guard message.conversationId == item.conversationId, message.executionId == item.executionId,
+                      message.proposalId == item.proposalId, message.kind == "approval_decision" else { throw AskClientError.protocolMismatch }
+                merge(message, into: &messages); messages.sort { $0.seq < $1.seq }
+            }
             revision += 1
-            merge(updated, into: &proposals)
-            let source = updated.payload["channelId"].string
-            if decision == "approve", updated.businessSucceeded, source == sourceChannelID,
-               ["channel.unsubscribe", "channel.delete"].contains(updated.operation) {
-                noticeKey = "ask.private.approvedAccessEnded"
-                revoke(keepingNotice: true)
-                return
+            mergeProposal(receipt.proposal)
+            if let execution = receipt.execution { mergeExecution(execution) }
+            errorKey = receipt.code.map { decisionErrorKey($0) }
+            await refresh() // Current snapshot, not the frozen receipt, is the latest state.
+            if let code = receipt.code { errorKey = decisionErrorKey(code) }
+            if receipt.decisionMessage != nil || receipt.proposal.status != "pending" {
+                decisionOutbox.removeAll { $0.id == item.id }; persistPending()
             }
-            noticeKey = updated.businessSucceeded ? "ask.private.decisionRecorded" : nil
-            await refresh()
         } catch {
-            handle(error, scope: scope)
-            // Never replay a decision on a transport error. Read the original proposal's state first.
-            if valid(scope), !inaccessible { await refresh() }
+            guard api.identity == actor else { return }
+            if scope != generation || error as? AskClientError == .inaccessible {
+                if !inaccessible { revoke() }
+                await reconcileReceipt(item)
+            } else {
+                handle(error, scope: scope)
+                let reason = errorKey
+                if error as? AskClientError == .server("proposal_version_conflict") {
+                    // This request was definitively rejected. A later explicit user choice
+                    // may bind a fresh key to the newly reviewed version, never auto-approve.
+                    decisionOutbox.removeAll { $0.id == item.id }
+                    receiptHandles.removeAll { $0.id == item.id }
+                    persistPending()
+                }
+                await refresh()
+                if !inaccessible { errorKey = reason }
+            }
+        }
+    }
+
+    func refreshSafeReceipts() async {
+        guard checkIdentity() else { return }
+        for item in receiptHandles { await reconcileReceipt(item) }
+    }
+
+    func reconcileReceipt(_ item: AskPendingDecision) async {
+        guard checkIdentity() else { return }
+        let actor = identity
+        do {
+            let receipt = try await api.receipt(conversationID: item.conversationId, proposalID: item.proposalId)
+            guard api.identity == actor, receipt.id == item.proposalId,
+                  receipt.conversationId == item.conversationId, receipt.executionId == item.executionId else { return }
+            mergeSafeReceipt(receipt, conversationID: item.conversationId, executionID: item.executionId)
+            if ["succeeded", "failed", "skipped"].contains(receipt.actionStatus) {
+                noticeKey = receipt.succeeded ? (receipt.result?.accessLost == true ? "ask.private.approvedAccessEnded" : "ask.private.businessCompleted")
+                    : receipt.actionStatus == "skipped" ? "ask.v2.skipped" : "ask.private.status.failed"
+            } else { noticeKey = "ask.v2.resultUnknown" }
+            // No full private entity or model read is restored by this result.
+        } catch {
+            if api.identity == actor { noticeKey = "ask.v2.resultUnknown" }
+        }
+    }
+
+    private func decisionErrorKey(_ code: String) -> String {
+        switch code {
+        case "proposal_version_conflict": return "ask.v2.versionConflict"
+        case "request_id_conflict": return "ask.private.requestConflict"
+        case "proposal_expired": return "ask.private.status.expired"
+        case "execution_stopped": return "ask.private.status.cancelled"
+        default: return "ask.private.proposalInvalid"
         }
     }
 
@@ -386,20 +479,39 @@ final class AskConversationStore {
             merge(message, into: &messages); messages.sort { $0.seq < $1.seq }
         }
         if let execution = decode(event.payload["execution"], as: AskExecution.self), execution.conversationId == conversation?.id {
-            merge(execution, into: &executions)
+            mergeExecution(execution)
+        }
+        if let message = decode(event.payload["decisionMessage"], as: AskMessage.self), message.conversationId == conversation?.id {
+            merge(message, into: &messages); messages.sort { $0.seq < $1.seq }
+        }
+        if event.type.hasPrefix("approval."), event.payload["proposal"] != .null {
+            let value = event.payload["proposal"]
+            if let data = try? JSONEncoder().encode(value) {
+                if (try? AskV2Wire.validate(value, kind: "proposal")) != nil,
+                   let proposal = try? JSONDecoder().decode(AskProposal.self, from: data), proposal.conversationId == conversation?.id {
+                    mergeProposal(proposal)
+                } else if (try? AskV2Wire.validate(value, kind: "minimal")) != nil,
+                          let receipt = try? JSONDecoder().decode(AskMinimalReceipt.self, from: data) {
+                    mergeSafeReceipt(receipt, conversationID: event.conversationId, executionID: event.executionId)
+                }
+            }
         }
         if let id = event.payload["executionId"].string,
            let index = executions.firstIndex(where: { $0.id == id }) {
             if let status = event.payload["status"].string { executions[index].status = status }
             if let requested = event.payload["cancelRequestedAt"].string { executions[index].cancelRequestedAt = requested }
-            if let error = event.payload["error"].string { executions[index].error = error }
+            if event.payload.object.keys.contains("error") { executions[index].error = event.payload["error"].string }
             executions[index].updatedAt = event.createdAt
         }
         if let id = event.payload["proposalId"].string,
            let index = proposals.firstIndex(where: { $0.id == id }),
            let status = event.payload["status"].string, status != "pending" {
             proposals[index].status = status
-            if let code = event.payload["code"].string { proposals[index].result = .object(["code": .string(code)]) }
+            if let code = event.payload["code"].string {
+                if proposals[index].isV2 {
+                    proposals[index].actionStatus = "skipped"
+                } else { proposals[index].result = .object(["code": .string(code)]) }
+            }
         }
         // Unknown/new activity/proposal/artifact payloads omit fields; refresh supplies the full safe entity.
     }
@@ -411,15 +523,25 @@ final class AskConversationStore {
     private func valid(_ scope: UUID) -> Bool { scope == generation && checkIdentity() }
     private func revoke(keepingNotice: Bool = false) {
         observationEpoch = UUID()
+        let sameActor = api.identity == identity && identity != nil
+        let handles = sameActor ? receiptHandles : []
+        if !sameActor { safeReceipts = []; receiptHandles = [] }
         if let identity { journal.remove(identity: identity, briefID: briefID) }
         observingTask?.cancel(); observingTask = nil
         generation = UUID(); revision += 1
         closeFile()
         conversation = nil; messages = []; executions = []; activities = []; proposals = []; artifacts = []; pending = []
-        draft = ""; sendingIDs = []; decidingIDs = []; cancellingIDs = []
+        draft = ""; initialQuestionText = nil; initialQuestionID = nil
+        sendingIDs = []; decidingIDs = []; cancellingIDs = []
         inaccessible = true; isConnected = false; isLoading = false; isDownloading = false; synchronizing = false
         errorKey = "ask.private.inaccessible"
         if !keepingNotice { noticeKey = nil }
+        supportsApprovalV2 = false
+        decisionOutbox = handles
+        if sameActor && !handles.isEmpty {
+            persistPending()
+            Task { for item in handles { await self.reconcileReceipt(item) } }
+        }
     }
     private func handle(_ error: Error, scope: UUID) {
         guard valid(scope), !Task.isCancelled else { return }
@@ -442,7 +564,7 @@ final class AskConversationStore {
     @discardableResult private func persistPending() -> Bool {
         guard let identity else { return false }
         do {
-            try journal.save(AskPendingJournal.Entry(pending: pending, initialText: initialQuestionText, initialID: initialQuestionID),
+            try journal.save(AskPendingJournal.Entry(pending: pending, initialText: initialQuestionText, initialID: initialQuestionID, decisions: decisionOutbox, receiptHandles: receiptHandles),
                              identity: identity, briefID: briefID)
             return true
         } catch {
@@ -459,6 +581,25 @@ final class AskConversationStore {
               page.artifacts.allSatisfy({ $0.conversationId == id }),
               page.events.allSatisfy({ $0.conversationId == id }) else { throw AskClientError.protocolMismatch }
     }
+    private func mergeSafeReceipt(_ receipt: AskMinimalReceipt, conversationID: String, executionID: String?) {
+        guard receipt.conversationId == conversationID, receipt.executionId == executionID,
+              receiptHandles.contains(where: { $0.proposalId == receipt.id && $0.conversationId == conversationID && $0.executionId == executionID }) else { return }
+        if let old = safeReceipts.first(where: { $0.id == receipt.id }), old.version > receipt.version { return }
+        merge(receipt, into: &safeReceipts)
+    }
+
+    private func mergeProposal(_ proposal: AskProposal) {
+        if let old = proposals.first(where: { $0.id == proposal.id }), (old.version ?? 0) > (proposal.version ?? 0) { return }
+        merge(proposal, into: &proposals)
+    }
+    private func mergeExecution(_ execution: AskExecution) {
+        if let old = executions.first(where: { $0.id == execution.id }) {
+            if old.updatedAt > execution.updatedAt { return }
+            if ["completed", "failed", "cancelled"].contains(old.status) && execution.active { return }
+        }
+        merge(execution, into: &executions)
+    }
+
     private func unique<T: Identifiable>(_ values: [T]) -> [T] where T.ID: Hashable {
         var output: [T] = []
         for value in values { merge(value, into: &output) }

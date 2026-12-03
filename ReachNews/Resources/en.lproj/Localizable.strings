@@ -454,3 +454,12 @@
 "ask.chat.preparingProposal" = "Preparing a confirmation request";
 "ask.chat.working" = "Preparing a reply";
 "ask.agent.avatar" = "Agent";
+
+// Versioned agent approval continuation
+"ask.v2.unavailable" = "This server does not support approval continuation yet";
+"ask.v2.legacyUnavailable" = "This historical request cannot be approved";
+"ask.v2.allow" = "Allow";
+"ask.v2.decisionRecorded" = "Decision recorded; waiting for the agent";
+"ask.v2.skipped" = "This action was skipped";
+"ask.v2.versionConflict" = "The request changed; review it before deciding";
+"ask.v2.resultUnknown" = "The result is not confirmed; do not repeat the action";

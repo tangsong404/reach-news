@@ -437,3 +437,161 @@
 - V4：补顶部Ask文字消失/头像存在的实际UI与亮暗/AX检查，验证后交付新候选IPA。审批简洁摘要/等待模型闭环是后续后端升级配套，不在当前旧契约上自动发普通“同意”或假装已完成新协议。后端文档先交付，头像确认后沿原Run Build，不merge/归档/改权限。
 
 本轮目录：docs/ask-approval-backend-handoff.md，新增Features/Ask/AskAgentAvatar.swift，修改AskView导航principal与本地化、相关UI测试；审批API/Store不动。旧R1详情页被用户否定，后续去除与后端闭环一起安排，不能把旧字段表当新目标。
+
+## Approval v2正式接入（2026-12-03，P1–P8待确认）
+
+用户提供三份正式来源：后端docs/ask-approval-v2-api.md（200行）、ask-approval-v2.schema.json（2682行）、fixtures/ask-approval-v2.json（5178行）。目标是按正式v2契约完成之前用户要求的简洁审批与模型授权继续闭环；旧handoff只作历史建议，不覆盖正式字段。本轮仅客户端，不改后端、生产、部署或真实模型。文档明确v2尚未部署、production3ae16e0仍v1，上一轮用户“Ask已部署”不能套到v2。
+
+### Scope（v2）
+
+阅读方案docs/ask-approval-v2-client-plan.md；完整目标Spec新增Approval v2 P1–P8。预计改Domain/AskConversation.swift，Data/AskAPIClient.swift，State/AskConversationStore.swift/AskPendingJournal.swift，Features/Ask/AskInlineContent.swift/AskView.swift、移除旧AskProposalDetail、双语和测试资源/fixture/UI；头像占位、气泡拆分、无底栏新建与其他业务不动。单Run顺序实现，不拆Child，避免共享API/状态/导航多写者。
+
+### 提案验收（P1–P8，后续Runtime身份不由Agent伪造）
+
+- P1：protocolVersion2+approvalContinuation gate；v1保留普通私人文本，但新版审批不可用，不走旧200 approval fallback、无共享history/201假回复、无mobile后台prompt编辑；仅离线接入，生产/部署不授权。
+- P2：完整DTO/nullable、waiting_approval与kind=approval_decision、toolCallId/summary/effects/warnings/version/actionStatus及工具result envelope正确；legacy只历史展示不授权；MinimalReceipt独立安全类型，不覆盖完整Proposal。
+- P3：移除查看变更/独立整页diff，正常紧凑摘要气泡+轻量同意拒绝+实际完整effects/warnings；长prompt/tone新值/清空语义不截断，原生必要确认，202不显示业务成功，终态分开。
+- P4：稳定决定UUID+expectedVersion/body-header一致并安全持久化；超时先核对不换key，赢家决定/nullable终态回执/错误码真实；冻结旧receipt不能回退新版本，后端决定消息ID/seq去重一条，无本地假“同意”。
+- P5：waiting停三点但可停止，queued恢复不假running；waitingRequestId残留不误判；决定消息挂原execution且审批卡只一次、恢复状态归属正确；后续普通消息排队不越权/不实时steering、不客户端截长回复伪暂停。
+- P6：六游标全量校正/事件完整与partial正确、Proposal.version有序、action_started临时状态与重连权威区分；无id revoke独立、失权末尾事件不可依赖，正常EOF/后台不重POST。
+- P7：决定前最小身份绑定恢复句柄；撤权先清消息/卡片/文件并取消，专用receipt只查最小结果，不恢复私有读权限/不继续模型；源失权真实成功/未知待核对不重放，换账号旧receipt不回填。
+- P8：三份来源完整覆盖、13独立fixture/59事件和负例、分页/冻结回执/权限/停止/UI/截图/IPA真实验证；Schema权限边界和validator版本如实，后端测试与合成样例非部署证据；v2生产未调用、真实联调另行授权，不merge归档。
+
+### Source coverage：API（完整200行已读）
+
+Spec列均指完整目标Spec“Approval v2客户端”P小节。背景/服务端实现约束仍作为客户端依赖保留，不让客户端重造权限引擎。Schema与fixture按后续表逐定义/逐case覆盖。
+
+| 来源条目/位置 | 读取 | 保留要求 | Spec | 验收 | 状态 | 分类/替代 |
+|---|---|---|---|---|---|---|
+| API开头L1–3 | complete | v2本地未部署、production仍v1；无deploy/生产/真实模型授权，fixture非观测 | P1/P8 | P1 P8 | covered | 替代旧v1已部署推断，不禁离线开发 |
+| API§1 L5–12 | complete | 2020-12完整Schema/本地refs；DTO完整/minimal独立；required nullable；结构非授权；旧handoff非实际实现 | P2/P8 | P2 P8 | covered | 定义/代码链接实现参考只读 |
+| API§2 L14–26 | complete | v2 capability gate；Bearer本人私有brief、legacy toolCallId不可批；15min/server状态，waiting释放资源/后发排队/内部checkpoint不暴露 | P1/P2/P5 | P1 P2 P5 | covered | askPromptEditable非mobile权限 |
+| API§3端点L28–41 | complete | snapshot/message202/decision202/minimal200/cancel Execution/file bytes、JSON no-store固定路径 | P1/P4/P7 | P1 P4 P7 | covered | 不把v1 200直接Proposal作v2 |
+| API§3.1消息L43–45 | complete | message/requestId长度/空白/幂等429，body/header仍统一，消息与决定校验差异 | P4 | P4 | covered | 不要求后端未实现的消息header冲突 |
+| API§3.1决定L47–64 | complete | requestId+expectedVersion/header配对；重复赢家/冻结回执/null终态/code/失权404/scope/missingReceipt | P4 | P4 | covered | 202不等于接收有效或成功 |
+| API错误/停止/worker L65–69 | complete | 400/409/413等真码、停止保决定skipped/已成不覆盖；HTTP仅排队worker重验 | P4/P5 | P4 P5 | covered | 原子apply/当前本地业务属server边界 |
+| API§4会话消息执行 L71–79 | complete | 全字段、decisionMessage可信user、waiting与resume枚举、waitingID残留非状态 | P2/P5 | P2 P5 | covered | 不暴露worker/checkpoint |
+| API§4Proposal L81–86 | complete | 全字段/version递增/状态分离/appliedAt失败跳过也非空 | P2/P4 | P2 P4 | covered | approved非成功 |
+| API§4Target/payload表 L87–98 | complete | server summary/effects/warnings安全内容；七operation固定字段限制、enabled来源时间/无越权字段 | P2/P3 | P2 P3 | covered | payload不转客户端业务写 |
+| APIPreview L100 | complete | 安全固定preview保留兼容，无需整页JSON/diff | P3 | P3 | covered | 替代旧R1详情页要求 |
+| APIActionResult/legacy L102–110 | complete | 工具envelope/result union/可省略reason/accessLost、legacy非v2grant | P2/P4 | P2 P4 | covered | 不按裸channelId认新版成功 |
+| APIActivity/Artifact L112–115 | complete | waiting活动、args/result安全、artifact.created presentation非完整实体 | P2/P6 | P2 P6 | covered | 不渲染raw工具 |
+| API§5 L117–125 | complete | actor-owned最小投影，可失权后读取、不读私有；源撤订后终止模型/安全receipt；完整版404保持 | P7 | P7 | covered | 独立receipt不授读权限 |
+| API§6分页 L127–143 | complete | 六cursor新增行非更新；全snapshot或event patch、ID/seq校正/冻结不能回退 | P6 | P6 | covered | 无新syncCursor |
+| APISSE framing L145–153 | complete | 持久Event envelope/after优先/25sEOF/心跳/非持久无id revoke/source末尾事件不保证 | P6/P7 | P6 P7 | covered | 不拿SSE关流作cancel |
+| API§6逐事件表 L155–181 | complete | execution full/patch、approval full/union/patch、message去重、legacy审计非成功、actionStarted临时、时间字段快照校正 | P6 | P6 | covered | Schema Event逐分支对应 |
+| API§7展示 L183–187 | complete | summary/effects/warnings完整、长prompt/tone清空不删风险、无查看变更、202待继续/结果分离、waiting停三点/头像非运行证据 | P3/P5 | P3 P5 | covered | 不客户端正则删回复 |
+| API后台prompt L188 | complete | ask role编辑/reset、runtimeGuard不可编辑/不能扩权，mobile不获后台权限 | P1/P8 | P1 P8 | covered | 后台编辑non-goal，客户端权限约束有效 |
+| API§8后端测试 L190–192 | complete | 临时DB/model桩554通过非客户端/部署、无生产或付费模型 | P8 | P8 | background | 不能套作iOS检查通过 |
+| APIfixture与handoff差异 L194–196 | complete | 13case独立合成、失权event非可读保证、无额外approval实体/decisionStatus/syncCursor、minimal.id、null终态202 | P2/P6/P7/P8 | P2 P6 P7 P8 | covered | 正式契约覆盖handoff示例 |
+| API校验/联调边界 L198–200 | complete | 42defs/83refs/13cases59events和负例为后端验证说明；旧validator扩展非原生2020，不安装依赖，生产另授权 | P8 | P8 | covered | 客户端另做实际检查 |
+
+### Source coverage：完整Schema（2682行已完整读取，42定义）
+
+本表Spec列指Approval v2 P小节；所有定义读取状态complete。结构约束映射wire DTO/测试，不将客户端解码视作服务端业务授权。enum/nullable/closed shape完整保留；兼容preview不是展示整页diff的依据。
+
+| 来源定义/行 | 读取 | 保留要求 | Spec | 验收 | 状态/理由 |
+|---|---|---|---|---|---|
+| Schema根L1–7 | complete | Draft2020-12/根FixtureBundle、本地defs，HTTP按对应定义非根DTO | P8 | P8 | covered |
+| JsonValue8–31 | complete | 递归JSON，整数ID/version不经Double猜数 | P2 | P2 | covered |
+| Decision32–37/NullableDecision38–47 | complete | approve/reject/null与required键区别 | P2/P4 | P2 P4 | covered |
+| Operation48–58 | complete | 七operation未知不可批 | P2/P3 | P2 P3 | covered |
+| ProposalStatus59–67 | complete | 决定状态独立 | P2/P3 | P2 P3 | covered |
+| ActionStatus68–77 | complete | 六动作状态，真实succeeded才成功 | P2/P3 | P2 P3 | covered |
+| ExecutionStatus78–87 | complete | 六状态含waiting_approval可取消非running | P2/P5 | P2 P5 | covered |
+| Schedule88–156 | complete | mon…sun/unique HH:mm限24，不编辑批准 | P2/P3 | P2 P3 | covered |
+| Conversation157–189 | complete | 五必填非null字段与主体brief归属 | P2/P7 | P2 P7 | covered |
+| Message190–304 | complete | 必填kind/pid/decision与可信user决定分支 | P2/P4/P5 | P2 P4 P5 | covered |
+| LegacyMessage305–389 | complete | 新Message加items alias，非旧无作者历史 | P1/P2 | P1 P2 | covered |
+| Execution390–489 | complete | 全字段/nullable lease/waiting/resume，等待ID非状态 | P2/P5 | P2 P5 | covered |
+| Activity490–561 | complete | 全字段safe args/result、waiting活动与时间null | P2/P6 | P2 P6 | covered |
+| Artifact562–602 | complete | 完整snapshot安全文件实体 | P2/P7 | P2 P7 | covered |
+| ArtifactPresentation603–628 | complete | event仅4字段不覆盖全实体 | P6 | P6 | covered |
+| Target629–659 | complete | required nullable id/name/kind | P2/P3 | P2 P3 | covered |
+| ChannelConfig660–710 | complete | 全配置字段用于安全固定preview不增写权限 | P2/P3 | P2 P3 | covered |
+| SubscriptionConfig711–729 | complete | subscribed/color required nullable不猜他人配置 | P2/P3 | P2 P3 | covered |
+| PreviewState730–739 | complete | 两closed config分支 | P2 | P2 | covered |
+| Preview740–882 | complete | before null/after/change/source/quota/warnings string[]，不同Proposal warning对象 | P2/P3 | P2 P3 | covered |
+| CreatePayload883–920 | complete | name必填与长度/可选字段/无额外写字段 | P2/P3 | P2 P3 | covered |
+| FollowPayload921–964 | complete | name/来源必填，API还要求非空，不靠Schema放宽 | P2/P3 | P2 P3 | covered |
+| EditPayload965–1008 | complete | channelId+至少一个变更/长度 | P2/P3 | P2 P3 | covered |
+| ChannelPayload1009–1022 | complete | delete/unsubscribe/follow.cancel仅channelId | P2/P3 | P2 P3 | covered |
+| SubscribePayload1023–1040 | complete | channelId/color可省但非null | P2/P3 | P2 P3 | covered |
+| ActionOutput1041–1126 | complete | 五closed结果类型，非任意业务实体 | P2 | P2 | covered |
+| ActionResult1127–1163 | complete | decision/status/result必填，reason/accessLost可省 | P2/P4 | P2 P4 | covered |
+| LegacyProposalResult1164–1195 | complete | 裸输出/code/rejected历史分支不授v2grant | P1/P2 | P1 P2 | covered |
+| Proposal1196–1494 | complete | 全必填nullable/typed warning/version/actionStatus/7payload if分支 | P2/P3/P4 | P2 P3 P4 | covered |
+| MinimalResult1495–1547 | complete | 全必填nullable reason/result，accessLost补false，内层只channelId/subscribed | P2/P7 | P2 P7 | covered |
+| MinimalReceipt1548–1610 | complete | id/cid/eid/status/decision/actionStatus/version/appliedAt/result独立最小类型 | P2/P7 | P2 P7 | covered |
+| DecisionRequest1611–1633 | complete | decision+expectedVersion；requestId可header但客户端两者统一 | P4 | P4 | covered |
+| MessageRequest1634–1652 | complete | message/key长度与非空白、旧普通消息幂等保持 | P4 | P4 | covered |
+| DecisionReceipt1653–1693 | complete | 完整Proposal/nullable完整Execution/nullable真实Message/reused、code可省 | P2/P4 | P2 P4 | covered |
+| MessageReceipt1694–1717 | complete | 完整conversation/execution/message/reused | P2/P4 | P2 P4 | covered |
+| ErrorResponse1718–1742 | complete | error.code/message，按code非泛文案 | P4 | P4 | covered |
+| AccessRevoked1743–1754 | complete | 无id非持久not_found，不作Event | P6/P7 | P6 P7 | covered |
+| Snapshot1755–1898 | complete | protocol2/两capability/六数组+events/cursors/hasMore、items可省 | P1/P2/P6 | P1 P2 P6 | covered |
+| SnapshotQuery1899–1934 | complete | 六非负游标/limit1…100均可省 | P6 | P6 | covered |
+| Event1935–2583 | complete | envelope+下表全部分支/partial与union | P6/P7 | P6 P7 | covered |
+| FixtureCase2584–2632 | complete | id/description必填其余case可省，非HTTP必填体 | P8 | P8 | covered |
+| FixtureBundle2633–2680 | complete | version/provenance/cases，合成非线上，root只验证fixture | P8 | P8 | covered |
+
+### Schema Event逐分支
+
+| 来源行/事件 | 读取 | 保留payload/语义 | Spec | 验收 | 覆盖 |
+|---|---|---|---|---|---|
+| 1935–1976 envelope | complete | id/cid/eid|null/type/time/payload | P6 | P6 | covered |
+| 1978–2006 execution.queued | complete | fullExecution+fullMessage | P6 | P6 | covered |
+| 2007–2031 execution.waiting_approval | complete | fullExecution，停三点 | P5/P6 | P5 P6 | covered |
+| 2032–2061 execution.resumed | complete | fullExecution/外resumeReason仅可省approval_expired | P5/P6 | P5 P6 | covered |
+| 2062–2091 execution.running | complete | executionId/status短patch | P6 | P6 | covered |
+| 2092–2122 execution.cancel_requested | complete | id/cancelRequestedAt，等待真终态 | P5/P6 | P5 P6 | covered |
+| 2123–2184 execution.completed | complete | error|null或accessLost:true两形、不是full实体 | P6/P7 | P6 P7 | covered |
+| 2185–2225 failed/cancelled | complete | id/status/error|null，explicit null清旧error | P6 | P6 | covered |
+| 2226–2250 approval.requested | complete | fullProposal，等待授权 | P3/P6 | P3 P6 | covered |
+| 2251–2284 approval.decided | complete | fullProposal/requestId/decisionMessage与message.created去重 | P4/P6 | P4 P6 | covered |
+| 2285–2314 action_started | complete | proposalId/running临时patch，未持久版本不伪成功 | P6 | P6 | covered |
+| 2315–2346 action_succeeded | complete | fullProposal或独立MinimalReceipt安全判型 | P6/P7 | P6 P7 | covered |
+| 2347–2372 action_failed/skipped | complete | fullProposal终局工具结果 | P6 | P6 | covered |
+| 2373–2397 message.created | complete | fullMessage，可信决定也是同事件 | P4/P6 | P4 P6 | covered |
+| 2398–2435 activity.started | complete | id/title/toolName/running，scope补或重取 | P6 | P6 | covered |
+| 2436–2474 activity.finished | complete | id/status必填，toolName/code可省不清其他字段 | P6 | P6 | covered |
+| 2475–2499 artifact.created | complete | 4字段Presentation，不硬解完整 | P6 | P6 | covered |
+| 2500–2533 proposal.invalidated | complete | id/status/code execution_stopped，skipped并全量校正 | P5/P6 | P5 P6 | covered |
+| 2534–2581 8类audit/legacy | complete | id/operation/status+可省channel/code，不按后缀推动作结果 | P6 | P6 | covered |
+
+### Source coverage：13个独立fixture（全文5178行已完成读取）
+
+逐块读取由只读调查者5ed8e1d9-d896-4540-942e-7eae7c0a8b7e完成并回传精确对象区间。样例相互独立，重复ID/时间不能串作一条链。Spec均指Approval v2 P小节。
+
+| 来源case/行 | 读取 | 实际要求/预期 | Spec | 验收 | 覆盖 |
+|---|---|---|---|---|---|
+| 根/provenance L1–10及尾5177–5178 | complete | fixtureVersion1/protocol2、normative-synthetic/无生产观测模型调用 | P8 | P8 | covered，非部署证据 |
+| waiting11–402 | complete | waiting_approval完整快照，无最终助手文本；pending/version1/not_started，停三点且可取消 | P2/P3/P5 | P2 P3 P5 | covered |
+| approve_queued403–1155 | complete | 202完整回执、真实user决定消息，approved/version2/action queued/execution queued，不称成功 | P2/P4/P5 | P2 P4 P5 | covered |
+| action_success_message_completed1156–1962 | complete | version3工具成功envelope/动作succeeded、执行completed与真实助手消息，决定/消息事件去重 | P2/P4/P6 | P2 P4 P6 | covered |
+| reject_skip1963–2913 | complete | 拒绝先决定queued，最终rejected/version3/action skipped/user_denied，appliedAt非空不等成功 | P4/P5/P6 | P4 P5 P6 | covered |
+| expire2914–3470 | complete | 无用户决定气泡、expired/skipped/proposal_expired，执行可queued resume approval_expired；202终态不能装已批准 | P4/P5 | P4 P5 | covered |
+| stop3471–3891 | complete | pending停止invalidated/skipped/execution cancelled，appliedAt可null；卡不再可批 | P5/P6 | P5 P6 | covered |
+| revoke3892–3922 | complete | 无ID非持久SSE not_found+普通404，立即清私有态，不当Event游标/空会话 | P6/P7 | P6 P7 | covered |
+| source_unsubscribe_access_lost3923–4233 | complete | 专用最小receipt核对成功/失权、普通读取404；终局events仅描述事务形状不承诺失权可拉 | P2/P6/P7 | P2 P6 P7 | covered |
+| same_request_reused4234–4389 | complete | 同绑定key返回冻结queued receipt reused true，不能盖当前version3动作结果或多一条决定消息 | P4/P6 | P4 P6 | covered |
+| idempotency_conflict4390–4400 | complete | 409 request_id_conflict不换key盲重试 | P4 | P4 | covered |
+| version_conflict4401–4411 | complete | 409 proposal_version_conflict，旧版本不自动批准新参数 | P4 | P4 | covered |
+| stop_decided_queued4412–5160 | complete | 保留approved/decision，动作变skipped/execution_stopped，appliedAt非空、执行cancelled，不覆盖成功或称撤销 | P4/P5/P6 | P4 P5 P6 | covered |
+| legacy_card_blocked5161–5176 | complete | retained无toolCallId卡v2决定404，不能生成新grant/恢复 | P1/P2 | P1 P2 | covered |
+
+### 来源核对与实施授权
+
+42defs、13case已完整读取并映射P1–P8与完整Spec；本地JSON解析实际成功，预装jsonschema2.6.0无原生Draft202012Validator，仅确认版本与结构库存，不声称完整Schema已验证、不安装依赖。进入Build后用Swift DTO/fixture与错误负例真实验证。
+
+无新增待问产品问题。部署按新正式文档明确未部署：先离线接入与测试包，不访问生产/真实模型，部署另授权。普通v1私人聊天保留但新版审批明确不可用，是本轮待批准整体方案的一部分，用户明确确认P1–P8并要求与正式章鱼动画一同实施交付。
+
+### O1–O3 正式章鱼头像（用户已确认合并实施）
+
+用户附件reach-octopus.json（sha256 5a3281d212be2353f748be3d65141924e82106404f1b8612181094b0b69144fd）作为本轮头像形状与动画唯一来源，不重绘成相似角色。Lottie5.7.4、512×512、30fps、0–90帧约3秒循环，无assets外部图片/字体。正文完整1979行由只读调查者核对，身体5处浅紫fill、眼2处深紫fill/嘴1处深紫stroke须分角色主题化。原只读附件不改，复制到项目资源。
+
+- O1：替换32pt原生占位为同章鱼Lottie，原path/动作/时间线不改、透明背景不加不必要圆底。使用标准Lottie播放器固定依赖版本（拟4.6.1）而非自写通用动画引擎，project.yml显式加入资源和包依赖；资源本地加载，无运行时网络。
+- O2：身体跟随现有AppearanceStore强调色及其亮暗色；眼/嘴按当前实际身体色亮度选对比深色/浅色，不整图单色染掉五官；跟主题切换即时更新，ink/azure/emerald/ember/violet/teal均可读。保留章鱼角色，原素材文件不破坏性改写。
+- O3：原头像返回/AX本地化智能体、ReduceMotion静帧、后台/离屏暂停和32pt布局保持；动画是装饰不冒充模型状态。测试本地JSON加载、主题五官对比、亮暗/AX截图和播放暂停代码，CI/IPA与P1–P8一起交付。新动画包依赖限客户端，不修改后端部署/生产。
+
+当前批准范围P1–P8+O1–O3，用户已明确“V2待会也顺带接一下一起给我。我确认了”。不将批准推断为v2生产已部署或外部调用授权。

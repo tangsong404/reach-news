@@ -505,12 +505,18 @@ final class ReachNewsUITests: XCTestCase {
         let approve = app.buttons["ask-proposal-approve-ui-proposal"]
         XCTAssertTrue(approve.exists)
         XCTAssertTrue(app.buttons["ask-proposal-reject-ui-proposal"].exists)
+        XCTAssertFalse(app.buttons["查看变更"].exists)
+        XCTAssertFalse(element("ask-reply-dots", in: app).exists, "Approval waiting must not pretend the model is thinking")
+        XCTAssertFalse(element("ask-bubble-assistant", in: app).exists, "The agent must pause instead of emitting a long proposal explanation")
+        screenshot("approval-v2-waiting-summary")
         screenshot("chat-inline-proposal")
         approve.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
         screenshot("chat-native-approval")
         app.alerts.firstMatch.buttons["确认执行"].tap()
+        XCTAssertTrue(app.staticTexts["同意"].waitForExistence(timeout: 10), "The user decision must come from the persistent backend Message")
         XCTAssertTrue(app.staticTexts["业务操作已完成"].waitForExistence(timeout: 10))
+        screenshot("approval-v2-resumed-real-result")
         screenshot("chat-inline-approved")
         let file = app.buttons["ask-file-ui-artifact"]
         for _ in 0..<4 {
@@ -534,7 +540,8 @@ final class ReachNewsUITests: XCTestCase {
         composer.typeText("继续补充")
         XCTAssertTrue(app.buttons["ask-composer-send"].isEnabled)
         app.buttons["ask-composer-send"].tap()
-        XCTAssertTrue(app.buttons["ask-stop"].exists)
+        XCTAssertTrue(app.buttons["ask-execution-cancel-ui-execution-2"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element("ask-reply-dots", in: app).exists)
         screenshot("chat-continuous-send")
     }
 

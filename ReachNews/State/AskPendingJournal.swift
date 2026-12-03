@@ -7,6 +7,8 @@ final class AskPendingJournal {
         var pending: [AskPendingMessage] = []
         var initialText: String?
         var initialID: String?
+        var decisions: [AskPendingDecision]? = nil
+        var receiptHandles: [AskPendingDecision]? = nil
     }
     private let directory: URL
     init(directory: URL? = nil) {

@@ -1,8 +1,9 @@
 import SwiftUI
+import Lottie
 
-/// Replace this rendering component when the user supplies the final animation.
-/// Decorative identity only: its animation never asserts that a model is executing.
+/// User-supplied artwork, not a synthesized replacement or model-work indicator.
 struct AskAgentAvatar: View {
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -10,30 +11,125 @@ struct AskAgentAvatar: View {
     @State private var visible = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24,
-                                paused: !visible || reduceMotion || scenePhase != .active)) { context in
-            let animated = visible && !reduceMotion && scenePhase == .active
-            let wave = animated ? sin(context.date.timeIntervalSinceReferenceDate * 1.6) : 0
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [.cyan.opacity(0.65), .indigo.opacity(0.8)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1))
-                    .scaleEffect(0.94 + wave * 0.025)
-                HStack(spacing: 6) {
-                    Capsule().frame(width: 3, height: 6)
-                    Capsule().frame(width: 3, height: 6)
-                }
-                .foregroundStyle(colorScheme == .dark ? Color.white : Color.white.opacity(0.95))
-                .offset(y: CGFloat(wave * 0.7))
-            }
-            .frame(width: 32, height: 32)
-        }
+        AskOctopusAnimation(
+            accent: UIColor(env.appearance.accent),
+            colorScheme: colorScheme,
+            active: visible && scenePhase == .active,
+            reduceMotion: reduceMotion
+        )
         .frame(width: 32, height: 32)
         .onAppear { visible = true }
         .onDisappear { visible = false }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.string("ask.agent.avatar", locale: locale))
         .accessibilityIdentifier("ask-agent-avatar")
+    }
+}
+
+private struct AskOctopusAnimation: UIViewRepresentable {
+    let accent: UIColor
+    let colorScheme: ColorScheme
+    let active: Bool
+    let reduceMotion: Bool
+
+    func makeUIView(context: Context) -> AskOctopusAnimationContainer {
+        AskOctopusAnimationContainer()
+    }
+    func updateUIView(_ view: AskOctopusAnimationContainer, context: Context) {
+        view.configure(accent: accent, colorScheme: colorScheme, active: active, reduceMotion: reduceMotion)
+    }
+    static func dismantleUIView(_ view: AskOctopusAnimationContainer, coordinator: ()) {
+        view.suspend()
+    }
+}
+
+/// UIKit window lifecycle is an additional safeguard when navigation detaches the
+/// toolbar before SwiftUI's onDisappear is delivered.
+private final class AskOctopusAnimationContainer: UIView {
+    private let animationView: LottieAnimationView
+    private var accent: UIColor = .label
+    private var explicitStyle: UIUserInterfaceStyle = .light
+    private var requestedActive = false
+    private var reduceMotion = true
+    private var appliedPalette: AskOctopusTheme.Palette?
+
+    override init(frame: CGRect) {
+        // Folder resource preserves the explicit Animations path in the app bundle.
+        let animation = LottieAnimation.named("reach-octopus", bundle: .main, subdirectory: "Animations")
+        animationView = LottieAnimationView(
+            animation: animation,
+            configuration: LottieConfiguration(renderingEngine: .mainThread)
+        )
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isAccessibilityElement = false
+        animationView.isAccessibilityElement = false
+        animationView.isUserInteractionEnabled = false
+        animationView.backgroundColor = .clear
+        animationView.contentMode = .scaleAspectFit
+        animationView.clipsToBounds = false
+        animationView.loopMode = .loop
+        animationView.animationSpeed = 1
+        animationView.backgroundBehavior = .pause
+        animationView.windowBackgroundBehavior = .pause
+        animationView.currentFrame = 0
+        addSubview(animationView)
+        animationView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            animationView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            animationView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            animationView.topAnchor.constraint(equalTo: topAnchor),
+            animationView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+    }
+    required init?(coder: NSCoder) { nil }
+
+    func configure(accent: UIColor, colorScheme: ColorScheme, active: Bool, reduceMotion: Bool) {
+        self.accent = accent
+        explicitStyle = colorScheme == .dark ? .dark : .light
+        requestedActive = active
+        self.reduceMotion = reduceMotion
+        applyTheme()
+        updatePlayback()
+    }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updatePlayback()
+    }
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        applyTheme()
+    }
+    func suspend() {
+        requestedActive = false
+        animationView.pause()
+    }
+
+    private func applyTheme() {
+        let traits = UITraitCollection(traitsFrom: [traitCollection, UITraitCollection(userInterfaceStyle: explicitStyle)])
+        let palette = AskOctopusTheme.palette(accent: accent, traits: traits)
+        guard palette != appliedPalette else { return }
+        appliedPalette = palette
+        func provider(_ color: AskOctopusTheme.RGBA) -> ColorValueProvider {
+            ColorValueProvider(LottieColor(r: color.red, g: color.green, b: color.blue, a: color.alpha))
+        }
+        for keypath in AskOctopusTheme.bodyKeypaths {
+            animationView.setValueProvider(provider(palette.body), keypath: AnimationKeypath(keypath: keypath))
+        }
+        for keypath in AskOctopusTheme.faceKeypaths {
+            animationView.setValueProvider(provider(palette.face), keypath: AnimationKeypath(keypath: keypath))
+        }
+        // Refresh color providers even when Reduce Motion holds frame zero.
+        animationView.forceDisplayUpdate()
+    }
+    private func updatePlayback() {
+        if reduceMotion {
+            animationView.pause()
+            animationView.currentFrame = 0
+        } else if requestedActive && window != nil {
+            if !animationView.isAnimationPlaying { animationView.play() }
+        } else {
+            animationView.pause()
+        }
     }
 }

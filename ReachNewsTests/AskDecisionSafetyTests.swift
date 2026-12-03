@@ -8,7 +8,7 @@ final class AskDecisionSafetyTests: XCTestCase {
     }
 
     func testApprovedSourceUnsubscribeIsRecordedBeforeAccessDisappears() async throws {
-        let fixture = AskUITestFixture()
+        let fixture = AskUITestFixture(phase: "chat")
         let transport = SourceDecisionTransport(fixture: fixture)
         let api = AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"), transport: transport)
         let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal())
@@ -19,6 +19,7 @@ final class AskDecisionSafetyTests: XCTestCase {
         let proposal = try XCTUnwrap(store.proposals.first)
         XCTAssertTrue(store.canDecide(proposal))
         await store.decide(proposal, decision: "approve", sourceChannelID: "source-channel")
+        for item in store.decisionOutbox { await store.reconcileReceipt(item) }
         XCTAssertTrue(store.inaccessible)
         XCTAssertEqual(store.noticeKey, "ask.private.approvedAccessEnded")
         XCTAssertTrue(store.messages.isEmpty)
@@ -76,15 +77,23 @@ private actor SourceDecisionTransport: HTTPTransporting {
     private var revoked = false
     init(fixture: AskUITestFixture) { self.fixture = fixture }
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if request.url!.path.hasSuffix("/receipt") {
+            let minimal: [String: Any] = ["id": "ui-proposal", "conversationId": "ui-ask-conversation", "executionId": "ui-execution-1",
+                                          "status": "approved", "decision": "approve", "actionStatus": "succeeded", "version": 3,
+                                          "appliedAt": "2026-12-03T00:00:03Z",
+                                          "result": ["decision": "approve", "status": "succeeded", "reason": NSNull(), "result": ["channelId": "source-channel", "subscribed": false], "accessLost": true]]
+            return (try JSONSerialization.data(withJSONObject: minimal), response(request, status: 200))
+        }
         if request.url!.path.hasSuffix("/decision") {
             decisions += 1
             let data = try fixture.response(request).0
-            var proposal = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+            var receipt = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+            var proposal = receipt["proposal"] as! [String: Any]
             proposal["operation"] = "channel.unsubscribe"
             proposal["payload"] = ["channelId": "source-channel"]
-            proposal["result"] = ["channelId": "source-channel", "subscribed": false]
+            receipt["proposal"] = proposal
             revoked = true
-            return (try JSONSerialization.data(withJSONObject: proposal), response(request, status: 200))
+            return (try JSONSerialization.data(withJSONObject: receipt), response(request, status: 202))
         }
         if revoked { return (Data("{\"error\":{\"code\":\"not_found\"}}".utf8), response(request, status: 404)) }
         let (data, http) = try fixture.response(request)

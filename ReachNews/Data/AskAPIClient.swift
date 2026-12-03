@@ -6,7 +6,8 @@ protocol AskServing: AnyObject {
     func snapshot(briefID: String, conversationID: String?, cursors: AskCursors) async throws -> AskSnapshot
     func enqueue(briefID: String, text: String, requestID: String) async throws -> AskAcceptedMessage
     func cancel(conversationID: String, executionID: String) async throws -> AskExecution
-    func decide(conversationID: String, proposalID: String, decision: String) async throws -> AskProposal
+    func decide(conversationID: String, proposalID: String, decision: String, requestID: String, expectedVersion: Int) async throws -> AskDecisionReceipt
+    func receipt(conversationID: String, proposalID: String) async throws -> AskMinimalReceipt
     func download(conversationID: String, artifact: AskArtifact) async throws -> Data
     func eventRequest(conversationID: String, after: Int) throws -> URLRequest
 }
@@ -44,11 +45,19 @@ final class AskAPIClient: AskServing {
         let request = try makeRequest(path: "/api/v1/ask/conversations/\(component(conversationID))/executions/\(component(executionID))/cancel", method: "POST")
         return try await json(request, status: 200)
     }
-    func decide(conversationID: String, proposalID: String, decision: String) async throws -> AskProposal {
-        guard ["approve", "reject"].contains(decision) else { throw AskClientError.invalidInput }
-        let request = try makeRequest(path: "/api/v1/ask/conversations/\(component(conversationID))/proposals/\(component(proposalID))/decision",
-                                      method: "POST", body: ["decision": decision])
-        return try await json(request, status: 200)
+    func decide(conversationID: String, proposalID: String, decision: String, requestID: String, expectedVersion: Int) async throws -> AskDecisionReceipt {
+        guard ["approve", "reject"].contains(decision), expectedVersion > 0, expectedVersion <= 9_007_199_254_740_991,
+              !requestID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, requestID.utf16.count <= 128,
+              requestID.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else { throw AskClientError.invalidInput }
+        var request = try makeRequest(path: "/api/v1/ask/conversations/\(component(conversationID))/proposals/\(component(proposalID))/decision", method: "POST")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["decision": decision, "requestId": requestID, "expectedVersion": expectedVersion])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(requestID, forHTTPHeaderField: "Idempotency-Key")
+        return try await json(request, status: 202, wireKind: "decision")
+    }
+    func receipt(conversationID: String, proposalID: String) async throws -> AskMinimalReceipt {
+        let request = try makeRequest(path: "/api/v1/ask/conversations/\(component(conversationID))/proposals/\(component(proposalID))/receipt")
+        return try await json(request, status: 200, wireKind: "minimal")
     }
     func download(conversationID: String, artifact: AskArtifact) async throws -> Data {
         guard artifact.conversationId == conversationID, artifact.bytes >= 0, artifact.bytes <= 2_097_152 else { throw AskClientError.tooLarge }
@@ -96,13 +105,20 @@ final class AskAPIClient: AskServing {
         do { return try await transport.send(request) }
         catch { if Task.isCancelled { throw CancellationError() }; throw AskClientError.transport }
     }
-    private func json<T: Decodable>(_ request: URLRequest, status: Int) async throws -> T {
+    private func json<T: Decodable>(_ request: URLRequest, status: Int, wireKind: String? = nil) async throws -> T {
         let (data, response) = try await response(request)
         guard response.statusCode == status else {
             if (200..<300).contains(response.statusCode) { throw AskClientError.protocolMismatch }
             throw failure(data, status: response.statusCode)
         }
-        do { return try JSONDecoder().decode(T.self, from: data) }
+        do {
+            if let wireKind { try AskV2Wire.validate(data, kind: wireKind) }
+            if T.self == AskSnapshot.self {
+                let value = try JSONDecoder().decode(AskValue.self, from: data)
+                if value["protocolVersion"] == .number(2) { try AskV2Wire.validate(value, kind: "snapshot") }
+            }
+            return try JSONDecoder().decode(T.self, from: data)
+        }
         catch { throw AskClientError.protocolMismatch }
     }
     private func failure(_ data: Data, status: Int) -> AskClientError {

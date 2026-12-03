@@ -644,6 +644,50 @@ Ask会话导航栏principal的Ask文字替换为本地约32pt原生动画头像�
 
 当前只交付后端建议文档与头像占位；审批卡简洁化/旧详情页取消及模型继续协议后续按后端契约一起接，不在旧API伪造新能力。头像UI实际验证无Ask文字、有头像、返回和气泡输入可用，亮暗/AX/ReduceMotion按真实检查记录；打包校验后交付新IPA。不改后端/状态权限/新建页无底栏决定，不merge归档。
 
+## Approval v2客户端（2026-12-03正式契约，待确认）
+
+本节以用户指定ask-approval-v2-api.md、ask-approval-v2.schema.json和fixtures/ask-approval-v2.json为正式来源，替代旧handoff建议中不符实际的新实体/decisionStatus/恢复字段及旧HTTP200直接批准语义。P1–P8完整方案阅读视图位于docs/ask-approval-v2-client-plan.md。仅客户端离线实现，v2明确尚未部署、production仍v1；旧“Ask已部署”不覆盖v2。不得生产调用/真实模型/部署或后端源码改动。
+
+### P1 协议门槛
+
+解析snapshot.protocolVersion与capabilities，只有2及approvalContinuation=true启用v2授权。askPromptEditable不是mobile后台权限，不增加编辑后台prompt。对旧v1保留普通私人文本会话，但隐藏/禁用不支持的新版审批并给必要原因，不向旧decision提交新请求、不把200 Proposal解成202 receipt。未知协议fail closed，不回退无作者共享历史或201 answer。
+
+### P2 实体与真实结果
+
+按完整Schema建Message.kind/proposalId/decision，execution.waiting_approval/waitingRequestId/resumeReason/leaseUntil，Proposal.toolCallId/summary/target/effects/warnings(code,message)/version/decision/actionStatus/appliedAt。必填nullable与可省略字段明确区分。waitingRequestId非空/appliedAt非空/approved均不是正在等待或成功判断。完整ActionResult为decision/status/result及可省略reason/accessLost，ActionOutput只允许正式七类结果；legacy裸结果可保留历史展示但无toolCallId不批准、无新版成功推断。MinimalReceipt/MinimalResult为独立安全类型，不解成Proposal也不回填私有实体。
+
+### P3 紧凑会话审批
+
+删除“查看变更”及独立整页diff。正常助手气泡承载server summary、实际effects和warnings，简短且不重复目标/字段；prompt/tone完整新值与清空语义不硬截、不正则隐藏风险，长目标自然换行。轻量同意/拒绝，保留原生最终确认及必要副作用提示，无工作面板。pending可点，提交只锁该卡；过期/停止/失效不可批。202显示已记录/待继续，真实actionStatus=succeeded且结果一致才称成功；拒绝、过期、failed、skipped分开。保留头像和消息下状态，不改参数或直接业务API。
+
+### P4 决定幂等与冻结回执
+
+身份×conversation×proposal持久保存requestId/decision/expectedVersion，body/header同值，版本正安全整数、key非空≤128无控制字符；只发送这些字段，不传userId/toolCallId/executionId/payload。202完整DecisionReceipt可含null execution/decisionMessage及终态code，不能仅按HTTP成功显示批准。首次有效决定胜出，显示receipt真实decision非本地选项；approval.decided与message.created按id/seq合并一个真实user决定气泡，不自动发普通“同意”。超时先快照/receipt核对后同key绑定安全恢复；409冲突/版本变化明确，不换key盲发。receipt为冻结副本，按Proposal.version和execution更新时间/已知状态合并，旧queued不覆盖已成功新结果，随后全snapshot校正。
+
+### P5 等待/恢复/停止
+
+waiting_approval不显示思考三点或running工具，审批待答；queued恢复如实等待，真实running才工作。waitingRequestId终态仍可存在，按status判断。Stop/取消支持waiting（不把等待当running），停止已决定queued保留decision但显示skipped，已完成结果不被停止覆盖。普通消息持续输入并排队，不越过未决授权、不承诺实时steering。审批卡只挂原execution一次，决定消息由后端user.kind识别，恢复的回复状态在最新相关决定下，不重复卡/附件；模型真实续答正常展示，不客户端截回复伪暂停。
+
+### P6 SSE与全量校正
+
+六独立游标从0到hasMore=false；rowid只新增不能同步状态。新增execution.waiting_approval/resumed，approval.requested/decided/action_started/succeeded/failed/skipped完整或patch payload按Schema处理，完整Proposal按version，短patch仅改明确字段，action_started仅临时UI提示。action_succeeded中Proposal|MinimalReceipt独立判型，审计proposal.*不机械推断成功。非持久access.revoked无id立即清私有可读态，不当Event游标；失权后末尾持久事件不保证可读，改专用receipt核对。正常25秒EOF/断线/后台重连不重发消息决定；全snapshot与事件竞态/冻结receipt不能回退状态。
+
+### P7 失权最小结果
+
+决定前在受保护outbox留同身份最小句柄（conversation/proposal/request/version），无summary/preview/正文；普通404或revoked立即清私有消息卡片附件、取消下载，只允许固定receipt GET核对已有请求。最小DTO只显示安全结果/必要ID，不恢复日报访问、不拉snapshot/files/decision或模型、不重放未知动作。源撤订成功显示真实成功+失权；receipt不可得保持待核对，不猜成功，换账号迟到receipt不回填，主动导出副本不可远程撤回。
+
+### P8 检查与发布边界
+
+将三份正式来源作为测试依据，13fixture独立用例不串生产链，覆盖waiting/approve queued/succeeded/reject skipped/expire/stop/revoke/source失权/reuse/conflict/version conflict，59事件及负例、nullable、旧新类型、乱序/分页/旧receipt回退均补检查。Schema定义不是服务端权限替代；不安装依赖、不把旧validator称原生2020。正式后端示例数据为合成，554/554后端测试不等于iOS通过或部署。以离线API/Store/UI与实际紧凑卡/决定气泡/等待停止三点/恢复回复/失权截图CI/IPA交付，v2未线上联调明确保留，生产切换与部署另行授权。不改头像/无底栏新建/其他频道账号、生产/merge/归档。
+
+## 正式章鱼头像（O1–O3，与P1–P8用户已确认一起交付）
+
+用户提供reach-octopus.json，sha256 5a3281d212be2353f748be3d65141924e82106404f1b8612181094b0b69144fd，1979行已完整读取。以此同一章鱼形状/时间线替换顶部临时头像；Lottie5.7.4、512²、30fps、0–90约3秒，基础shape/hold与Bezier，无外部assets/fonts/背景层。拷贝本地资源，不修改只读附件或近似重画角色；标准Lottie固定包版本4.6.1（含许可证/正式SPM资源），aspectFit约32pt、透明留边，不裁触手、不造新底圆。
+
+身体5个Color keypath分别Right Hang Tentacle.Fill、Left Arm.Fill、Head.Head Fill、Left Bottom Tentacle.Fill、Far Right Tentacle.Fill；Face.Eye L.Eye Fill/Face.Eye R.Eye Fill/Face.Mouth.Mouth Stroke为3个五官Color keypath。前缀Octopus。按AppearanceStore当前accent解析实际亮暗色映射body，face按body亮度选深/浅对比，不**.Color整图同色染没眼口；主题即时更新但不改path/时间/alpha。读取JSON本地无运行网络。
+
+保留装饰身份非模型状态、减少动态效果frame0、后台离屏暂停/恢复循环、单AX“智能体”和导航返回/大字布局。静态结构/颜色对比单测与实际Lottie加载/8 keypath/亮暗主题UI截图、CI/IPA联合P1–P8验证；不把静态JSON检查当渲染通过。不改后端/生产、v2部署仍另授权；用户明确要求V2与章鱼一起并确认，沿原Run合并Build。
+
 ### 范围边界与验证
 
 用户确认后端已部署，覆盖来源文档旧“尚未部署”状态；不等于Agent完成真实接口联调。首页日报列表及时间不改；账号/收藏失败布局/昵称密码行高、银行卡入口/busy固定文案、Android和后端不改。不将当前CI旧成功套新候选，实际核验DTO/来源去重/空值/历史删除/订阅状态与确认、真实模拟器截图及构建结果；生产联调缺凭证须明确未做。（C8）

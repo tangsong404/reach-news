@@ -47,12 +47,12 @@ final class AskSnapshotTests: XCTestCase {
         let transport = StubTransport { request in let (d,r) = try fixture.response(request); return (r.statusCode,d) }
         let client = AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"), transport: transport)
         _ = try await client.enqueue(briefID: "ui-fixture-brief", text: "Create", requestID: "stable")
-        let rejected = try await client.decide(conversationID: "ui-ask-conversation", proposalID: "ui-proposal", decision: "reject")
-        XCTAssertEqual(rejected.status, "rejected")
-        XCTAssertFalse(rejected.businessSucceeded)
-        XCTAssertEqual(rejected.result?["rejected"].bool, true)
-        let repeated = try await client.decide(conversationID: "ui-ask-conversation", proposalID: "ui-proposal", decision: "approve")
-        XCTAssertEqual(repeated.status, "rejected", "A decided proposal cannot silently change the accepted decision")
+        let rejected = try await client.decide(conversationID: "ui-ask-conversation", proposalID: "ui-proposal", decision: "reject", requestID: "reject-test", expectedVersion: 1)
+        XCTAssertEqual(rejected.proposal.status, "rejected")
+        XCTAssertFalse(rejected.proposal.businessSucceeded)
+        XCTAssertEqual(rejected.decisionMessage?.decision, "reject")
+        let repeated = try await client.decide(conversationID: "ui-ask-conversation", proposalID: "ui-proposal", decision: "approve", requestID: "approve-test", expectedVersion: 1)
+        XCTAssertEqual(repeated.proposal.status, "rejected", "A decided proposal cannot silently change the accepted decision")
     }
 }
 
