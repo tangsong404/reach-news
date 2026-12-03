@@ -87,6 +87,7 @@ enum AskV2Wire {
         case "execution": keys = ["id", "conversationId", "messageId", "requestId", "status", "cancelRequestedAt", "leaseUntil", "error", "createdAt", "updatedAt", "waitingRequestId", "resumeReason"]
         case "proposal": keys = ["id", "conversationId", "executionId", "toolCallId", "operation", "payload", "preview", "summary", "target", "effects", "warnings", "version", "status", "decision", "actionStatus", "result", "expiresAt", "createdAt", "decidedAt", "appliedAt"]
         case "decision": keys = ["proposal", "execution", "decisionMessage", "reused"]
+        case "messageReceipt": keys = ["conversation", "message", "execution", "reused"]
         case "minimal": keys = ["id", "conversationId", "executionId", "status", "decision", "actionStatus", "version", "appliedAt", "result"]
         case "minimalResult": keys = ["decision", "status", "reason", "result", "accessLost"]
         case "actionResult": keys = ["decision", "status", "result"]
@@ -116,11 +117,17 @@ enum AskV2Wire {
             guard ["channel", "follow"].contains(value["kind"].string ?? ""), value["name"].string != nil else { throw AskClientError.protocolMismatch }
         }
         if kind == "snapshot" {
-            guard value["protocolVersion"] == .number(2), value["capabilities"]["approvalContinuation"].bool == true else { throw AskClientError.protocolMismatch }
+            guard value["protocolVersion"] == .number(2), value["capabilities"]["approvalContinuation"].bool == true,
+                  value["capabilities"].object.keys.contains("askPromptEditable"),
+                  value["capabilities"]["askPromptEditable"].bool != nil else { throw AskClientError.protocolMismatch }
             try validate(value["conversation"], required: ["id", "userId", "briefId", "createdAt", "updatedAt"])
             for (field, type) in [("messages", "message"), ("executions", "execution"), ("proposals", "proposal"), ("activities", "activity"), ("artifacts", "artifact")] {
                 for entity in value[field].array { try validate(entity, kind: type) }
             }
+        } else if kind == "messageReceipt" {
+            try validate(value["message"], kind: "message")
+            try validate(value["execution"], kind: "execution")
+            try validate(value["conversation"], required: ["id", "userId", "briefId", "createdAt", "updatedAt"])
         } else if kind == "decision" {
             try validate(value["proposal"], kind: "proposal")
             if value["execution"] != .null { try validate(value["execution"], kind: "execution") }

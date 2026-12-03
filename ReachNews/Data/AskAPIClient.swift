@@ -17,6 +17,16 @@ final class AskAPIClient: AskServing {
     let baseURL: URL
     private let credentials: CredentialProviding
     private let transport: HTTPTransporting
+    private let protocolLock = NSLock()
+    private var v2Identity: String?
+    private var knowsV2: Bool {
+        protocolLock.lock(); defer { protocolLock.unlock() }
+        return v2Identity != nil && v2Identity == identity
+    }
+    private func setProtocolV2(_ enabled: Bool) {
+        protocolLock.lock(); defer { protocolLock.unlock() }
+        v2Identity = enabled ? identity : nil
+    }
     init(baseURL: URL, credentials: CredentialProviding, transport: HTTPTransporting = AskHTTPTransport()) {
         self.baseURL = baseURL
         self.credentials = credentials
@@ -31,7 +41,9 @@ final class AskAPIClient: AskServing {
         let path = conversationID.map { "/api/v1/ask/conversations/\(component($0))" }
             ?? "/api/v1/briefs/\(component(briefID))/ask"
         let request = try makeRequest(path: path, query: cursors.query)
-        return try await json(request, status: 200)
+        let snapshot: AskSnapshot = try await json(request, status: 200)
+        setProtocolV2(snapshot.supportsApprovalV2)
+        return snapshot
     }
     func enqueue(briefID: String, text: String, requestID: String) async throws -> AskAcceptedMessage {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.utf16.count <= 20_000,
@@ -39,11 +51,11 @@ final class AskAPIClient: AskServing {
         var request = try makeRequest(path: "/api/v1/briefs/\(component(briefID))/ask", method: "POST",
                                       body: ["message": text, "requestId": requestID])
         request.setValue(requestID, forHTTPHeaderField: "Idempotency-Key")
-        return try await json(request, status: 202)
+        return try await json(request, status: 202, wireKind: knowsV2 ? "messageReceipt" : nil)
     }
     func cancel(conversationID: String, executionID: String) async throws -> AskExecution {
         let request = try makeRequest(path: "/api/v1/ask/conversations/\(component(conversationID))/executions/\(component(executionID))/cancel", method: "POST")
-        return try await json(request, status: 200)
+        return try await json(request, status: 200, wireKind: knowsV2 ? "execution" : nil)
     }
     func decide(conversationID: String, proposalID: String, decision: String, requestID: String, expectedVersion: Int) async throws -> AskDecisionReceipt {
         guard ["approve", "reject"].contains(decision), expectedVersion > 0, expectedVersion <= 9_007_199_254_740_991,

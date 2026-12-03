@@ -9,6 +9,7 @@ struct AskInlineProposal: View {
     @AppTypography private var typography
 
     private var statusKey: String {
+        if store.transientRunningProposals.contains(proposal.id) { return "ask.private.status.running" }
         if proposal.businessSucceeded { return "ask.private.businessCompleted" }
         if proposal.actionStatus == "failed" { return "ask.private.status.failed" }
         if proposal.status == "expired" { return "ask.private.status.expired" }

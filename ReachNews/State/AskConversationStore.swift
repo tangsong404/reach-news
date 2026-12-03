@@ -9,6 +9,7 @@ final class AskConversationStore {
     private(set) var supportsApprovalV2 = false
     private(set) var decisionOutbox: [AskPendingDecision] = []
     private(set) var safeReceipts: [AskMinimalReceipt] = []
+    private(set) var transientRunningProposals: Set<String> = []
     private(set) var messages: [AskMessage] = []
     private(set) var executions: [AskExecution] = []
     private(set) var activities: [AskActivity] = []
@@ -310,6 +311,10 @@ final class AskConversationStore {
             if let execution = receipt.execution { mergeExecution(execution) }
             errorKey = receipt.code.map { decisionErrorKey($0) }
             await refresh() // Current snapshot, not the frozen receipt, is the latest state.
+            if scope != generation {
+                await reconcileReceipt(item)
+                return
+            }
             if let code = receipt.code { errorKey = decisionErrorKey(code) }
             if receipt.decisionMessage != nil || receipt.proposal.status != "pending" {
                 decisionOutbox.removeAll { $0.id == item.id }; persistPending()
@@ -453,6 +458,7 @@ final class AskConversationStore {
                 }
                 guard !Task.isCancelled, self.observationEpoch == epoch, self.valid(scope), !self.inaccessible else { break }
                 self.isConnected = false
+                self.transientRunningProposals = []
                 await self.refresh() // Also the supported new-protocol JSON fallback.
                 try? await Task.sleep(nanoseconds: UInt64(min(15, max(2, failures * 2))) * 1_000_000_000)
             }
@@ -496,6 +502,10 @@ final class AskConversationStore {
                 }
             }
         }
+        if event.type == "approval.action_started", let id = event.payload["proposalId"].string,
+           proposals.contains(where: { $0.id == id && $0.executionId == event.executionId }) {
+            transientRunningProposals.insert(id)
+        }
         if let id = event.payload["executionId"].string,
            let index = executions.firstIndex(where: { $0.id == id }) {
             if let status = event.payload["status"].string { executions[index].status = status }
@@ -537,6 +547,7 @@ final class AskConversationStore {
         errorKey = "ask.private.inaccessible"
         if !keepingNotice { noticeKey = nil }
         supportsApprovalV2 = false
+        transientRunningProposals = []
         decisionOutbox = handles
         if sameActor && !handles.isEmpty {
             persistPending()
@@ -589,6 +600,7 @@ final class AskConversationStore {
     }
 
     private func mergeProposal(_ proposal: AskProposal) {
+        if ["succeeded", "failed", "skipped"].contains(proposal.actionStatus ?? "") { transientRunningProposals.remove(proposal.id) }
         if let old = proposals.first(where: { $0.id == proposal.id }), (old.version ?? 0) > (proposal.version ?? 0) { return }
         merge(proposal, into: &proposals)
     }
