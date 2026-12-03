@@ -109,6 +109,17 @@ enum AskV2Wire {
         if ["actionResult", "minimalResult"].contains(kind) {
             guard ["succeeded", "failed", "skipped"].contains(value["status"].string ?? "") else { throw AskClientError.protocolMismatch }
         }
+        if kind == "actionResult", value["result"] != .null {
+            let output = value["result"]
+            guard case .object(let fields) = output, output["channelId"].string?.isEmpty == false else { throw AskClientError.protocolMismatch }
+            let names = Set(fields.keys)
+            let allowed: [Set<String>] = [["channelId"], ["channelId", "reused"], ["channelId", "sourceBriefId"], ["channelId", "enabled"], ["channelId", "subscribed"]]
+            guard allowed.contains(names) else { throw AskClientError.protocolMismatch }
+            if names.contains("enabled") && output["enabled"].bool != false { throw AskClientError.protocolMismatch }
+            if names.contains("reused") && output["reused"].bool != true { throw AskClientError.protocolMismatch }
+            if names.contains("subscribed") && output["subscribed"].bool == nil { throw AskClientError.protocolMismatch }
+            if names.contains("sourceBriefId") && output["sourceBriefId"].string?.isEmpty != false { throw AskClientError.protocolMismatch }
+        }
         if kind == "execution" {
             guard ["queued", "running", "waiting_approval", "completed", "failed", "cancelled"].contains(value["status"].string ?? ""),
                   value["resumeReason"] == .null || ["approval_decision", "approval_expired", "approval_invalidated"].contains(value["resumeReason"].string ?? "") else { throw AskClientError.protocolMismatch }
@@ -150,7 +161,7 @@ enum AskV2Wire {
         } else if kind == "minimalResult" {
             guard Set(object.keys) == Set(keys) else { throw AskClientError.protocolMismatch }
             if value["result"] != .null {
-                guard Set(value["result"].object.keys).isSubset(of: ["channelId", "subscribed"]) else { throw AskClientError.protocolMismatch }
+                guard case .object(let result) = value["result"], Set(result.keys).isSubset(of: ["channelId", "subscribed"]) else { throw AskClientError.protocolMismatch }
             }
         }
     }

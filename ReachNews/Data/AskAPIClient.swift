@@ -23,9 +23,10 @@ final class AskAPIClient: AskServing {
         protocolLock.lock(); defer { protocolLock.unlock() }
         return v2Identity != nil && v2Identity == identity
     }
-    private func setProtocolV2(_ enabled: Bool) {
+    private func setProtocolV2(_ enabled: Bool, for requestIdentity: String?) {
         protocolLock.lock(); defer { protocolLock.unlock() }
-        v2Identity = enabled ? identity : nil
+        guard identity == requestIdentity else { return }
+        v2Identity = enabled ? requestIdentity : nil
     }
     init(baseURL: URL, credentials: CredentialProviding, transport: HTTPTransporting = AskHTTPTransport()) {
         self.baseURL = baseURL
@@ -40,9 +41,10 @@ final class AskAPIClient: AskServing {
     func snapshot(briefID: String, conversationID: String?, cursors: AskCursors = AskCursors()) async throws -> AskSnapshot {
         let path = conversationID.map { "/api/v1/ask/conversations/\(component($0))" }
             ?? "/api/v1/briefs/\(component(briefID))/ask"
+        let requestIdentity = identity
         let request = try makeRequest(path: path, query: cursors.query)
         let snapshot: AskSnapshot = try await json(request, status: 200)
-        setProtocolV2(snapshot.supportsApprovalV2)
+        setProtocolV2(snapshot.supportsApprovalV2, for: requestIdentity)
         return snapshot
     }
     func enqueue(briefID: String, text: String, requestID: String) async throws -> AskAcceptedMessage {

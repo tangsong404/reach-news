@@ -163,13 +163,24 @@ final class AskConversationStore {
             supportsApprovalV2 = first.supportsApprovalV2
             conversation = first.conversation
             messages = unique(pages.flatMap(\.messages)).sorted { $0.seq < $1.seq }
+            let previousExecutions = executions
             executions = unique(pages.flatMap(\.executions)).sorted { $0.createdAt < $1.createdAt }
+            for previous in previousExecutions {
+                if let incoming = executions.first(where: { $0.id == previous.id }),
+                   previous.updatedAt > incoming.updatedAt || (["completed", "failed", "cancelled"].contains(previous.status) && incoming.active) {
+                    merge(previous, into: &executions)
+                }
+            }
             activities = unique(pages.flatMap(\.activities))
             let previousProposals = proposals
             proposals = unique(pages.flatMap(\.proposals))
             for previous in previousProposals {
                 if let index = proposals.firstIndex(where: { $0.id == previous.id }),
                    (previous.version ?? 0) > (proposals[index].version ?? 0) { proposals[index] = previous }
+            }
+            transientRunningProposals = transientRunningProposals.filter { id in
+                guard let proposal = proposals.first(where: { $0.id == id }) else { return false }
+                return ["queued", "running"].contains(proposal.actionStatus ?? "")
             }
             artifacts = unique(pages.flatMap(\.artifacts))
             for event in pages.flatMap(\.events).filter({ $0.id > baseline }).sorted(by: { $0.id < $1.id }) {
@@ -353,10 +364,12 @@ final class AskConversationStore {
             guard api.identity == actor, receipt.id == item.proposalId,
                   receipt.conversationId == item.conversationId, receipt.executionId == item.executionId else { return }
             mergeSafeReceipt(receipt, conversationID: item.conversationId, executionID: item.executionId)
-            if ["succeeded", "failed", "skipped"].contains(receipt.actionStatus) {
-                noticeKey = receipt.succeeded ? (receipt.result?.accessLost == true ? "ask.private.approvedAccessEnded" : "ask.private.businessCompleted")
-                    : receipt.actionStatus == "skipped" ? "ask.v2.skipped" : "ask.private.status.failed"
-            } else { noticeKey = "ask.v2.resultUnknown" }
+            if let effective = safeReceipts.first(where: { $0.id == receipt.id }) {
+                if ["succeeded", "failed", "skipped"].contains(effective.actionStatus) {
+                    noticeKey = effective.succeeded ? (effective.result?.accessLost == true ? "ask.private.approvedAccessEnded" : "ask.private.businessCompleted")
+                        : effective.actionStatus == "skipped" ? "ask.v2.skipped" : "ask.private.status.failed"
+                } else { noticeKey = "ask.v2.resultUnknown" }
+            }
             // No full private entity or model read is restored by this result.
         } catch {
             if api.identity == actor { noticeKey = "ask.v2.resultUnknown" }

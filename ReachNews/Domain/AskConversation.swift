@@ -119,6 +119,7 @@ struct AskProposal: Codable, Equatable, Hashable, Identifiable {
     }
     var businessSucceeded: Bool {
         isV2 && actionStatus == "succeeded" && v2Result?.status == "succeeded" && v2Result?.decision == "approve"
+            && v2Result?.result?.channelId.isEmpty == false
     }
 }
 struct AskArtifact: Codable, Equatable, Identifiable {

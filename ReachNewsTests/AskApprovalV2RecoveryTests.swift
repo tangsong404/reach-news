@@ -31,17 +31,23 @@ final class AskApprovalV2RecoveryTests: XCTestCase {
         XCTAssertTrue(entry.decisions?.isEmpty == true)
     }
     func testFrozenReceiptDoesNotRegressLatestSuccess() async throws {
-        let fixture = AskUITestFixture(phase: "chat")
-        let api = AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"), transport: AskFixtureHTTPTransport(fixture: fixture))
+        let held = expectation(description: "Accepted decision response is delayed")
+        let transport = HeldV2DecisionTransport(fixture: AskUITestFixture(phase: "chat"), signal: { held.fulfill() })
+        let api = AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"), transport: transport)
         let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal())
         await store.refresh(); store.draft = "Create"; await store.send(); await store.refresh()
         let original = try XCTUnwrap(store.proposals.first)
-        await store.decide(original, decision: "approve", sourceChannelID: "source")
-        let receipt = try await api.decide(conversationID: "ui-ask-conversation", proposalID: original.id, decision: "approve", requestID: "reused-key", expectedVersion: 1)
-        XCTAssertEqual(receipt.proposal.version, 2)
-        XCTAssertFalse(receipt.proposal.businessSucceeded)
+        let decision = Task { await store.decide(original, decision: "approve", sourceChannelID: "source") }
+        await fulfillment(of: [held], timeout: 5)
+        await store.refresh() // A newer v3 snapshot arrives before the frozen v2 receipt.
+        XCTAssertEqual(store.proposals.first?.version, 3)
+        XCTAssertEqual(store.executions.first?.status, "completed")
+        await transport.release()
+        await decision.value
         XCTAssertEqual(store.proposals.first?.version, 3)
         XCTAssertTrue(store.proposals.first?.businessSucceeded == true)
+        XCTAssertEqual(store.executions.first?.status, "completed")
+        XCTAssertEqual(store.messages.filter { $0.kind == "approval_decision" }.count, 1)
         XCTAssertFalse(store.canDecide(original))
     }
     func testV1PrivateConversationNeverEnablesNewApproval() async throws {
@@ -62,5 +68,20 @@ final class AskApprovalV2RecoveryTests: XCTestCase {
         XCTAssertFalse(store.supportsApprovalV2)
         XCTAssertFalse(store.canDecide(try XCTUnwrap(store.proposals.first)))
         XCTAssertTrue(transport.recorded.filter { $0.url.path.hasSuffix("/decision") }.isEmpty)
+    }
+}
+
+private actor HeldV2DecisionTransport: HTTPTransporting {
+    let fixture: AskUITestFixture
+    let signal: @Sendable () -> Void
+    private var continuation: CheckedContinuation<Void, Never>?
+    init(fixture: AskUITestFixture, signal: @escaping @Sendable () -> Void) { self.fixture = fixture; self.signal = signal }
+    func release() { continuation?.resume(); continuation = nil }
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let result = try fixture.response(request)
+        if request.url!.path.hasSuffix("/decision") {
+            await withCheckedContinuation { held in continuation = held; signal() }
+        }
+        return result
     }
 }
