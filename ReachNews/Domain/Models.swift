@@ -154,6 +154,23 @@ struct AuthSession: Equatable {
 // owner 决定可写性：订阅者只读，只有创建者能编辑、触发运行、删除。
 // 订阅是「用户 × 频道」的关系，不产生独立频道条目。
 
+/// Approved collection source. Unavailable bindings remain visible in channel responses.
+struct CollectorSkill: Identifiable, Equatable, Hashable {
+    let id: String
+    var name: String
+    var description: String = ""
+    var version: String = ""
+    var available: Bool = false
+    var reason: String? = nil
+    var message: String? = nil
+    var iconURLPath: String? = nil
+}
+
+struct CollectionStatus: Equatable, Hashable {
+    var available: Bool
+    var pausedReason: String? = nil
+}
+
 struct Channel: Identifiable, Equatable, Hashable {
     let id: String
     var name: String
@@ -174,10 +191,16 @@ struct Channel: Identifiable, Equatable, Hashable {
     var subscriptionID: String? = nil
     var createdAt: Date
     var updatedAt: Date
+    var collectorSkillIDs: [String] = []
+    var collectorSkills: [CollectorSkill] = []
+    var collectionStatus: CollectionStatus? = nil
+    var creator: ChannelCreator? = nil
 
     /// 未配置连接器却处于启用状态 —— 运行必然错过（no-material）。
-    var hasNoConnectors: Bool {
-        connectorIDs.isEmpty
+    var hasNoConnectors: Bool { collectorSkillIDs.isEmpty }
+
+    var hasUsableCollectorSkills: Bool {
+        collectionStatus?.available ?? (!collectorSkillIDs.isEmpty && collectorSkills.allSatisfy(\.available))
     }
 
     /// 需要提示「运行将不会产出日报」的情形。订阅频道不提示：连接器由创建者决定。
@@ -211,9 +234,50 @@ struct Channel: Identifiable, Equatable, Hashable {
 
 // MARK: - 日报
 
+/// 本期实际素材来源，与频道当前配置及旧 ChannelConnector 无关。
+struct BriefConnector: Identifiable, Equatable, Hashable {
+    let id: String
+    let name: String
+    var iconURLPath: String? = nil
+    var deleted: Bool = false
+
+    static func unique(_ connectors: [BriefConnector]) -> [BriefConnector] {
+        var seen = Set<String>()
+        return connectors.filter { seen.insert($0.id).inserted }
+    }
+}
+
+/// 仅供展示，不能将历史来源转为当前可执行的连接器选择。
+struct ConnectorDisplayItem: Identifiable, Equatable, Hashable {
+    let id: String
+    let name: String
+    let iconURLPath: String?
+
+    static func summary(_ items: [ConnectorDisplayItem], locale: Locale) -> String {
+        if items.isEmpty { return L10n.string("channel.connectors.empty", locale: locale) }
+        if items.count <= 2 { return items.map(\.name).joined(separator: "、") }
+        return L10n.format("channelEdit.connectors.someSelected", locale: locale, items.count)
+    }
+
+    static func selected(ids: [String], skills: [CollectorSkill]) -> [ConnectorDisplayItem] {
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted }.map { id in
+            let skill = skills.first { $0.id == id }
+            return ConnectorDisplayItem(id: id, name: skill?.name ?? id, iconURLPath: skill?.iconURLPath)
+        }
+    }
+}
+
+extension Channel {
+    var connectorDisplayItems: [ConnectorDisplayItem] {
+        ConnectorDisplayItem.selected(ids: collectorSkillIDs, skills: collectorSkills)
+    }
+}
+
 struct BriefSection: Identifiable, Equatable, Hashable {
     let title: String
     let entries: [Entry]
+    var connectorID: String? = nil
 
     var id: String { title }
 }
@@ -242,6 +306,20 @@ struct Brief: Identifiable, Equatable, Hashable {
     /// 全量日报端点自带频道信息，避免为了渲染名称再回查频道。
     var channelName: String?
     var channelKind: ChannelKind?
+    var connectors: [BriefConnector] = []
+
+    var connectorDisplayItems: [ConnectorDisplayItem] {
+        BriefConnector.unique(connectors).map {
+            ConnectorDisplayItem(id: $0.id, name: $0.name, iconURLPath: $0.iconURLPath)
+        }
+    }
+
+    func materialIDs(connectorID: String) -> [String] {
+        var seen = Set<String>()
+        return sections.filter { $0.connectorID == connectorID }
+            .flatMap(\.entries).flatMap(\.materialIDs)
+            .filter { seen.insert($0).inserted }
+    }
 
     /// 有可读正文（body 非空且不是空白段落）。
     var hasReadableBody: Bool {
@@ -366,6 +444,7 @@ struct CursorBrief: Identifiable, Equatable, Hashable {
     let channelID: String
     let title: String
     let createdAt: Date
+    var connectors: [BriefConnector] = []
 }
 
 /// `/cursor` 返回的频道摘要。`enabled` 在远端是整数 1/0，此处已是 Bool。
@@ -374,6 +453,7 @@ struct CursorChannel: Identifiable, Equatable, Hashable {
     let name: String
     let enabled: Bool
     let updatedAt: Date
+    var creator: ChannelCreator? = nil
 }
 
 struct CursorPayload: Equatable {
@@ -402,7 +482,12 @@ struct ChannelDraft: Equatable {
     var tone: String
     var schedule: Schedule
     var enabled: Bool
-    var connectorIDs: [String]
+    var collectorSkillIDs: [String]
+    /// Compatibility alias; never serialized as connectorIds.
+    var connectorIDs: [String] {
+        get { collectorSkillIDs }
+        set { collectorSkillIDs = newValue }
+    }
 
     init(channel: Channel) {
         name = channel.name
@@ -410,7 +495,7 @@ struct ChannelDraft: Equatable {
         tone = channel.tone
         schedule = channel.schedule
         enabled = channel.enabled
-        connectorIDs = channel.connectorIDs
+        collectorSkillIDs = channel.collectorSkillIDs
     }
 
     func changes(against channel: Channel) -> ChannelChanges {
@@ -421,7 +506,7 @@ struct ChannelDraft: Equatable {
         if schedule != channel.schedule { changes.schedule = schedule }
         if enabled != channel.enabled { changes.enabled = enabled }
         // 连接器整体替换；顺序无关，按集合比较。
-        if Set(connectorIDs) != Set(channel.connectorIDs) { changes.connectorIDs = connectorIDs }
+        if Set(collectorSkillIDs) != Set(channel.collectorSkillIDs) { changes.collectorSkillIDs = collectorSkillIDs }
         return changes
     }
 }
@@ -433,11 +518,23 @@ struct ChannelChanges: Equatable {
     var tone: String?
     var schedule: Schedule?
     var enabled: Bool?
-    var connectorIDs: [String]?
+    var collectorSkillIDs: [String]?
+    var connectorIDs: [String]? {
+        get { collectorSkillIDs }
+        set { collectorSkillIDs = newValue }
+    }
+
+    init(name: String? = nil, prompt: String? = nil, tone: String? = nil,
+         schedule: Schedule? = nil, enabled: Bool? = nil,
+         collectorSkillIDs: [String]? = nil, connectorIDs: [String]? = nil) {
+        self.name = name; self.prompt = prompt; self.tone = tone
+        self.schedule = schedule; self.enabled = enabled
+        self.collectorSkillIDs = collectorSkillIDs ?? connectorIDs
+    }
 
     var isEmpty: Bool {
         name == nil && prompt == nil && tone == nil && schedule == nil
-            && enabled == nil && connectorIDs == nil
+            && enabled == nil && collectorSkillIDs == nil
     }
 
     var changedFieldNames: [String] {
@@ -447,7 +544,7 @@ struct ChannelChanges: Equatable {
         if tone != nil { names.append("tone") }
         if schedule != nil { names.append("schedule") }
         if enabled != nil { names.append("enabled") }
-        if connectorIDs != nil { names.append("connectorIds") }
+        if collectorSkillIDs != nil { names.append("collectorSkillIds") }
         return names
     }
 }

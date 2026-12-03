@@ -284,9 +284,50 @@ final class ChannelSubscriptionTests: XCTestCase {
         XCTAssertEqual(json.keys.sorted(), ["color"])
     }
 
+    func testMineOnlyMovesOwnDisabledChannelsToBottom() async throws {
+        let transport = StubTransport(json: Self.defaultPayload())
+        let store = ChannelStore(client: TestClient.make(transport: transport))
+        await store.load()
+        var own = try XCTUnwrap(store.myChannels.first)
+        var subscribed = try XCTUnwrap(store.subscribedChannels.first)
+        own.enabled = false
+        subscribed.enabled = false
+        store.replace(own)
+        store.replace(subscribed)
+        XCTAssertEqual(store.mineChannels.map(\.id), ["chn_sub", "chn_mine"])
+        own.enabled = true
+        store.replace(own)
+        XCTAssertEqual(store.mineChannels.map(\.id), ["chn_mine", "chn_sub"])
+    }
+
     // MARK: 取消订阅
 
-    func testUnsubscribeRemovesChannelAndReloadsDiscoverable() async throws {
+    func testDiscoverExcludesSubscribedAndOwnPublicChannels() async throws {
+        let ownPublic = Self.forkedChannelJSON().replacingOccurrences(of: "\"published\":false", with: "\"published\":true")
+        let payload = "{\"items\":[\(Self.subscribedChannelJSON(id: "chn_sub")),\(ownPublic)],\"nextCursor\":null}"
+        let store = ChannelStore(client: TestClient.make(transport: StubTransport(json: payload)))
+        await store.load()
+        XCTAssertTrue(store.discoverableChannels.isEmpty)
+    }
+
+    func testFailedUnsubscribeKeepsBothSurfacesSubscribed() async throws {
+        let transport = StubTransport { request in
+            if request.httpMethod == "DELETE" {
+                return (500, Data("{\"error\":{\"code\":\"internal_error\",\"message\":\"try later\"}}".utf8))
+            }
+            return (200, Data(Self.defaultPayload().utf8))
+        }
+        let store = ChannelStore(client: TestClient.make(transport: transport))
+        await store.load()
+        let removed = await store.unsubscribe("chn_sub")
+        XCTAssertFalse(removed)
+        XCTAssertEqual(store.subscribedChannels.first?.subscribed, true)
+        XCTAssertFalse(store.discoverableChannels.contains { $0.id == "chn_sub" })
+        XCTAssertNotNil(store.discoverError)
+        XCTAssertEqual(transport.recorded.filter { $0.method == "DELETE" }.count, 1)
+    }
+
+    func testUnsubscribeRemovesFromMineButRetainsDiscoverable() async throws {
         let transport = StubTransport(handler: { request in
             switch (request.httpMethod, request.url?.path) {
             case ("DELETE", "/api/v1/channels/chn_sub/subscribe"):
@@ -306,7 +347,8 @@ final class ChannelSubscriptionTests: XCTestCase {
 
         XCTAssertTrue(removed)
         XCTAssertTrue(store.subscribedChannels.isEmpty)
-        XCTAssertNil(store.channel(id: "chn_sub"))
+        XCTAssertEqual(store.channel(id: "chn_sub")?.subscribed, false)
+        XCTAssertTrue(store.discoverableChannels.contains { $0.id == "chn_sub" && !$0.subscribed })
     }
 
     func testUnsubscribeTreatsNotFoundAsAlreadyRemoved() async throws {
@@ -354,7 +396,8 @@ final class ChannelSubscriptionTests: XCTestCase {
         XCTAssertFalse(created?.published ?? true)
         XCTAssertEqual(store.myChannels.first?.id, "chn_forked")
         XCTAssertTrue(store.subscribedChannels.isEmpty)
-        XCTAssertNil(store.channel(id: "chn_sub"))
+        XCTAssertEqual(store.channel(id: "chn_sub")?.subscribed, false)
+        XCTAssertTrue(store.discoverableChannels.contains { $0.id == "chn_sub" })
     }
 
     func testForkSendsForkMethodAndPath() async throws {

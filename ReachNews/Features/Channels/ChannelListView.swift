@@ -2,15 +2,19 @@ import SwiftUI
 
 // MARK: - 频道列表
 //
-// 三段式单页：我的频道 → 订阅的频道 → 发现更多。
+// 顶部分类切换：我的频道 / 已订阅 / 发现。
 // 可写性一律看 owner：订阅卡只读，「发现更多」只用「订阅」一个动作。
 // enabled 行上直接切换、失败回滚；运行状态只轮询可见行。
 
 struct ChannelListView: View {
+    @AppTypography private var typography
+
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
+    @State private var category = ChannelCategory.mine
     @State private var path = NavigationPath()
     @State private var showsCreateSheet = false
+    @State private var pendingUnsubscribe: Channel?
 
     /// 同一个 NavigationStack 里有两种目的地，用枚举区分，避免同类型 item 互相覆盖。
     enum Route: Hashable {
@@ -21,22 +25,29 @@ struct ChannelListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             content(env.channels)
-            .background(Palette.canvas)
+            .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    NavTitle(text: L10n.string("tab.channels", locale: locale))
+                ToolbarItem(placement: .topBarLeading) {
+                    MainPageHeading(title: L10n.string("tab.channels", locale: locale))
+                        .accessibilityIdentifier("main-heading-channels")
+                        .fixedSize(horizontal: true, vertical: false)
                 }
+                .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showsCreateSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 18, weight: .regular))
-                            .foregroundStyle(Palette.ink)
+                    if env.session.capabilities.channelLimit == nil ||
+                        env.channels.myChannels.count < (env.session.capabilities.channelLimit ?? 0) {
+                        Button {
+                            showsCreateSheet = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 18, weight: .regular))
+                                .foregroundStyle(Palette.ink)
+                        }
+                        .accessibilityLabel(Text(L10n.string("channel.create.accessibility", locale: locale)))
+                        .accessibilityIdentifier("channel-create-button")
                     }
-                    .accessibilityLabel(Text(L10n.string("channel.create.accessibility", locale: locale)))
-                    .accessibilityIdentifier("channel-create-button")
                 }
             }
             // 必须挂在 NavigationStack 内部，否则点击无反应。
@@ -89,219 +100,155 @@ struct ChannelListView: View {
         .onDisappear {
             env.channels.stopPolling()
         }
+        .alert(L10n.string("subscribed.unsubscribe.confirm.title", locale: locale), isPresented: Binding(
+            get: { pendingUnsubscribe != nil },
+            set: { if !$0 { pendingUnsubscribe = nil } }
+        )) {
+            Button(L10n.string("subscribed.unsubscribe", locale: locale), role: .destructive) {
+                if let channel = pendingUnsubscribe {
+                    pendingUnsubscribe = nil
+                    Task {
+                        if await env.channels.unsubscribe(channel.id) {
+                            env.channelColors.forget(channel.id)
+                            env.feed.forgetChannel(channel.id)
+                        }
+                    }
+                }
+            }
+            Button(L10n.string("common.cancel", locale: locale), role: .cancel) { pendingUnsubscribe = nil }
+        } message: {
+            Text(L10n.string("subscribed.unsubscribe.confirm.message", locale: locale))
+        }
     }
 
-    @ViewBuilder
     private func content(_ store: ChannelStore) -> some View {
-        VStack(spacing: 0) {
-            masthead(store)
-
-            if store.isLoading && store.myChannels.isEmpty && store.subscribedChannels.isEmpty {
-                Spacer()
-                LoadingLine(text: L10n.string("common.loading", locale: locale))
-                Spacer()
-            } else if let error = store.error, store.myChannels.isEmpty, store.subscribedChannels.isEmpty {
-                Spacer()
-                MessageStateView(
-                    title: L10n.string(error.messageKey, locale: locale),
-                    message: error.isOffline ? L10n.string("error.offline.detail", locale: locale) : error.detailText,
-                    kind: .error(error),
-                    actionTitle: L10n.string("common.retry", locale: locale),
-                    action: { Task { await store.load() } }
-                )
-                Spacer()
-            } else if store.isFullyEmpty {
-                Spacer()
-                MessageStateView(
-                    title: L10n.string("channel.empty.title", locale: locale),
-                    message: L10n.string("channel.empty.message", locale: locale),
-                    kind: .empty
-                )
-                Spacer()
-            } else {
-                list(store)
+        VStack(spacing: 12) {
+            Picker(L10n.string("tab.channels", locale: locale), selection: $category) {
+                ForEach(ChannelCategory.allCases) { option in
+                    Text(L10n.string(option.labelKey, locale: locale))
+                        .tag(option)
+                        .accessibilityIdentifier("channels-category-\(option.rawValue)")
+                }
             }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("channels-category-picker")
+            .padding(.horizontal, Space.xl)
+            .padding(.top, Space.s)
+            list(store)
         }
-    }
-
-    /// 只有元信息一行；大标题已由导航栏承担，不重复。
-    private func masthead(_ store: ChannelStore) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: Space.s) {
-                MetaLine(text: L10n.format("channel.count", locale: locale, store.channels.count))
-                DotSeparator()
-                MetaLine(
-                    text: L10n.format(
-                        "channel.timezoneNote",
-                        locale: locale,
-                        env.settings.displayTimeZone
-                    )
-                )
-            }
-            if let error = store.error, !store.channels.isEmpty {
-                InlineNotice(text: L10n.string(error.messageKey, locale: locale))
-                    .padding(.top, Space.xs)
-            }
+        .onChange(of: category) { _, value in
+            // Disappearing rows remove themselves from the visible polling set.
+            if value == .discover { Task { await store.loadDiscoverable() } }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Space.xl)
-        .padding(.top, Space.m)
     }
 
     private func list(_ store: ChannelStore) -> some View {
-        ScrollView {
-            LazyVStack(spacing: Space.m) {
-                if !store.myChannels.isEmpty {
-                    sectionHeader("channel.section.mine")
-                    ForEach(store.myChannels) { channel in
-                        Button {
-                            path.append(Route.edit(channel))
-                        } label: {
-                            ChannelCard(
-                                channel: channel,
-                                run: store.latestRun(for: channel.id),
-                                isPending: store.pendingChannelIDs.contains(channel.id),
-                                colorIndex: env.channelColors.displayIndex(for: channel),
-                                onToggle: { enabled in
-                                    Task { await store.setEnabled(enabled, for: channel.id) }
-                                }
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .onAppear { track(channel, store: store) }
-                        .onDisappear { untrack(channel, store: store) }
-                    }
-                }
-
-                if !store.subscribedChannels.isEmpty {
-                    sectionHeader("channel.section.subscribed")
-                    ForEach(store.subscribedChannels) { channel in
-                        Button {
-                            path.append(Route.subscribed(channel))
-                        } label: {
-                            SubscribedChannelCard(
-                                channel: channel,
-                                run: store.latestRun(for: channel.id),
-                                colorIndex: env.channelColors.displayIndex(for: channel)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .onAppear { track(channel, store: store) }
-                        .onDisappear { untrack(channel, store: store) }
-                    }
-                }
-
-                discoverSection(store)
+        List {
+            if category == .discover {
+                discoverRows(store)
+            } else if store.isLoading && channels(in: store).isEmpty {
+                LoadingLine(text: L10n.string("common.loading", locale: locale))
+                    .listRowBackground(Color.clear)
+            } else if let error = store.error {
+                InlineNotice(text: L10n.string(error.messageKey, locale: locale), detail: error.detailText, kind: .error)
+                    .listRowBackground(Color.clear)
+                Button(L10n.string("common.retry", locale: locale)) { Task { await store.load() } }
+                    .listRowBackground(Color.clear)
+                channelRows(store)
+            } else if channels(in: store).isEmpty {
+                Text(L10n.string("channel.category.empty", locale: locale))
+                    .font(typography.body(15)).foregroundStyle(Palette.inkSecondary)
+                    .listRowBackground(Color.clear)
+            } else {
+                channelRows(store)
             }
-            .padding(.horizontal, Space.xl)
-            .padding(.top, Space.l)
-            .padding(.bottom, 96)
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .refreshable {
-            await store.load()
+            if category == .discover { await store.loadDiscoverable() }
+            else { await store.load() }
         }
         .accessibilityIdentifier("channel-list")
     }
 
-    // MARK: 发现更多
-
-    @ViewBuilder
-    private func discoverSection(_ store: ChannelStore) -> some View {
-        VStack(spacing: Space.m) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    store.isDiscoverExpanded.toggle()
-                }
-                if store.isDiscoverExpanded && store.discoverableChannels.isEmpty {
-                    Task { await store.loadDiscoverable() }
-                }
-            } label: {
-                HStack(spacing: Space.s) {
-                    Text(L10n.string("channel.section.discover", locale: locale))
-                        .font(TypeFace.label(11))
-                        .tracking(1)
-                        .foregroundStyle(Palette.inkTertiary)
-                    if !store.discoverableChannels.isEmpty {
-                        Text("\(store.discoverableChannels.count)")
-                            .font(TypeFace.condensed(10.5, weight: .semibold))
-                            .foregroundStyle(Palette.inkTertiary)
-                    }
-                    Rectangle()
-                        .fill(Palette.line)
-                        .frame(height: 1)
-                    Image(systemName: store.isDiscoverExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Palette.inkTertiary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("channel-discover-toggle")
-
-            // 失败原因不随折叠隐藏：否则用户只看到「发现更多」是空的。
-            if let error = store.discoverError {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    InlineNotice(
-                        text: L10n.string(error.messageKey, locale: locale),
-                        detail: error.detailText,
-                        kind: .error
-                    )
-                    Button(L10n.string("common.retry", locale: locale)) {
-                        Task { await store.loadDiscoverable() }
-                    }
-                    .font(TypeFace.heading(13))
-                    .foregroundStyle(Palette.ink)
-                    .accessibilityIdentifier("channel-discover-retry")
-                }
-            }
-
-            if store.isDiscoverExpanded {
-                if store.discoverError != nil {
-                    EmptyView()
-                } else if store.discoverableChannels.isEmpty {
-                    Text(L10n.string("channel.discover.empty", locale: locale))
-                        .font(TypeFace.footnote)
-                        .foregroundStyle(Palette.inkTertiary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    ForEach(store.discoverableChannels) { channel in
-                        DiscoverableChannelRow(
-                            channel: channel,
-                            // 预览色按 id 稳定取，避免每次渲染都换一个「建议色」。
-                            colorIndex: ChannelTint.fallbackIndex(for: channel.id),
-                            isPending: store.pendingChannelIDs.contains(channel.id),
-                            onSubscribe: {
-                                Task {
-                                    // 用与预览一致的稳定色，避免「看到的颜色」和「订阅后得到的颜色」不同。
-                                    let index = ChannelTint.fallbackIndex(for: channel.id)
-                                    if let subscribed = await store.subscribe(channel.id, colorIndex: index) {
-                                        env.channelColors.setColorIndex(index, for: subscribed.id)
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-        }
-        .padding(.top, Space.l)
-        .accessibilityIdentifier("channel-discover-section")
+    private func channels(in store: ChannelStore) -> [Channel] {
+        store.mineChannels
     }
 
-    private func sectionHeader(_ key: String) -> some View {
-        HStack(spacing: Space.s) {
-            Text(L10n.string(key, locale: locale))
-                .font(TypeFace.label(11))
-                .tracking(1)
-                .foregroundStyle(Palette.inkTertiary)
-            Rectangle()
-                .fill(Palette.line)
-                .frame(height: 1)
+    @ViewBuilder
+    private func channelRows(_ store: ChannelStore) -> some View {
+        ForEach(channels(in: store)) { channel in
+            Group {
+                if channel.canEdit {
+                    ChannelCard(
+                        channel: channel, run: store.latestRun(for: channel.id),
+                        isPending: store.pendingChannelIDs.contains(channel.id),
+                        colorIndex: env.channelColors.displayIndex(for: channel),
+                        surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
+                        stroke: Theme.cardStroke(for: env.appearance.style),
+                        onToggle: { enabled in Task { await store.setEnabled(enabled, for: channel.id) } },
+                        onOpen: { path.append(Route.edit(channel)) }
+                    )
+                } else {
+                    SubscribedChannelCard(
+                        channel: channel, run: store.latestRun(for: channel.id),
+                        colorIndex: env.channelColors.displayIndex(for: channel),
+                        surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
+                        stroke: Theme.cardStroke(for: env.appearance.style),
+                        isPending: store.pendingChannelIDs.contains(channel.id),
+                        onUnsubscribe: { pendingUnsubscribe = channel },
+                        onOpen: { path.append(Route.subscribed(channel)) }
+                    )
+                }
+            }
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 6, leading: Space.xl, bottom: 6, trailing: Space.xl))
+            .onAppear { track(channel, store: store) }
+            .onDisappear { untrack(channel, store: store) }
         }
-        .padding(.top, Space.xs)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("channel-section-\(key)")
+    }
+
+    @ViewBuilder
+    private func discoverRows(_ store: ChannelStore) -> some View {
+        if let error = store.discoverError {
+            InlineNotice(text: L10n.string(error.messageKey, locale: locale), detail: error.detailText, kind: .error)
+                .listRowBackground(Color.clear)
+            Button(L10n.string("common.retry", locale: locale)) { Task { await store.loadDiscoverable() } }
+                .accessibilityIdentifier("channel-discover-retry")
+                .listRowBackground(Color.clear)
+        }
+        if store.isDiscovering && store.discoverableChannels.isEmpty {
+            LoadingLine(text: L10n.string("common.loading", locale: locale))
+                .listRowBackground(Color.clear)
+        } else if store.discoverableChannels.isEmpty {
+            Text(L10n.string("channel.discover.empty", locale: locale))
+                .font(typography.body(15)).foregroundStyle(Palette.inkSecondary)
+                .listRowBackground(Color.clear)
+        } else {
+            ForEach(store.discoverableChannels) { channel in
+                DiscoverableChannelRow(
+                    channel: channel,
+                    colorIndex: ChannelTint.fallbackIndex(for: channel.id),
+                    isPending: store.pendingChannelIDs.contains(channel.id),
+                    surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
+                    stroke: Theme.cardStroke(for: env.appearance.style),
+                    onSubscribe: {
+                        Task {
+                            let index = ChannelTint.fallbackIndex(for: channel.id)
+                            if let subscribed = await store.subscribe(channel.id, colorIndex: index) {
+                                env.channelColors.setColorIndex(index, for: subscribed.id)
+                            }
+                        }
+                    },
+                    onOpen: { path.append(Route.subscribed(channel)) }
+                )
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 6, leading: Space.xl, bottom: 6, trailing: Space.xl))
+            }
+        }
     }
 
     private func track(_ channel: Channel, store: ChannelStore) {
@@ -326,234 +273,242 @@ struct ChannelCard: View {
     let run: Run?
     let isPending: Bool
     var colorIndex: Int?
+    var surface: Color = Palette.surface
+    var stroke: Color = Palette.line
     var onToggle: (Bool) -> Void
-
-    @Environment(\.appLocale) private var locale
+    var onOpen: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.s) {
-                ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
-                Text(channel.name)
-                    .font(TypeFace.heading(15))
-                    .foregroundStyle(Palette.ink)
-                if channel.kind.isFollow {
-                    ChannelBadge(textKey: "channel.kind.follow")
-                }
-                Spacer(minLength: 0)
-                ChannelToggle(isOn: channel.enabled, isPending: isPending, action: onToggle)
-            }
-
-            if !channel.prompt.isEmpty {
-                Text(channel.prompt)
-                    .font(TypeFace.body(12.5))
-                    .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 7)
-            }
-
-            HStack(spacing: Space.s) {
-                if let status = statusChip {
-                    status
-                }
-                if let scheduleText {
-                    Text(scheduleText)
-                        .font(TypeFace.condensed(11, weight: .semibold))
-                        .foregroundStyle(Palette.inkTertiary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.top, 11)
-
-            // 连接器名称直接来自服务端，不再显示 UUID。
-            if !channel.connectors.isEmpty {
-                HStack(spacing: Space.xs) {
-                    ForEach(channel.connectors) { connector in
-                        Text(connector.displayName)
-                            .font(TypeFace.condensed(10.5, weight: .medium))
-                            .foregroundStyle(connector.isUnavailable ? Palette.failedForeground : Palette.inkTertiary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, Space.xs)
-                .accessibilityIdentifier("channel-connectors-\(channel.id)")
-            }
-
-            // 频道已启用但没有连接器：运行必然错过（no-material）。
-            if channel.warnsAboutMissingConnectors {
-                InlineNotice(text: L10n.string("channel.noConnectors", locale: locale))
-                    .padding(.top, Space.s)
-            }
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 14)
-        .background(cardBackground)
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                .strokeBorder(Palette.line, lineWidth: 1)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("channel-card-\(channel.id)")
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(Palette.surface)
-    }
-
-    /// 运行状态三分法：进行中绿、错过中性灰、失败警示色。
-    private var statusChip: StatusChip? {
-        guard channel.enabled else {
-            return StatusChip(style: .neutral, text: L10n.string("channel.state.disabled", locale: locale))
-        }
-        return RunStatusChip.make(run: run, locale: locale)
-    }
-
-    /// 「周一、三、五 08:00」「每天 07:30」「每周二 09:00」
-    private var scheduleText: String? {
-        ScheduleDisplay.summary(channel.schedule, locale: locale)
+        MineChannelCard(channel: channel, run: run, colorIndex: colorIndex, surface: surface, stroke: stroke,
+                        isPending: isPending, actionKey: channel.enabled ? "channel.action.disable" : "channel.action.enable",
+                        onAction: { onToggle(!channel.enabled) }, onOpen: onOpen)
+            .accessibilityIdentifier("channel-card-\(channel.id)")
     }
 }
-
-// MARK: - 订阅频道卡（只读）
-//
-// 不渲染开关、编辑、立即运行、删除：服务端对这些操作返回 403 / 404。
 
 struct SubscribedChannelCard: View {
     let channel: Channel
     let run: Run?
     var colorIndex: Int?
-
-    @Environment(\.appLocale) private var locale
+    var surface: Color = Palette.surface
+    var stroke: Color = Palette.line
+    var isPending: Bool = false
+    var onUnsubscribe: () -> Void = {}
+    var onOpen: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.s) {
-                ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
-                Text(channel.name)
-                    .font(TypeFace.heading(15))
-                    .foregroundStyle(Palette.ink)
-                ChannelBadge(textKey: "channel.kind.subscribed")
-                if channel.kind.isFollow {
-                    ChannelBadge(textKey: "channel.kind.follow")
-                }
-                Spacer(minLength: 0)
-            }
-
-            if !channel.prompt.isEmpty {
-                Text(channel.prompt)
-                    .font(TypeFace.body(12.5))
-                    .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 7)
-            }
-
-            HStack(spacing: Space.s) {
-                if let status = RunStatusChip.make(run: run, locale: locale) {
-                    status
-                }
-                if let scheduleText {
-                    Text(scheduleText)
-                        .font(TypeFace.condensed(11, weight: .semibold))
-                        .foregroundStyle(Palette.inkTertiary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Palette.inkTertiary)
-            }
-            .padding(.top, 11)
-        }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 14)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(Palette.surface)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                .strokeBorder(Palette.line, lineWidth: 1)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("subscribed-card-\(channel.id)")
+        MineChannelCard(channel: channel, run: run, colorIndex: colorIndex, surface: surface, stroke: stroke,
+                        isPending: isPending, actionKey: "subscribed.unsubscribe",
+                        onAction: onUnsubscribe, onOpen: onOpen)
+            .accessibilityIdentifier("subscribed-card-\(channel.id)")
     }
+}
 
-    private var scheduleText: String? {
-        ScheduleDisplay.summary(channel.schedule, locale: locale)
+/// Navigation and footer actions are siblings, never nested Buttons in a List row.
+private struct MineChannelCard: View {
+    let channel: Channel
+    let run: Run?
+    var colorIndex: Int?
+    let surface: Color
+    let stroke: Color
+    let isPending: Bool
+    let actionKey: String
+    let onAction: () -> Void
+    let onOpen: () -> Void
+    @Environment(\.appLocale) private var locale
+    @Environment(AppEnvironment.self) private var env
+    @AppTypography private var typography
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 7) {
+                    ChannelCardHeading(channel: channel, colorIndex: colorIndex)
+                    if !channel.prompt.isEmpty {
+                        Text(channel.prompt)
+                            .font(typography.body(14)).foregroundStyle(Palette.inkSecondary)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("channel-open-\(channel.id)")
+            HStack(spacing: 12) {
+                ChannelCardMetadata(channel: channel, run: run, identifierPrefix: "channel")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: onAction) {
+                    Group {
+                        if isPending { ProgressView().controlSize(.small) }
+                        else { Text(L10n.string(actionKey, locale: locale)).font(typography.label(12)) }
+                    }
+                    .fixedSize(horizontal: true, vertical: true)
+                    .foregroundStyle(Palette.canvas)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Capsule().fill(env.appearance.accent))
+                }
+                .buttonStyle(.plain)
+                .disabled(isPending)
+                .accessibilityIdentifier(channel.canEdit ? "channel-toggle-\(channel.id)" : "channel-unsubscribe-\(channel.id)")
+            }
+        }
+        .padding(.horizontal, 15).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: Radius.medium).fill(surface))
+        .overlay { RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(stroke, lineWidth: 1) }
+        .accessibilityElement(children: .contain)
     }
 }
 
 // MARK: - 可订阅行
 
 struct DiscoverableChannelRow: View {
+    @AppTypography private var typography
+
     let channel: Channel
     var colorIndex: Int?
     let isPending: Bool
+    var surface: Color = Palette.surface
+    var stroke: Color = Palette.line
     var onSubscribe: () -> Void
+    var onOpen: () -> Void = {}
 
     @Environment(\.appLocale) private var locale
+    @Environment(AppEnvironment.self) private var env
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            ChannelDot(channelID: channel.id, diameter: 8, colorIndex: colorIndex)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(channel.name)
-                    .font(TypeFace.body(14.5))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                if !channel.prompt.isEmpty {
-                    Text(channel.prompt)
-                        .font(TypeFace.footnote)
-                        .foregroundStyle(Palette.inkTertiary)
-                        .lineLimit(1)
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 7) {
+                    ChannelCardHeading(channel: channel, colorIndex: colorIndex, showsColor: false)
+                    if !channel.prompt.isEmpty {
+                        Text(channel.prompt)
+                            .font(typography.body(14))
+                            .foregroundStyle(Palette.inkSecondary)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
-            }
-
-            Spacer(minLength: 0)
-
-            Button(action: onSubscribe) {
-                if isPending {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text(L10n.string("channel.subscribe.action", locale: locale))
-                        .font(TypeFace.condensed(11, weight: .semibold))
-                        .foregroundStyle(Palette.canvas)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Palette.ink))
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(isPending)
-            .accessibilityIdentifier("channel-subscribe-\(channel.id)")
+            .accessibilityIdentifier("discover-open-\(channel.id)")
+            HStack(spacing: 12) {
+                ChannelCardMetadata(channel: channel, run: nil, identifierPrefix: "discover")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: onSubscribe) {
+                    if isPending {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text(L10n.string("channel.subscribe.action", locale: locale))
+                            .font(typography.label(12))
+                            .fixedSize(horizontal: true, vertical: true)
+                            .foregroundStyle(Palette.canvas)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(env.appearance.accent))
+                    }
+                }
+                .buttonStyle(.pressable)
+                .disabled(isPending)
+                .accessibilityIdentifier("channel-subscribe-\(channel.id)")
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(Palette.surface)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                .strokeBorder(Palette.line, lineWidth: 1)
-        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: Radius.medium).fill(surface))
+        .overlay { RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(stroke, lineWidth: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("discover-row-\(channel.id)")
+    }
+
+}
+
+/// Badges yield a second line before a long title is squeezed into a narrow column.
+private struct ChannelCardHeading: View {
+    let channel: Channel
+    var colorIndex: Int?
+    var showsColor = true
+    @AppTypography private var typography
+
+    private var title: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if showsColor {
+                ChannelDot(channelID: channel.id, diameter: 7, colorIndex: colorIndex)
+                    .accessibilityIdentifier("channel-color-dot-\(channel.id)")
+            }
+            Text(channel.name)
+                .font(typography.heading(16)).foregroundStyle(Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private var badges: some View {
+        HStack(spacing: 5) {
+            if channel.isSubscription { ChannelBadge(textKey: "channel.kind.subscribed") }
+            if channel.kind.isFollow { ChannelBadge(textKey: "channel.kind.follow") }
+        }
+    }
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                title.fixedSize(horizontal: true, vertical: false)
+                badges
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                title
+                if channel.isSubscription || channel.kind.isFollow { badges.padding(.leading, showsColor ? 15 : 0) }
+            }
+        }
+    }
+}
+
+/// Source icons and schedule share the same row when space permits, stack only when needed.
+private struct ChannelCardMetadata: View {
+    let channel: Channel
+    let run: Run?
+    let identifierPrefix: String
+    @Environment(\.appLocale) private var locale
+    @AppTypography private var typography
+
+    private var icons: some View {
+        ConnectorIconStack(items: channel.connectorDisplayItems)
+            .accessibilityIdentifier("\(identifierPrefix)-connectors-\(channel.id)")
+    }
+    @ViewBuilder private var schedule: some View {
+        if let text = ScheduleDisplay.summary(channel.schedule, locale: locale) {
+            Text(text).font(typography.label(11))
+                .foregroundStyle(Palette.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("\(identifierPrefix)-schedule-\(channel.id)")
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if channel.canEdit && !channel.enabled {
+                StatusChip(style: .neutral, text: L10n.string("channel.state.disabled", locale: locale))
+            } else if let status = RunStatusChip.make(run: run, locale: locale) { status }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 7) { icons; schedule.fixedSize(horizontal: true, vertical: false) }
+                VStack(alignment: .leading, spacing: 5) { icons; schedule }
+            }
+        }
     }
 }
 
 // MARK: - 小徽标
 
 struct ChannelBadge: View {
+    @AppTypography private var typography
+
     let textKey: String
     @Environment(\.appLocale) private var locale
 
     var body: some View {
         Text(L10n.string(textKey, locale: locale))
-            .font(TypeFace.condensed(9.5, weight: .semibold))
+            .font(typography.condensed(9.5, weight: .semibold))
             .foregroundStyle(Palette.inkTertiary)
             .padding(.horizontal, 4)
             .padding(.vertical, 1.5)
@@ -575,7 +530,8 @@ enum RunStatusChip {
         case .queued, .collecting, .writing:
             return StatusChip(style: .running, text: L10n.string("channel.state.running", locale: locale))
         case .missed:
-            return StatusChip(style: .missed, text: L10n.string("channel.state.missed", locale: locale))
+            // No-news/no-material outcomes are internal run history, not reader-facing alerts.
+            return nil
         case .failed:
             return StatusChip(style: .failed, text: L10n.string("channel.state.failed", locale: locale))
         case .published, .cancelled:
@@ -598,11 +554,7 @@ enum ScheduleDisplay {
         if allWeekdays {
             return L10n.format("schedule.everyDay", locale: locale, timeText)
         }
-        if active.count == 1, let first = active.first {
-            let label = L10n.string(first.symbolKey, locale: locale)
-            return L10n.format("schedule.singleWeekday", locale: locale, label, timeText)
-        }
-        let names = active.map { L10n.string($0.symbolKey, locale: locale) }
-        return L10n.format("schedule.multiWeekday", locale: locale, names.joined(separator: "、"), timeText)
+        let names = active.map { $0.key.prefix(1).uppercased() + $0.key.dropFirst() }
+        return "\(names.joined(separator: " ")) \(timeText)"
     }
 }
