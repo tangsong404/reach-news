@@ -34,7 +34,7 @@ struct AskView: View {
         .background(Palette.askBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) { NavTitle(text: "Ask") }
+            ToolbarItem(placement: .principal) { AskAgentAvatar() }
 
         }
         .toolbar(.hidden, for: .tabBar)

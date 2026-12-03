@@ -453,3 +453,4 @@
 "ask.chat.readingChannels" = "Reviewing channels";
 "ask.chat.preparingProposal" = "Preparing a confirmation request";
 "ask.chat.working" = "Preparing a reply";
+"ask.agent.avatar" = "Agent";

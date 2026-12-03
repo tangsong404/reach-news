@@ -479,6 +479,9 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(send.exists)
         XCTAssertGreaterThanOrEqual(send.frame.width, 44)
         XCTAssertLessThanOrEqual(composer.frame.maxX, send.frame.minX)
+        XCTAssertTrue(element("ask-agent-avatar", in: app).exists)
+        XCTAssertFalse(app.navigationBars.staticTexts["Ask"].exists)
+        screenshot("ask-avatar-dark-accessibility")
         screenshot("private-ask-dark-accessibility-long-message")
         composer.tap()
         composer.typeText("继续核对\n保留不同结论")
@@ -573,6 +576,12 @@ final class ReachNewsUITests: XCTestCase {
         field.tap()
         field.typeText("后续影响是什么\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
+        let avatar = element("ask-agent-avatar", in: app)
+        XCTAssertTrue(avatar.waitForExistence(timeout: 5))
+        XCTAssertEqual(avatar.label, "智能体")
+        XCTAssertLessThanOrEqual(avatar.frame.width, 40)
+        XCTAssertFalse(app.navigationBars.staticTexts["Ask"].exists)
+        screenshot("ask-avatar-light")
         screenshot("ask-keyboard-send")
     }
 

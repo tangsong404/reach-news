@@ -453,3 +453,4 @@
 "ask.chat.readingChannels" = "正在查看频道";
 "ask.chat.preparingProposal" = "正在准备确认请求";
 "ask.chat.working" = "正在整理回复";
+"ask.agent.avatar" = "智能体";
