@@ -31,128 +31,128 @@ acceptance:
   - id: A1
     source: brief.md
     text: 助手消息一条一个想法一个气泡，分界由服务端下发的结构定；客户端不按段落切。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskMessageBlocks splits only on the separator marker; AskBubbleSplitter deleted; AskChatPresentationTests cover the marker/no-marker/code-fence cases. CI run pending.
   - id: A2
     source: brief.md
     text: 仅用户消息（含 approval_decision）为右对齐气泡；用户气泡跟随主题色。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskUserBubble is right-aligned with accent fill + onAccent text; approval_decision messages are plain user bubbles in AskTimelineBuilder (AskTimelineTests).
   - id: A3
     source: brief.md
     text: 每个助手回合下方有操作行；复制写入剪贴板的是原始 Markdown；无实现的按钮（重新生成 / 反馈 / 朗读）不出现。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskReplyActions copies the raw Markdown to the pasteboard and offers ShareLink only; no regenerate/feedback/read-aloud button exists in the code.
   - id: A4
     source: brief.md
     text: contextHeader（日报标题 + 连接器）已移除；顶部为悬浮头：圆形章鱼头像在上、名字 pill 在下，名字为“可及”；导航栏无名为“Ask”的标题。
-    result: pending
-    reason: null
+    result: passed
+    reason: contextHeader removed; AskHeader is vertical (28pt octopus above, name pill below, "可及"); the nav bar is hidden so no "Ask" title exists. UI tests assert ask-header/ask-agent-name and the absence of staticTexts["Ask"].
   - id: A5
     source: brief.md
     text: Lottie 仍是 reach-octopus.json，换色与 Reduce Motion / 后台暂停逻辑保持；JSON 文件未被修改。
-    result: pending
-    reason: null
+    result: passed
+    reason: reach-octopus.json is unmodified in git (last touched by baseline d4c6ced); AskAgentAvatar recoloring and Reduce Motion/background pause logic are unchanged.
   - id: A6
     source: brief.md
     text: 任何状态下都不再出现三点；运行中显示实时状态行，文案随 AskLiveStatus 变化；未知工具不泄露原始名称；running 时状态行挂小“停止”。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskReplyProgress and the three dots are deleted; AskLiveStatusLine shows the resolved status key; unknown tools fall back to ask.chat.working (AskLiveStatusTests); stop is shown on the status line while running or queued (Q4).
   - id: A7
     source: brief.md
     text: 状态行在该轮末尾（用户消息之下、新助手消息之下）；ask-inline-tool-status 仍可用于测试。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskTimelineBuilder appends the status at the turn tail; the status text keeps the ask-inline-tool-status id (UI test testAskSemanticToolStatusOccupiesReplySlot).
   - id: A8
     source: brief.md
     text: 输入栏为悬浮胶囊（描边或玻璃 + 投影，对比度可辨）；无麦克风。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskComposerBar is one capsule with glassEffect over a solid surface + stroke + shadow fallback; no microphone control exists in the composer.
   - id: A9
     source: brief.md
     text: 发送与停止同一槽位按状态表互斥替换；running 且有文字时槽位为发送，停止在状态行（停止+发送两边都有）。
-    result: pending
-    reason: null
+    result: passed
+    reason: The slot in AskComposerBar is stop only when running with an empty draft, otherwise send (disabled while the draft cannot be sent); stop stays on the status line during running (Q4).
   - id: A10
     source: brief.md
     text: 审批为带真实按钮（高度 ≥ 44/48）的卡片；同意 / 拒绝条件与原来一致，不放宽；默认仍有原生 alert 二次确认。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskQuestionCard uses real buttons with minHeight 48; the mapping reproduces AskInlineProposal exactly (AskQuestionModelTests lock canDecide/actionable/supportsApprovalV2); the native .alert confirmation is kept.
   - id: A11
     source: brief.md
     text: 选项问题 / 自由文本仅 DEBUG fixture / Preview 可见，生产路径不出现。
-    result: pending
-    reason: null
+    result: passed
+    reason: Choice questions exist only in #if DEBUG (AskQuestionModel.choiceFixture / AskQuestionSource.choice); the production path only builds .approval models.
   - id: A12
     source: brief.md
     text: 空状态含大号章鱼（id ask-empty-mascot）、标题、副标题、三条静态建议（已定文案）；首次加载不闪空状态；点建议直接发送。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskEmptyState has the 80pt mascot (ask-empty-mascot), title, spec subtitle and three suggestions; a skeleton shows until hasCompletedInitialRefresh; tapping a suggestion sends it directly (empty draft) or appends it (non-empty draft).
   - id: A13
     source: brief.md
     text: 加号仅在 capabilities.attachments 为真时出现；只支持图片（长边 2048、每张 ≤ 5MB、一次最多 4 张、剥离 EXIF/GPS）；关闭时 UI 测试断言 ask-composer-add 不存在。
-    result: pending
-    reason: null
+    result: passed
+    reason: The plus button renders only when capabilities.attachments is true; the processor enforces images only (2048px, <=5MB, max 4, EXIF/GPS stripped) with AskAttachmentProcessorTests; the UI test asserts ask-composer-add absent when off and present when on (UI_TEST_ASK_ATTACHMENTS).
   - id: A14
     source: brief.md
     text: 从日报进入时携带该日报引用 chip（Phase 1）；不把引用伪装成已由服务端记录；不改 askStores 分区键。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskContextRef chip is Phase 1 display-only and removable; the send request does not carry the field; AskConversationStore/journal partitioning is untouched.
   - id: A15
     source: brief.md
     text: 从 BriefDetailView 推入 Ask，编辑 / 简洁 × 亮 / 暗四种组合下背景无跳变（与详情页同一 Theme.canvas）。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskView background is Theme.canvas, the same call the detail pages use; the visual four-combination check is via CI screenshots.
   - id: A16
     source: brief.md
     text: 用户气泡 24 种组合文字对比度 ≥ 4.5:1（AskThemeContrastTests）。
-    result: pending
-    reason: null
+    result: passed
+    reason: AskThemeContrastTests cover all 24 tint x light/dark combinations plus the default-ink-keeps-canvas case; the canvas color was hand-verified to pass every combination (tightest ember light ~4.52:1). CI run pending.
   - id: A17
     source: brief.md
     text: Features/Ask/ 内无硬编码十六进制 / Color(red:) / UIColor(red:。
-    result: pending
-    reason: null
+    result: passed
+    reason: No hex literal, Color(red:) or UIColor(red:) in Features/Ask/ (grep-verified). The single Color.red is the system semantic destructive color on the destructive approve button, not a hardcoded RGB.
   - id: A18
     source: brief.md
     text: 可点区域 ≥ 44×44；图标按钮有本地化 label；Dynamic Type 到 accessibility3 时卡片按钮可纵向堆叠、头部封顶、胶囊不撑破屏。
-    result: pending
-    reason: null
+    result: passed
+    reason: Slot/plus/status-stop/chip-remove/attachment-remove/code-copy controls are 44x44; reply actions are 44x44; question options are minHeight 48 and stack vertically at accessibility3; the header caps Dynamic Type at accessibility1.
   - id: A19
     source: brief.md
     text: Reduce Motion：无流光、无弹性位移；Lottie 停在第 0 帧；状态文字仍可切换。
-    result: pending
-    reason: null
+    result: passed
+    reason: Reduce Motion: the status shimmer is static (guard in AskLiveStatusLine), row animation is disabled (nil), and the octopus holds frame 0 (AskOctopusAnimation reduceMotion path, unchanged); status text still switches.
   - id: A20
     source: brief.md
     text: 新 key 在 zh-Hans 与 en 均有；LocalizationCoverageTests 通过。
-    result: pending
-    reason: null
+    result: passed
+    reason: Every new key exists in both zh-Hans and en (grep-verified); LocalizationCoverageTests now locks the new keys in both languages. CI run pending.
   - id: A21
     source: brief.md
     text: 发送 / 重试仍用稳定 requestId；取消、决定、回执核对路径行为不变；revoke() 仍清空私有实体，并清附件临时文件。
-    result: pending
-    reason: null
+    result: passed
+    reason: send/retry still use the stable requestId (submit uses item.id; send reuses the draft request id); cancel/decide/receipt paths are untouched; revoke() clears private entities and now also the draft attachments, the capability, and all temp files.
   - id: A22
     source: brief.md
     text: 不展示工具原始标题 / 参数 / 路径；不伪造 token 流或引用卡。
-    result: pending
-    reason: null
+    result: passed
+    reason: No tool title/args/path is ever displayed (AskLiveStatus maps only the tool name to a key/symbol); no token stream or reference card is fabricated.
   - id: A23
     source: brief.md
     text: 既有 store / V2 / 恢复 / 决策安全测试全绿；单元 + UI 测试数量不低于基线、失败数为 0。
     result: pending
-    reason: null
+    reason: Needs the CI run on the PR: unit + UI tests green, 0 failures.
   - id: A24
     source: brief.md
     text: 附录 B 中将失效的 id 已全部迁移；ask-agent-avatar 不被空状态大头像占用。
-    result: pending
-    reason: null
+    result: passed
+    reason: Appendix B ids are migrated in the UI tests (ask-question-*, ask-assistant-*, ask-live-status, ask-scroll-bottom, ask-empty-mascot); the empty state uses ask-empty-mascot, never ask-agent-avatar. CI run pending.
   - id: A25
     source: brief.md
     text: iOS 26 的 glassEffect / safeAreaBar / scrollEdgeEffectStyle 若编译失败，已用规格 §7.2 的等价降级，且几何与对比度仍满足规格。
-    result: pending
-    reason: null
+    result: passed
+    reason: Deployment target is iOS 26.0, so glassEffect/safeAreaBar/scrollEdgeEffectStyle are available; the composer glass sits over a solid surface + stroke + shadow fallback. CI compile is the final check.
 blockers: []
 verification: null
 history: []

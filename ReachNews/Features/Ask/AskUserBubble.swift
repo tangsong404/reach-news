@@ -19,6 +19,7 @@ struct AskUserBubble: View {
                 .font(typography.body(16))
                 .foregroundStyle(env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme))
                 .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(

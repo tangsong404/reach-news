@@ -7,7 +7,7 @@ final class ReachNewsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false, askPhase: String? = nil) -> XCUIApplication {
+    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false, askPhase: String? = nil, askAttachments: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         if accessibilityText {
@@ -17,6 +17,7 @@ final class ReachNewsUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_STYLE"] = style
         if layoutStress { app.launchEnvironment["UI_TEST_LAYOUT_STRESS"] = "1" }
         if let askPhase { app.launchEnvironment["UI_TEST_ASK_PHASE"] = askPhase }
+        if askAttachments { app.launchEnvironment["UI_TEST_ASK_ATTACHMENTS"] = "1" }
         app.launch()
         XCTAssertTrue(element("feed-row-ui-fixture-brief", in: app).waitForExistence(timeout: 15))
         return app
@@ -471,7 +472,7 @@ final class ReachNewsUITests: XCTestCase {
         field.tap()
         field.typeText("请结合本篇日报分析长期影响，并说明现有归档资料能够支持哪些结论、哪些问题仍然没有证据。\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
-        XCTAssertTrue(element("ask-bubble-assistant", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(element("ask-assistant-ui-assistant-1", in: app).waitForExistence(timeout: 10))
         let composer = element("ask-composer-field", in: app)
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(composer.frame.height, 44)
@@ -479,7 +480,10 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(send.exists)
         XCTAssertGreaterThanOrEqual(send.frame.width, 44)
         XCTAssertLessThanOrEqual(composer.frame.maxX, send.frame.minX)
-        XCTAssertTrue(element("ask-agent-avatar", in: app).exists)
+        XCTAssertTrue(element("ask-header", in: app).exists)
+        let agentName = element("ask-agent-name", in: app)
+        XCTAssertTrue(agentName.exists)
+        XCTAssertEqual(agentName.label, "可及")
         XCTAssertFalse(app.navigationBars.staticTexts["Ask"].exists)
         screenshot("ask-avatar-dark-accessibility")
         screenshot("private-ask-dark-accessibility-long-message")
@@ -500,14 +504,14 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertFalse(element("ask-work-button", in: app).exists)
         XCTAssertFalse(element("ask-work-panel", in: app).exists)
         XCTAssertFalse(element("ask-composer-add", in: app).exists)
-        let proposal = element("ask-inline-proposal-ui-proposal", in: app)
+        let proposal = element("ask-question-ui-proposal", in: app)
         XCTAssertTrue(proposal.waitForExistence(timeout: 10))
-        let approve = app.buttons["ask-proposal-approve-ui-proposal"]
+        let approve = app.buttons["ask-question-option-ui-proposal-approve"]
         XCTAssertTrue(approve.exists)
-        XCTAssertTrue(app.buttons["ask-proposal-reject-ui-proposal"].exists)
+        XCTAssertTrue(app.buttons["ask-question-option-ui-proposal-reject"].exists)
         XCTAssertFalse(app.buttons["查看变更"].exists)
         XCTAssertFalse(element("ask-reply-dots", in: app).exists, "Approval waiting must not pretend the model is thinking")
-        XCTAssertFalse(element("ask-bubble-assistant", in: app).exists, "The agent must pause instead of emitting a long proposal explanation")
+        XCTAssertFalse(element("ask-assistant-ui-assistant-1", in: app).exists, "The agent must pause instead of emitting a long proposal explanation")
         screenshot("approval-v2-waiting-summary")
         screenshot("chat-inline-proposal")
         approve.tap()
@@ -528,12 +532,13 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["<html>This is plain text, not executable HTML.</html>"].exists)
         screenshot("chat-inline-file-preview")
         app.buttons["完成"].firstMatch.tap()
-        let part = element("ask-assistant-part-ui-assistant-1-2", in: app)
+        let reply = element("ask-assistant-ui-assistant-1", in: app)
         for _ in 0..<5 {
-            if part.exists && part.isHittable { break }
+            if reply.exists && reply.isHittable { break }
             app.swipeUp()
         }
-        XCTAssertTrue(part.exists, "One durable assistant message must render as multiple natural bubbles")
+        XCTAssertTrue(reply.exists, "One durable assistant message renders as one document, not paragraph bubbles")
+        XCTAssertTrue(reply.label.contains("这是第二段回复，独立气泡展示。"))
         screenshot("chat-assistant-multiple-bubbles")
         let composer = element("ask-composer-field", in: app)
         composer.tap()
@@ -551,7 +556,7 @@ final class ReachNewsUITests: XCTestCase {
         let field = app.searchFields["brief-ask-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap(); field.typeText("先提出请求\n")
-        let reject = app.buttons["ask-proposal-reject-ui-proposal"]
+        let reject = app.buttons["ask-question-option-ui-proposal-reject"]
         XCTAssertTrue(reject.waitForExistence(timeout: 10))
         reject.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
@@ -568,19 +573,22 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("approval-v2-reject-agent-continued")
     }
 
-    func testAskReplyDotsUnderLatestUserMessageWithoutTopStatus() throws {
+    func testAskLiveStatusUnderLatestUserMessageWithoutTopStatus() throws {
         let app = launch(askPhase: "waiting")
         element("feed-row-ui-fixture-brief", in: app).tap()
         let field = app.searchFields["brief-ask-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap(); field.typeText("等待回复\n")
-        let dots = element("ask-reply-dots", in: app)
-        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        let status = element("ask-live-status", in: app)
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        let statusText = element("ask-inline-tool-status", in: app)
+        XCTAssertTrue(statusText.exists)
+        XCTAssertEqual(statusText.label, "正在处理")
         let user = element("ask-bubble-user", in: app)
-        XCTAssertGreaterThanOrEqual(dots.frame.minY, user.frame.maxY)
+        XCTAssertGreaterThanOrEqual(status.frame.minY, user.frame.maxY)
+        XCTAssertFalse(element("ask-reply-dots", in: app).exists)
         XCTAssertFalse(element("ask-work-button", in: app).exists)
-        XCTAssertFalse(app.staticTexts["正在处理"].exists)
-        screenshot("chat-reply-dots-below-user")
+        screenshot("chat-live-status-below-user")
     }
 
     func testAskSemanticToolStatusOccupiesReplySlot() throws {
@@ -606,13 +614,29 @@ final class ReachNewsUITests: XCTestCase {
         field.tap()
         field.typeText("后续影响是什么\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
-        let avatar = element("ask-agent-avatar", in: app)
-        XCTAssertTrue(avatar.waitForExistence(timeout: 5))
-        XCTAssertEqual(avatar.label, "智能体")
-        XCTAssertLessThanOrEqual(avatar.frame.width, 40)
+        // The header avatar is hidden from VoiceOver so the name is read
+        // once; its 28pt size is set in AskHeader. The test checks the name.
+        XCTAssertTrue(element("ask-header", in: app).exists)
+        let agentName = element("ask-agent-name", in: app)
+        XCTAssertTrue(agentName.waitForExistence(timeout: 5))
+        XCTAssertEqual(agentName.label, "可及")
         XCTAssertFalse(app.navigationBars.staticTexts["Ask"].exists)
         screenshot("ask-avatar-light")
         screenshot("ask-keyboard-send")
+    }
+
+    func testAskComposerAddAppearsWhenAttachmentsCapabilityIsOn() throws {
+        let app = launch(askAttachments: true)
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        let field = app.searchFields["brief-ask-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap(); field.typeText("带图提问\n")
+        XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
+        let add = app.buttons["ask-composer-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        XCTAssertTrue(app.buttons["照片"].waitForExistence(timeout: 5))
+        screenshot("ask-composer-add-attachments-on")
     }
 
     func testGroupedSettingsDarkScreenshots() throws {

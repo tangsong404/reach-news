@@ -37,6 +37,8 @@ struct AskView: View {
         .safeAreaBar(edge: .bottom) {
             if !store.inaccessible {
                 AskComposerBar(store: store, contextRef: AskContextRef(id: brief.id, kind: .brief, title: brief.title))
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -143,8 +145,15 @@ struct AskView: View {
                         if timelineItems.isEmpty && store.errorKey == nil {
                             if store.hasCompletedInitialRefresh {
                                 AskEmptyState { text in
-                                    store.draft = text
-                                    Task { await store.send() }
+                                    // A non-empty draft is never overwritten:
+                                    // the suggestion is appended to it and
+                                    // left for the user to send.
+                                    if store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        store.draft = text
+                                        Task { await store.send() }
+                                    } else {
+                                        store.draft += "\n" + text
+                                    }
                                 }
                             } else {
                                 AskLoadingSkeleton()
@@ -158,6 +167,8 @@ struct AskView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 86)
                     .padding(.bottom, 8)
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: timelineSignature)
                 }
                 .scrollDismissesKeyboard(.interactively)

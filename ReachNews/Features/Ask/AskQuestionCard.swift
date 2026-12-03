@@ -189,6 +189,7 @@ struct AskQuestionCard: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppTypography private var typography
 
     let model: AskQuestionModel
@@ -262,25 +263,12 @@ struct AskQuestionCard: View {
 
                 switch phase {
                 case .pending, .submitting:
-                    HStack(spacing: 12) {
-                        ForEach(model.options) { option in
-                            Button {
-                                decision = option.id
-                            } label: {
-                                Text(option.label)
-                                    .font(typography.label(15))
-                                    .fontWeight(.semibold)
-                                    .frame(maxWidth: .infinity, minHeight: 48)
-                            }
-                            .buttonStyle(AskOptionButtonStyle(
-                                role: option.role,
-                                accent: env.appearance.accent,
-                                onAccent: env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme),
-                                surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
-                                stroke: Theme.cardStroke(for: env.appearance.style)))
-                            .accessibilityIdentifier("ask-question-option-\(model.id)-\(option.id)")
-                            .disabled(!model.canDecide || phase == .submitting)
-                        }
+                    // At very large text sizes the two options stack
+                    // vertically instead of squeezing side by side.
+                    if dynamicTypeSize >= .accessibility3 {
+                        VStack(spacing: 12) { optionButtons(disabled: phase == .submitting) }
+                    } else {
+                        HStack(spacing: 12) { optionButtons(disabled: phase == .submitting) }
                     }
                 default:
                     if let key = model.statusKey(at: now) {
@@ -330,6 +318,28 @@ struct AskQuestionCard: View {
             } message: { _ in
                 if model.losesAccess { Text(L10n.string("ask.private.accessWarning", locale: locale)) }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func optionButtons(disabled: Bool) -> some View {
+        ForEach(model.options) { option in
+            Button {
+                decision = option.id
+            } label: {
+                Text(option.label)
+                    .font(typography.label(15))
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(AskOptionButtonStyle(
+                role: option.role,
+                accent: env.appearance.accent,
+                onAccent: env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme),
+                surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
+                stroke: Theme.cardStroke(for: env.appearance.style)))
+            .accessibilityIdentifier("ask-question-option-\(model.id)-\(option.id)")
+            .disabled(!model.canDecide || disabled)
         }
     }
 

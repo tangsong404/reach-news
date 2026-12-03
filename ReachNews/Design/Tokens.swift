@@ -72,11 +72,6 @@ enum NeutralTokens {
     static let inkTertiary = (light: UInt32(0x6E6A61), dark: UInt32(0xB8B4A8))
     static let chip = (light: UInt32(0xECE7DB), dark: UInt32(0x2E2C26))
     static let field = (light: UInt32(0xF0EBE1), dark: UInt32(0x2A2822))
-    static let askBackground = (light: UInt32(0xF6F5F2), dark: UInt32(0x14140F))
-    static let askSurface = (light: UInt32(0xFFFFFF), dark: UInt32(0x1F1F1A))
-    static let askBubble = (light: UInt32(0xEFEDE8), dark: UInt32(0x31312B))
-    static let askUser = (light: UInt32(0x121211), dark: UInt32(0xEDE9DF))
-    static let askUserText = (light: UInt32(0xF7F6F4), dark: UInt32(0x17170F))
 }
 
 /// 状态色的亮/暗取值。
@@ -131,12 +126,6 @@ enum Palette {
     static let inverseSurface = Color(light: 0x2A2A22, dark: 0xE8E4DA)
     static let onInverse = Color(light: 0xF7F3E9, dark: 0x1A1A14)
 
-    // 追问风：近单色
-    static let askBackground = Color(light: NeutralTokens.askBackground.light, dark: NeutralTokens.askBackground.dark)
-    static let askSurface = Color(light: NeutralTokens.askSurface.light, dark: NeutralTokens.askSurface.dark)
-    static let askBubble = Color(light: NeutralTokens.askBubble.light, dark: NeutralTokens.askBubble.dark)
-    static let askUser = Color(light: NeutralTokens.askUser.light, dark: NeutralTokens.askUser.dark)
-    static let askUserText = Color(light: NeutralTokens.askUserText.light, dark: NeutralTokens.askUserText.dark)
 
     // 正文链接：全局 tint 是近黑的 ink，链接若沿用 tint 就会与正文同色而看不见。
     // 取色板里的 azure，与频道标识色同一明度区间，不与状态色混淆。

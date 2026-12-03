@@ -29,13 +29,25 @@ final class LocalizationCoverageTests: XCTestCase {
     /// 代码里所有字面量 L10n 键也要存在（防止再出现只改一边的情况）。
     func testLiteralL10nKeysExist() throws {
         let zh = try Self.keys(language: "zh-Hans")
+        let en = try Self.keys(language: "en")
         let required = [
             "ask.bar.placeholder", "ask.bar.send",
             "brief.save.confirm.title", "brief.save.remove.title",
-            "me.saved.add", "preferences.appearanceMode"
+            "me.saved.add", "preferences.appearanceMode",
+            // Ask redesign (M10): every new key must exist in both languages.
+            "ask.agent.name", "ask.question.header", "ask.question.header.choice",
+            "ask.question.freeText.placeholder", "ask.question.remainingMinutes",
+            "ask.empty.subtitle", "ask.empty.suggestion.1", "ask.empty.suggestion.2",
+            "ask.empty.suggestion.3", "ask.action.copy", "ask.action.copied",
+            "ask.action.share", "ask.composer.stop", "ask.attachment.photos",
+            "ask.attachment.remove", "ask.attachment.tooLarge",
+            "ask.attachment.unsupportedType", "ask.attachment.limitReached",
+            "ask.attachment.decodeFailed", "ask.scroll.toBottom",
+            "ask.context.remove", "ask.nav.back",
         ]
         for key in required {
             XCTAssertTrue(zh.contains(key), "zh-Hans 缺少 \(key)")
+            XCTAssertTrue(en.contains(key), "en 缺少 \(key)")
         }
     }
 

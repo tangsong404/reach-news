@@ -37,7 +37,7 @@ struct AskContextChip: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Palette.inkSecondary)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -46,7 +46,6 @@ struct AskContextChip: View {
         }
         .padding(.leading, 12)
         .padding(.trailing, 4)
-        .padding(.vertical, 4)
         .background(
             Capsule()
                 .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))

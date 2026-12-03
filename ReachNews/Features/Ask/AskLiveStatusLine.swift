@@ -39,7 +39,7 @@ struct AskLiveStatusLine: View {
                 Button { onStop() } label: {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 12))
-                        .frame(width: 28, height: 28)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

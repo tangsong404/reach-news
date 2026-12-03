@@ -133,7 +133,7 @@ struct AskComposerBar: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 17, weight: .semibold))
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
                 .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
                 .overlay(Circle().stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5))
                 .foregroundStyle(Palette.ink)
@@ -152,7 +152,7 @@ struct AskComposerBar: View {
             } label: {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
                     .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
                     .overlay(Circle().stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5))
                     .foregroundStyle(Palette.ink)
@@ -168,7 +168,7 @@ struct AskComposerBar: View {
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
                     .background(
                         store.canSend ? env.appearance.accent : Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
                         in: Circle()

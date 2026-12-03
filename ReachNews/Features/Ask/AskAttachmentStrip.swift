@@ -22,6 +22,8 @@ struct AskAttachmentStrip: View {
                                 .font(.system(size: 18))
                                 .foregroundStyle(Color.white)
                                 .background(Color.black.opacity(0.35), in: Circle())
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .offset(x: 6, y: -6)
