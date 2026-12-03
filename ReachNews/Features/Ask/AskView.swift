@@ -32,7 +32,11 @@ struct AskView: View {
                 Button(L10n.string("common.retry", locale: locale)) { Task { await store.refreshSafeReceipts() } }
             } else {
                 conversation
-                composer
+            }
+        }
+        .safeAreaBar(edge: .bottom) {
+            if !store.inaccessible {
+                AskComposerBar(store: store)
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -235,41 +239,5 @@ struct AskView: View {
             }
             .font(typography.label(12))
         }
-    }
-
-    private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            ZStack(alignment: .topLeading) {
-                if store.draft.isEmpty {
-                    Text(L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale))
-                        .font(typography.body(15)).foregroundStyle(Palette.inkTertiary)
-                        .padding(.horizontal, 12).padding(.vertical, 10)
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-                AskComposerTextView(text: $store.draft,
-                                    placeholder: L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale),
-                                    fontSize: typography.scaledSize(15))
-                    .accessibilityIdentifier("ask-composer-field")
-            }
-            .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: RoundedRectangle(cornerRadius: 15))
-            if let running = store.running {
-                Button { Task { await store.cancel(running) } } label: {
-                    Image(systemName: "stop.fill").frame(width: 44, height: 44)
-                }
-                .disabled(store.cancellingIDs.contains(running.id) || running.cancelRequestedAt != nil)
-                .accessibilityLabel(L10n.string("ask.private.stop", locale: locale))
-                .accessibilityIdentifier("ask-stop")
-            }
-            Button { Task { await store.send() } } label: {
-                Image(systemName: "arrow.up").frame(width: 44, height: 44)
-                    .background(store.canSend ? env.appearance.accent : Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
-                    .foregroundStyle(store.canSend ? Palette.canvas : Palette.inkTertiary)
-            }
-            .disabled(!store.canSend)
-            .accessibilityLabel(L10n.string("ask.composer.send", locale: locale))
-            .accessibilityIdentifier("ask-composer-send")
-        }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
     }
 }
