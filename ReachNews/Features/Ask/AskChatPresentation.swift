@@ -1,64 +1,22 @@
 import Foundation
 
-/// Presentation-only slices; the durable message ID, text and sequence never change.
-enum AskBubbleSplitter {
-    static func parts(_ text: String) -> [String] {
-        let lines = text.components(separatedBy: "\n")
-        var blocks: [String] = []
-        var current: [String] = []
-        var fence: Character?
-        var fenceLength = 0
-        func flush() {
-            let block = current.joined(separator: "\n").trimmingCharacters(in: .newlines)
-            if !block.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { blocks.append(block) }
-            current = []
-        }
-        for (lineIndex, line) in lines.enumerated() {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if let first = trimmed.first, first == "`" || first == "~" {
-                let count = trimmed.prefix(while: { $0 == first }).count
-                if count >= 3 {
-                    if fence == nil { flush(); fence = first; fenceLength = count }
-                    else if fence == first && count >= fenceLength && trimmed.dropFirst(count).allSatisfy({ $0.isWhitespace }) {
-                        current.append(line); fence = nil; flush(); continue
-                    }
-                }
-            }
-            if fence == nil && trimmed.isEmpty {
-                let structured = current.contains { source in
-                    let value = source.trimmingCharacters(in: .whitespaces)
-                    return value.hasPrefix("- ") || value.hasPrefix("* ") || value.hasPrefix("+ ")
-                        || value.hasPrefix(">") || value.hasPrefix("|")
-                        || value.range(of: "^[0-9]+[.)] ", options: .regularExpression) != nil
-                        || source.hasPrefix("    ")
-                }
-                if structured && lineIndex + 1 < lines.count { current.append(line) }
-                else { flush() }
-            } else { current.append(line) }
-        }
-        flush()
-        // A separated link definition could break a reference in another bubble. Preserve that document.
-        if lines.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("[") && $0.contains("]:") }) {
-            return text.isEmpty ? [] : [text]
-        }
-        return blocks.flatMap(splitLongParagraph)
-    }
+/// Assistant messages arrive as one thought per bubble; the boundary travels
+/// with the content as structure from the server (a separator marker embedded
+/// in the text, or a blocks array). The client never re-splits by paragraph:
+/// a paragraph is not a thought, and paragraph chopping both merges distinct
+/// thoughts and splits single ones.
+///
+/// Until the server sends structured blocks, a message without the marker is
+/// a single block. See workspace/reachnews-ask-backend-todo.md item 1.
+enum AskMessageBlocks {
+    /// Separator marker the server embeds between thoughts.
+    static let separator = "<message_break/>"
 
-    private static func splitLongParagraph(_ block: String) -> [String] {
-        guard block.count > 420, !block.contains("\n"),
-              block.range(of: "^[0-9]+[.)] ", options: .regularExpression) == nil,
-              !["```", "~~~", "#", ">", "- ", "* ", "+ ", "|", "    "].contains(where: { block.hasPrefix($0) }),
-              !block.contains("[") && !block.contains("`") && !block.contains("*") && !block.contains("_") else { return [block] }
-        var parts: [String] = []
-        var current = ""
-        for character in block {
-            current.append(character)
-            if current.count >= 240 && "。！？.!?".contains(character) {
-                parts.append(current); current = ""
-            }
-        }
-        if !current.isEmpty { parts.append(current) }
-        return parts
+    static func parts(_ text: String) -> [String] {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return text.components(separatedBy: separator)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
     }
 }
 
