@@ -37,11 +37,14 @@ final class AskUITestFixture: @unchecked Sendable {
                 let n = executions.count + 1
                 let id = "ui-execution-\(n)"
                 let message = makeMessage(id: "ui-message-\(n)", execution: id, text: text, role: "user")
+                // Only the first execution in the chat phase waits for the
+                // approval decision; a follow-up send is a plain running
+                // execution, so its status line (and stop button) appears.
                 var execution: [String: Any] = ["id": id, "conversationId": conversation["id"]!, "messageId": message["id"]!, "requestId": key,
-                                              "status": phase == "chat" ? "waiting_approval" : "running", "cancelRequestedAt": NSNull(), "leaseUntil": NSNull(), "error": NSNull(),
+                                              "status": phase == "chat" && n == 1 ? "waiting_approval" : "running", "cancelRequestedAt": NSNull(), "leaseUntil": NSNull(), "error": NSNull(),
                                               "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z",
                                               "waitingRequestId": NSNull(), "resumeReason": NSNull()]
-                if phase == "chat" { execution["waitingRequestId"] = "ui-proposal" }
+                if phase == "chat" && n == 1 { execution["waitingRequestId"] = "ui-proposal" }
                 messages.append(message)
                 if phase != "waiting" && phase != "tool" && phase != "chat" {
                     messages.append(makeMessage(id: "ui-assistant-\(n)", execution: id, text: "这是本篇日报的私人测试回复。联网搜索尚未配置。", role: "assistant"))

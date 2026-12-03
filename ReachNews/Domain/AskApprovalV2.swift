@@ -8,6 +8,20 @@ struct AskCapabilities: Codable, Equatable {
     let attachments: AskAttachmentCapability? = nil
 }
 
+extension AskCapabilities {
+    /// Explicit decode: the synthesised decoder does not populate
+    /// `attachments` from a present key on this toolchain (proven by
+    /// testAttachmentsCapabilityDecodesFromFixtureJSON), so read every
+    /// key by hand. The memberwise init is preserved because this lives
+    /// in an extension.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        approvalContinuation = try container.decode(Bool.self, forKey: .approvalContinuation)
+        askPromptEditable = try container.decode(Bool.self, forKey: .askPromptEditable)
+        attachments = try container.decodeIfPresent(AskAttachmentCapability.self, forKey: .attachments)
+    }
+}
+
 /// What the server allows for attachments. Limits come from the server
 /// when present; the client's constants are only a fallback.
 struct AskAttachmentCapability: Codable, Equatable {
@@ -15,6 +29,17 @@ struct AskAttachmentCapability: Codable, Equatable {
     let images: Bool = false
     let maxCount: Int?
     let maxBytes: Int?
+}
+
+extension AskAttachmentCapability {
+    /// Explicit decode, same reason as AskCapabilities: `images` must be
+    /// read from the payload, not silently left at its default.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        images = try container.decodeIfPresent(Bool.self, forKey: .images) ?? false
+        maxCount = try container.decodeIfPresent(Int.self, forKey: .maxCount)
+        maxBytes = try container.decodeIfPresent(Int.self, forKey: .maxBytes)
+    }
 }
 struct AskApprovalTarget: Codable, Equatable, Hashable {
     let id: String?
