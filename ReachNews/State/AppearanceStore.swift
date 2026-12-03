@@ -74,7 +74,8 @@ final class AppearanceStore {
     /// Pure contrast decision, testable without a store. Candidates in order:
     /// canvas, then black or white, whichever reads better on the accent.
     /// The first reaching 4.5:1 wins; otherwise the highest-contrast candidate wins.
-    static func onAccentHex(accentHex: UInt32, canvasHex: UInt32) -> UInt32 {
+    /// Nonisolated: it touches no store state, so unit tests can call it directly.
+    nonisolated static func onAccentHex(accentHex: UInt32, canvasHex: UInt32) -> UInt32 {
         let accent = rgba(accentHex)
         if rgba(canvasHex).contrast(with: accent) >= 4.5 { return canvasHex }
         let black = AskOctopusTheme.RGBA(red: 0, green: 0, blue: 0, alpha: 1)
@@ -82,7 +83,7 @@ final class AppearanceStore {
         return black.contrast(with: accent) >= white.contrast(with: accent) ? 0x000000 : 0xFFFFFF
     }
 
-    private static func rgba(_ hex: UInt32) -> AskOctopusTheme.RGBA {
+    nonisolated private static func rgba(_ hex: UInt32) -> AskOctopusTheme.RGBA {
         AskOctopusTheme.RGBA(
             red: Double((hex >> 16) & 0xFF) / 255,
             green: Double((hex >> 8) & 0xFF) / 255,
