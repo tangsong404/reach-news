@@ -5,7 +5,11 @@ struct AskCapabilities: Codable, Equatable {
     let askPromptEditable: Bool
     /// Attachment support. Absent means unsupported: the plus button stays
     /// hidden and no attachment field is ever sent.
-    let attachments: AskAttachmentCapability? = nil
+    /// No default value here on purpose: on this toolchain a defaulted
+    /// `let` is never read from the payload by the synthesised decoder
+    /// and cannot be assigned by a hand-written init either, so the
+    /// default lives on the inits' parameters instead.
+    let attachments: AskAttachmentCapability?
 
     init(approvalContinuation: Bool, askPromptEditable: Bool, attachments: AskAttachmentCapability? = nil) {
         self.approvalContinuation = approvalContinuation
@@ -31,7 +35,9 @@ struct AskCapabilities: Codable, Equatable {
 /// when present; the client's constants are only a fallback.
 struct AskAttachmentCapability: Codable, Equatable {
     /// Image uploads are allowed. Other kinds are never offered.
-    let images: Bool = false
+    /// No default value here, same reason as AskCapabilities.attachments:
+    /// the default lives on the inits' parameters instead.
+    let images: Bool
     let maxCount: Int?
     let maxBytes: Int?
 
