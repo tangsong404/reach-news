@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 struct AskQuestionOption: Identifiable, Equatable {
     enum Role: Equatable { case primary, secondary, destructive }
@@ -76,13 +77,15 @@ struct AskQuestionModel: Identifiable, Equatable {
     ) -> AskQuestionModel {
         let losesAccess = ["channel.unsubscribe", "channel.delete"].contains(proposal.operation)
             && proposal.payload["channelId"].string == briefChannelID
+        // Only a genuinely destructive operation gets the red approve
+        // button. Unsubscribing is routine: it gets the theme accent
+        // primary treatment, not alarm red.
         let destructiveApprove = proposal.operation.hasSuffix(".delete")
-            || proposal.operation.hasSuffix(".unsubscribe")
         return AskQuestionModel(
             id: proposal.id,
             source: .approval(proposal),
             title: proposal.summary,
-            details: proposal.effects ?? [],
+            details: visibleEffects(proposal.effects),
             warnings: proposal.warnings ?? [],
             options: [
                 AskQuestionOption(id: "reject", label: rejectLabel, role: .secondary),
@@ -98,6 +101,26 @@ struct AskQuestionModel: Identifiable, Equatable {
             supportsApprovalV2: supportsApprovalV2,
             transientRunning: transientRunning
         )
+    }
+
+    /// Effect rows whose value is a bare 否/无 (or English no/none) read
+    /// as a debug dump — "订阅状态：否" says nothing a user can act on —
+    /// so they are dropped. All other effect rows are kept verbatim.
+    static func visibleEffects(_ effects: [String]?) -> [String] {
+        (effects ?? []).filter { !isBareNegative($0) }
+    }
+
+    static func isBareNegative(_ effect: String) -> Bool {
+        let negatives: Set<String> = ["否", "无", "no", "none"]
+        let trimmed = effect.trimmingCharacters(in: .whitespacesAndNewlines)
+        if negatives.contains(trimmed.lowercased()) { return true }
+        for separator in ["：", ":"] {
+            if let range = trimmed.range(of: separator, options: .backwards) {
+                let value = trimmed[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+                if negatives.contains(value.lowercased()) { return true }
+            }
+        }
+        return false
     }
 
     func phase(at now: Date) -> Phase {
@@ -180,11 +203,11 @@ extension AskQuestionModel {
 // MARK: - View
 
 /// The approval/question card: a theme surface card, not a bubble. Real
-/// buttons (≥ 48pt), approve as primary accent — destructive red when the
-/// operation deletes or unsubscribes — reject as secondary. The native
-/// `.alert` confirmation is kept, with the loses-access warning in its
-/// message. The phase is computed from the timeline's clock, so expiry
-/// flips without rebuilding the timeline.
+/// buttons (≥ 48pt), balanced and the same size: approve as primary accent
+/// — destructive red only when the operation deletes — reject as a visibly
+/// filled muted secondary. The native `.alert` confirmation is kept, with
+/// the loses-access warning in its message. The phase is computed from the
+/// timeline's clock, so expiry flips without rebuilding the timeline.
 struct AskQuestionCard: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
@@ -195,7 +218,6 @@ struct AskQuestionCard: View {
     let model: AskQuestionModel
     @Bindable var store: AskConversationStore
     let briefChannelID: String
-    var onStop: (() -> Void)?
 
     @State private var decision: String?
 
@@ -222,7 +244,7 @@ struct AskQuestionCard: View {
     @ViewBuilder
     private func cardContent(now: Date) -> some View {
         let phase = model.phase(at: now)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: "questionmark.circle")
                         .font(.system(size: 14))
@@ -286,24 +308,8 @@ struct AskQuestionCard: View {
                             .foregroundStyle(Palette.inkSecondary)
                     }
                 }
-
-                if (phase == .pending || phase == .submitting), let onStop {
-                    Button { onStop() } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "stop.fill")
-                                .font(.system(size: 11))
-                            Text(L10n.string("ask.composer.stop", locale: locale))
-                                .font(typography.label(13))
-                        }
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("ask-execution-cancel-\(model.executionID)")
-                }
             }
-            .padding(14)
+            .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
@@ -344,7 +350,7 @@ struct AskQuestionCard: View {
                 role: option.role,
                 accent: env.appearance.accent,
                 onAccent: env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme),
-                surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
+                secondaryFill: Color(uiColor: .secondarySystemFill),
                 stroke: Theme.cardStroke(for: env.appearance.style)))
             .accessibilityIdentifier("ask-question-option-\(model.id)-\(option.id)")
             .disabled(!model.canDecide || disabled)
@@ -361,13 +367,15 @@ struct AskQuestionCard: View {
 }
 
 /// The option button chrome: primary fills with the theme accent (text in
-/// `onAccent`), secondary fills with the theme surface and a stroke,
-/// destructive fills with the system red. Press feedback is a light fade.
+/// `onAccent`), secondary fills with a muted system fill — visibly filled
+/// against the card surface in light and dark mode, where a surface fill
+/// would be invisible — destructive fills with the system red. Press
+/// feedback is a light fade.
 struct AskOptionButtonStyle: ButtonStyle {
     let role: AskQuestionOption.Role
     let accent: Color
     let onAccent: Color
-    let surface: Color
+    let secondaryFill: Color
     let stroke: Color
 
     func makeBody(configuration: Configuration) -> some View {
@@ -384,7 +392,7 @@ struct AskOptionButtonStyle: ButtonStyle {
     private var background: Color {
         switch role {
         case .primary: return accent
-        case .secondary: return surface
+        case .secondary: return secondaryFill
         case .destructive: return Color.red
         }
     }

@@ -233,11 +233,7 @@ struct AskView: View {
         case .replyActions(_, let messageID, let text):
             AskReplyActions(messageID: messageID, text: text)
         case .question(let model):
-            AskQuestionCard(model: model, store: store, briefChannelID: brief.channelID, onStop: {
-                if let execution = store.executions.first(where: { $0.id == model.executionID }) {
-                    Task { await store.cancel(execution) }
-                }
-            })
+            AskQuestionCard(model: model, store: store, briefChannelID: brief.channelID)
         case .artifact(let artifact):
             Button { Task { await store.preview(artifact) } } label: {
                 Label(artifact.name, systemImage: "doc.text")

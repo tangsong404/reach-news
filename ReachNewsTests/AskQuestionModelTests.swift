@@ -15,13 +15,14 @@ final class AskQuestionModelTests: XCTestCase {
         summary: String? = "创建一个停用的测试频道，可以吗？",
         expiresAt: String = "2099-01-01T00:00:00Z",
         decision: String? = nil,
-        businessResult: AskValue? = nil
+        businessResult: AskValue? = nil,
+        effects: [String]? = ["仅自己可见，当前保持停用"]
     ) -> AskProposal {
         AskProposal(id: "p1", conversationId: "c1", executionId: "e1", operation: operation,
                     payload: .object(["channelId": .string("ch-1")]), status: status, result: businessResult,
                     preview: nil, expiresAt: expiresAt, createdAt: "2026-12-03T00:00:00Z", decidedAt: nil,
                     toolCallId: toolCallId, summary: summary, target: AskApprovalTarget(id: nil, name: "测试频道", kind: "channel"),
-                    effects: ["仅自己可见，当前保持停用"], version: version, decision: decision, actionStatus: actionStatus)
+                    effects: effects, version: version, decision: decision, actionStatus: actionStatus)
     }
 
     private func make(
@@ -59,9 +60,10 @@ final class AskQuestionModelTests: XCTestCase {
         XCTAssertEqual(model.options[0].role, .secondary)
     }
 
-    func testUnsubscribeOperationMakesApproveDestructive() {
+    func testUnsubscribeOperationUsesPrimaryAccentNotRed() {
+        // Unsubscribing is routine, not destructive: only .delete gets red.
         let model = make(proposal(operation: "channel.unsubscribe"))
-        XCTAssertEqual(model.options[1].role, .destructive)
+        XCTAssertEqual(model.options[1].role, .primary)
     }
 
     func testLosesAccessWhenUnsubscribingTheCurrentBriefChannel() {
@@ -128,5 +130,22 @@ final class AskQuestionModelTests: XCTestCase {
         let model = make(proposal(status: "approved", actionStatus: "succeeded", decision: "approve", businessResult: result))
         XCTAssertEqual(model.phase(at: Date()), .succeeded)
         XCTAssertEqual(model.statusKey(at: Date()), "ask.private.businessCompleted")
+    }
+
+    func testEffectRowsWithBareNegativeValuesAreDropped() {
+        // "订阅状态：否 / 订阅颜色：无" read as debug dumps; only the
+        // meaningful row survives.
+        let model = make(proposal(effects: ["订阅状态：否", "订阅颜色：无", "否", "仅自己可见，当前保持停用"]))
+        XCTAssertEqual(model.details, ["仅自己可见，当前保持停用"])
+    }
+
+    func testEffectRowsWithEnglishBareNegativesAreDropped() {
+        let model = make(proposal(effects: ["Subscription: no", "Color: none", "Visible only to you"]))
+        XCTAssertEqual(model.details, ["Visible only to you"])
+    }
+
+    func testEffectRowsWithRealValuesAreKept() {
+        let model = make(proposal(effects: ["订阅状态：是", "颜色：蓝色", "10:30 开始"]))
+        XCTAssertEqual(model.details, ["订阅状态：是", "颜色：蓝色", "10:30 开始"])
     }
 }
