@@ -6,14 +6,19 @@ struct AskCapabilities: Codable, Equatable {
     /// Attachment support. Absent means unsupported: the plus button stays
     /// hidden and no attachment field is ever sent.
     let attachments: AskAttachmentCapability? = nil
-}
 
-extension AskCapabilities {
+    init(approvalContinuation: Bool, askPromptEditable: Bool, attachments: AskAttachmentCapability? = nil) {
+        self.approvalContinuation = approvalContinuation
+        self.askPromptEditable = askPromptEditable
+        self.attachments = attachments
+    }
+
     /// Explicit decode: the synthesised decoder does not populate
     /// `attachments` from a present key on this toolchain (proven by
     /// testAttachmentsCapabilityDecodesFromFixtureJSON), so read every
-    /// key by hand. The memberwise init is preserved because this lives
-    /// in an extension.
+    /// key by hand. This lives in the struct body, not an extension:
+    /// an extension init cannot assign a `let` that already carries a
+    /// default value.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         approvalContinuation = try container.decode(Bool.self, forKey: .approvalContinuation)
@@ -29,9 +34,13 @@ struct AskAttachmentCapability: Codable, Equatable {
     let images: Bool = false
     let maxCount: Int?
     let maxBytes: Int?
-}
 
-extension AskAttachmentCapability {
+    init(images: Bool = false, maxCount: Int? = nil, maxBytes: Int? = nil) {
+        self.images = images
+        self.maxCount = maxCount
+        self.maxBytes = maxBytes
+    }
+
     /// Explicit decode, same reason as AskCapabilities: `images` must be
     /// read from the payload, not silently left at its default.
     init(from decoder: Decoder) throws {
