@@ -478,3 +478,9 @@
 "ask.empty.suggestion.2" = "帮我梳理一下事件的背景和来龙去脉";
 "ask.empty.suggestion.3" = "有哪些值得后续跟踪的线索？";
 "ask.scroll.toBottom" = "回到底部";
+"ask.attachment.decodeFailed" = "无法读取这张图片";
+"ask.attachment.limitReached" = "一次最多只能发 4 张图片";
+"ask.attachment.photos" = "照片";
+"ask.attachment.remove" = "移除附件";
+"ask.attachment.tooLarge" = "图片过大";
+"ask.attachment.unsupportedType" = "不支持的图片类型";

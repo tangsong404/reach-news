@@ -4,7 +4,12 @@ import CryptoKit
 protocol AskServing: AnyObject {
     var identity: String? { get }
     func snapshot(briefID: String, conversationID: String?, cursors: AskCursors) async throws -> AskSnapshot
-    func enqueue(briefID: String, text: String, requestID: String) async throws -> AskAcceptedMessage
+    func enqueue(briefID: String, text: String, requestID: String, attachmentIds: [String] = []) async throws -> AskAcceptedMessage
+    /// Uploads one processed image and returns its server attachment id.
+    /// The endpoint does not exist on the server yet (backend item 3); until
+    /// it does, this is only reachable in the DEBUG fixture, where the plus
+    /// button is gated on `capabilities.attachments`.
+    func uploadAttachment(fileURL: URL, mimeType: String) async throws -> String
     func cancel(conversationID: String, executionID: String) async throws -> AskExecution
     func decide(conversationID: String, proposalID: String, decision: String, requestID: String, expectedVersion: Int) async throws -> AskDecisionReceipt
     func receipt(conversationID: String, proposalID: String) async throws -> AskMinimalReceipt
@@ -47,13 +52,34 @@ final class AskAPIClient: AskServing {
         setProtocolV2(snapshot.supportsApprovalV2, for: requestIdentity)
         return snapshot
     }
-    func enqueue(briefID: String, text: String, requestID: String) async throws -> AskAcceptedMessage {
+    func enqueue(briefID: String, text: String, requestID: String, attachmentIds: [String] = []) async throws -> AskAcceptedMessage {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.utf16.count <= 20_000,
               !requestID.isEmpty, requestID.count <= 128 else { throw AskClientError.invalidInput }
+        var body: [String: Any] = ["message": text, "requestId": requestID]
+        // Whether the old server ignores unknown fields is unverified, so
+        // the field is only sent when there are attachments to reference.
+        if !attachmentIds.isEmpty { body["attachmentIds"] = attachmentIds }
         var request = try makeRequest(path: "/api/v1/briefs/\(component(briefID))/ask", method: "POST",
-                                      body: ["message": text, "requestId": requestID])
+                                      body: body)
         request.setValue(requestID, forHTTPHeaderField: "Idempotency-Key")
         return try await json(request, status: 202, wireKind: knowsV2 ? "messageReceipt" : nil)
+    }
+    func uploadAttachment(fileURL: URL, mimeType: String) async throws -> String {
+        let data: Data
+        do { data = try Data(contentsOf: fileURL) } catch { throw AskClientError.invalidInput }
+        let boundary = "AskAttachment-" + UUID().uuidString
+        var body = Data()
+        func append(_ string: String) { body.append(Data(string.utf8)) }
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileURL.lastPathComponent)\"\r\n")
+        append("Content-Type: \(mimeType)\r\n\r\n")
+        body.append(data)
+        append("\r\n--\(boundary)--\r\n")
+        var request = try makeRequest(path: "/api/v1/ask/attachments", method: "POST")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        let response: AskAttachmentUploadResponse = try await json(request, status: 201)
+        return response.attachmentId
     }
     func cancel(conversationID: String, executionID: String) async throws -> AskExecution {
         let request = try makeRequest(path: "/api/v1/ask/conversations/\(component(conversationID))/executions/\(component(executionID))/cancel", method: "POST")
@@ -93,7 +119,7 @@ final class AskAPIClient: AskServing {
     private func component(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? ""
     }
-    private func makeRequest(path: String, method: String = "GET", body: [String: String]? = nil,
+    private func makeRequest(path: String, method: String = "GET", body: [String: Any]? = nil,
                              query: [URLQueryItem] = []) throws -> URLRequest {
         guard let token = credentials.token(), !token.isEmpty else { throw AskClientError.unauthorized }
         guard var parts = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
@@ -141,4 +167,10 @@ final class AskAPIClient: AskServing {
         let envelope = try? JSONDecoder().decode(AskValue.self, from: data)
         return .server(envelope?["error"]["code"].string ?? "request_failed")
     }
+}
+
+/// The upload response: the server's id for the stored image, referenced by
+/// `enqueue` as an `attachmentId`.
+private struct AskAttachmentUploadResponse: Decodable {
+    let attachmentId: String
 }

@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// The composer: one capsule holding the text field and a single slot that
@@ -17,12 +18,62 @@ struct AskComposerBar: View {
 
     @Bindable var store: AskConversationStore
 
+    @State private var selectedItems: [PhotosPickerItem] = []
+    @State private var attachmentErrorKey: String?
+
     private var draftIsEmpty: Bool {
         store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let attachmentErrorKey {
+                Text(L10n.string(attachmentErrorKey, locale: locale))
+                    .font(typography.label(12))
+                    .foregroundStyle(Palette.failedForeground)
+                    .padding(.horizontal, 16)
+            }
+            if !store.draftAttachments.isEmpty {
+                AskAttachmentStrip(attachments: store.draftAttachments) { attachment in
+                    store.removeDraftAttachment(attachment)
+                }
+                .padding(.horizontal, 16)
+            }
+            capsule
+        }
+        .padding(.bottom, 8)
+        .onChange(of: selectedItems) { _, items in
+            guard !items.isEmpty else { return }
+            selectedItems = []
+            Task {
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        if let key = await store.addDraftAttachment(data: data) {
+                            showAttachmentError(key)
+                        } else {
+                            attachmentErrorKey = nil
+                        }
+                    } else {
+                        showAttachmentError("ask.attachment.decodeFailed")
+                    }
+                }
+            }
+        }
+    }
+
+    private func showAttachmentError(_ key: String) {
+        attachmentErrorKey = key
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if attachmentErrorKey == key { attachmentErrorKey = nil }
+        }
+    }
+
+    private var capsule: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            if store.attachmentsEnabled {
+                plusMenu
+            }
             ZStack(alignment: .topLeading) {
                 if store.draft.isEmpty {
                     Text(L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale))
@@ -57,7 +108,31 @@ struct AskComposerBar: View {
         }
         .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 12)
-        .padding(.bottom, 8)
+    }
+
+    /// The plus button: Photos only — no camera, no files (user decisions
+    /// Q5/Q10). Hidden entirely until `capabilities.attachments` is true.
+    private var plusMenu: some View {
+        Menu {
+            PhotosPicker(
+                selection: $selectedItems,
+                maxSelectionCount: max(1, store.remainingAttachmentSlots),
+                matching: .images
+            ) {
+                Label(L10n.string("ask.attachment.photos", locale: locale), systemImage: "photo")
+            }
+            .disabled(store.remainingAttachmentSlots <= 0)
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: 36, height: 36)
+                .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
+                .overlay(Circle().stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5))
+                .foregroundStyle(Palette.ink)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.string("ask.composer.add", locale: locale))
+        .accessibilityIdentifier("ask-composer-add")
     }
 
     @ViewBuilder

@@ -3,6 +3,18 @@ import Foundation
 struct AskCapabilities: Codable, Equatable {
     let approvalContinuation: Bool
     let askPromptEditable: Bool
+    /// Attachment support. Absent means unsupported: the plus button stays
+    /// hidden and no attachment field is ever sent.
+    let attachments: AskAttachmentCapability? = nil
+}
+
+/// What the server allows for attachments. Limits come from the server
+/// when present; the client's constants are only a fallback.
+struct AskAttachmentCapability: Codable, Equatable {
+    /// Image uploads are allowed. Other kinds are never offered.
+    let images: Bool = false
+    let maxCount: Int?
+    let maxBytes: Int?
 }
 struct AskApprovalTarget: Codable, Equatable, Hashable {
     let id: String?

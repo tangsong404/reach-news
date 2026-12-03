@@ -478,3 +478,9 @@
 "ask.empty.suggestion.2" = "Help me understand the background and full story.";
 "ask.empty.suggestion.3" = "What leads are worth following up on?";
 "ask.scroll.toBottom" = "Back to latest";
+"ask.attachment.decodeFailed" = "Couldn’t read this image";
+"ask.attachment.limitReached" = "You can send up to 4 images at a time";
+"ask.attachment.photos" = "Photos";
+"ask.attachment.remove" = "Remove attachment";
+"ask.attachment.tooLarge" = "This image is too large";
+"ask.attachment.unsupportedType" = "This image type isn’t supported";

@@ -11,6 +11,7 @@ final class AskUITestFixture: @unchecked Sendable {
     private var decision: String?
     private var frozenReceipt: [String: Any]?
     private var pendingCompletion = false
+    private var uploadedAttachments = 0
     private let conversation: [String: Any] = ["id": "ui-ask-conversation", "userId": "ui-fixture-user", "briefId": "ui-fixture-brief", "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z"]
 
     func response(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
@@ -19,8 +20,8 @@ final class AskUITestFixture: @unchecked Sendable {
         let payload: Any
         var status = 200
         if path.hasSuffix("/ask") && request.httpMethod == "POST" {
-            let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: String] ?? [:]
-            guard let key = body["requestId"], let text = body["message"] else { throw URLError(.badServerResponse) }
+            let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any] ?? [:]
+            guard let key = body["requestId"] as? String, let text = body["message"] as? String else { throw URLError(.badServerResponse) }
             if let old = executions.first(where: { $0["requestId"] as? String == key }),
                let message = messages.first(where: { $0["id"] as? String == old["messageId"] as? String }) {
                 payload = ["conversation": conversation, "message": message, "execution": old, "reused": true]
@@ -41,6 +42,10 @@ final class AskUITestFixture: @unchecked Sendable {
                 payload = ["conversation": conversation, "message": message, "execution": execution, "reused": false]
             }
             status = 202
+        } else if path.hasSuffix("/attachments") && request.httpMethod == "POST" {
+            uploadedAttachments += 1
+            payload = ["attachmentId": "ui-attachment-\(uploadedAttachments)"]
+            status = 201
         } else if path.hasSuffix("/cancel") {
             let id = path.split(separator: "/").dropLast().last.map(String.init) ?? ""
             guard let index = executions.firstIndex(where: { $0["id"] as? String == id }) else { throw URLError(.badURL) }
@@ -84,7 +89,11 @@ final class AskUITestFixture: @unchecked Sendable {
                 messages.append(makeMessage(id: "ui-assistant-1", execution: "ui-execution-1", text: text, role: "assistant"))
             }
             let activity: [String: Any] = ["id": "ui-activity", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "toolName": "get_brief", "title": "读取本篇日报", "status": phase == "tool" ? "running" : "completed", "args": [:], "createdAt": "2026-12-03T00:00:00Z", "finishedAt": NSNull(), "result": ["status": "completed"]]
-            payload = ["protocolVersion": 2, "capabilities": ["approvalContinuation": true, "askPromptEditable": true],
+            var capabilities: [String: Any] = ["approvalContinuation": true, "askPromptEditable": true]
+            if ProcessInfo.processInfo.environment["UI_TEST_ASK_ATTACHMENTS"] == "1" {
+                capabilities["attachments"] = ["images": true, "maxCount": 4, "maxBytes": 5242880]
+            }
+            payload = ["protocolVersion": 2, "capabilities": capabilities,
                        "conversation": conversation, "messages": messages, "executions": executions,
                        "activities": executions.isEmpty ? [] : [activity], "proposals": executions.isEmpty ? [] : [proposal],
                        "artifacts": executions.isEmpty ? [] : [["id": "ui-artifact", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "name": "分析.txt", "mime": "text/plain", "bytes": 60, "createdAt": "2026-12-03T00:00:01Z"]],

@@ -20,6 +20,14 @@ final class AskConversationStore {
     private(set) var decidingIDs: Set<String> = []
     private(set) var cancellingIDs: Set<String> = []
     private(set) var isLoading = false
+    /// The server's attachment capability, from the latest snapshot. Nil
+    /// means unsupported: the plus button stays hidden.
+    private(set) var attachmentCapability: AskAttachmentCapability? = nil
+    var attachmentsEnabled: Bool { attachmentCapability?.images == true }
+    /// Images processed for the current draft, waiting to be sent with it.
+    var draftAttachments: [AskPendingAttachment] = []
+    private var draftAttachmentRequestID: String? = nil
+    private let attachmentProcessor = AskAttachmentProcessor()
     /// True once the first snapshot refresh has succeeded. The empty state
     /// shows a loading skeleton until this flips, so the page never flashes
     /// an empty state while the first load is still in flight.
@@ -165,6 +173,7 @@ final class AskConversationStore {
             let baseline = first.events.map(\.id).max() ?? 0
             if let version = first.protocolVersion, version != 1 && version != 2 { throw AskClientError.protocolMismatch }
             supportsApprovalV2 = first.supportsApprovalV2
+            attachmentCapability = first.capabilities?.attachments
             conversation = first.conversation
             messages = unique(pages.flatMap(\.messages)).sorted { $0.seq < $1.seq }
             let previousExecutions = executions
@@ -201,7 +210,50 @@ final class AskConversationStore {
     func send() async {
         guard canSend else { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        await submit(AskPendingMessage(id: UUID().uuidString, text: text), clearDraft: true)
+        // The draft's request id already names the temp folder its images
+        // live in, so the pending message reuses it and no file moves.
+        let requestID = draftAttachmentRequestID ?? UUID().uuidString
+        let item = AskPendingMessage(id: requestID, text: text, attachments: draftAttachments)
+        draftAttachments = []
+        draftAttachmentRequestID = nil
+        await submit(item, clearDraft: true)
+    }
+
+    /// How many more images the user may add to this draft. The limit comes
+    /// from the server capability when present, else the client fallback.
+    var remainingAttachmentSlots: Int {
+        let max = attachmentCapability?.maxCount ?? AskAttachmentProcessor.maxCount
+        return max(0, max - draftAttachments.count)
+    }
+
+    /// Processes one picked image into the draft. Returns an error key when
+    /// the image cannot be used, or nil on success.
+    func addDraftAttachment(data: Data) async -> String? {
+        guard attachmentsEnabled else { return "ask.attachment.unsupportedType" }
+        guard remainingAttachmentSlots > 0 else { return "ask.attachment.limitReached" }
+        let requestID = draftAttachmentRequestID ?? UUID().uuidString
+        do {
+            let attachment = try await attachmentProcessor.process(
+                data, requestID: requestID,
+                maxBytes: attachmentCapability?.maxBytes ?? AskAttachmentProcessor.maxBytes)
+            draftAttachmentRequestID = requestID
+            draftAttachments.append(attachment)
+            return nil
+        } catch let failure as AskAttachmentProcessor.Failure {
+            switch failure {
+            case .tooLarge: return "ask.attachment.tooLarge"
+            case .unsupportedType: return "ask.attachment.unsupportedType"
+            case .decodeFailed: return "ask.attachment.decodeFailed"
+            }
+        } catch {
+            return "ask.attachment.decodeFailed"
+        }
+    }
+
+    func removeDraftAttachment(_ attachment: AskPendingAttachment) {
+        draftAttachments.removeAll { $0.id == attachment.id }
+        try? FileManager.default.removeItem(at: attachment.fileURL)
+        if draftAttachments.isEmpty { draftAttachmentRequestID = nil }
     }
 
     func retry(_ item: AskPendingMessage) async {
@@ -222,7 +274,38 @@ final class AskConversationStore {
         let scope = generation
         defer { if scope == generation { sendingIDs.remove(item.id) } }
         do {
-            let accepted = try await api.enqueue(briefID: briefID, text: item.text, requestID: item.id)
+            var working = item
+            var attachmentIDs: [String] = []
+            for attachment in working.attachments {
+                if attachment.status == .uploaded, let serverID = attachment.serverID {
+                    attachmentIDs.append(serverID)
+                    continue
+                }
+                if attachment.status == .failed
+                    || !FileManager.default.fileExists(atPath: attachment.fileURL.path) {
+                    // The file is gone from Caches (the system may purge it):
+                    // the image is permanently unusable, so it is dropped and
+                    // the text goes through with the surviving attachments.
+                    // A network failure is different — it aborts the send so
+                    // a retry can re-attempt the upload.
+                    working = working.updatingAttachment(attachment.id, status: .failed)
+                    if let index = pending.firstIndex(where: { $0.id == working.id }) {
+                        pending[index] = working; persistPending()
+                    }
+                    continue
+                }
+                working = working.updatingAttachment(attachment.id, status: .uploading)
+                if let index = pending.firstIndex(where: { $0.id == working.id }) {
+                    pending[index] = working; persistPending()
+                }
+                let serverID = try await api.uploadAttachment(fileURL: attachment.fileURL, mimeType: attachment.mimeType)
+                working = working.updatingAttachment(attachment.id, status: .uploaded, serverID: serverID)
+                attachmentIDs.append(serverID)
+                if let index = pending.firstIndex(where: { $0.id == working.id }) {
+                    pending[index] = working; persistPending()
+                }
+            }
+            let accepted = try await api.enqueue(briefID: briefID, text: item.text, requestID: item.id, attachmentIds: attachmentIDs)
             guard valid(scope) else { return }
             guard accepted.conversation.id == conversation?.id,
                   accepted.conversation.userId == conversation?.userId,
@@ -238,6 +321,7 @@ final class AskConversationStore {
             merge(accepted.execution, into: &executions)
             pending.removeAll { $0.id == item.id }
             persistPending()
+            AskAttachmentProcessor.removeTempFiles(requestID: item.id)
             if clearDraft && draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text { draft = "" }
             errorKey = nil
         } catch {
@@ -577,6 +661,10 @@ final class AskConversationStore {
         errorKey = "ask.private.inaccessible"
         if !keepingNotice { noticeKey = nil }
         supportsApprovalV2 = false
+        attachmentCapability = nil
+        draftAttachments = []
+        draftAttachmentRequestID = nil
+        AskAttachmentProcessor.removeAllTempFiles()
         transientRunningProposals = []
         decisionOutbox = handles
         if sameActor && !handles.isEmpty {

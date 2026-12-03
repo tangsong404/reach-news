@@ -60,6 +60,17 @@ struct AskMessage: Codable, Equatable, Identifiable {
     var kind: String? = nil
     var proposalId: String? = nil
     var decision: String? = nil
+    /// Server-side attachments on a historical message. The server does not
+    /// send these yet; rendering comes when the data exists.
+    var attachments: [AskMessageAttachment]? = nil
+}
+
+/// A reference to a server-side attachment on a historical message.
+struct AskMessageAttachment: Codable, Equatable {
+    let name: String
+    let mime: String
+    let bytes: Int
+    var thumbnailURL: String? = nil
 }
 struct AskExecution: Codable, Equatable, Identifiable {
     let id: String
@@ -198,6 +209,48 @@ struct AskPendingMessage: Identifiable, Codable, Equatable {
     let id: String // Stable requestId; retry always uses this ID and this exact text.
     let text: String
     var unknown = false
+    /// Images processed for this message. Old journal entries have no key
+    /// and decode as an empty array.
+    var attachments: [AskPendingAttachment] = []
+
+    /// Returns a copy with one attachment's status (and server id) updated.
+    func updatingAttachment(_ id: String, status: AskPendingAttachment.Status, serverID: String? = nil) -> AskPendingMessage {
+        var copy = self
+        copy.attachments = attachments.map { attachment in
+            guard attachment.id == id else { return attachment }
+            var updated = attachment
+            updated.status = status
+            if let serverID { updated.serverID = serverID }
+            return updated
+        }
+        return copy
+    }
+}
+
+/// A locally processed image waiting to be uploaded with its message. The
+/// file lives under Caches/AskAttachments/<requestId>/<id>.jpg and is
+/// referenced by relative path, so the journal entry stays small and the
+/// file survives an app restart. Caches is not guaranteed, so a missing
+/// file is treated as a failed attachment on retry.
+struct AskPendingAttachment: Codable, Equatable, Identifiable {
+    enum Status: String, Codable {
+        case ready
+        case uploading
+        case uploaded
+        case failed
+    }
+
+    let id: String
+    let relativePath: String
+    let mimeType: String
+    let bytes: Int
+    var status: Status
+    var serverID: String? = nil
+
+    var fileURL: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(relativePath)
+    }
 }
 
 enum AskClientError: Error, Equatable {
