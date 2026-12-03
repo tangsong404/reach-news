@@ -4,7 +4,7 @@ import CryptoKit
 protocol AskServing: AnyObject {
     var identity: String? { get }
     func snapshot(briefID: String, conversationID: String?, cursors: AskCursors) async throws -> AskSnapshot
-    func enqueue(briefID: String, text: String, requestID: String, attachmentIds: [String] = []) async throws -> AskAcceptedMessage
+    func enqueue(briefID: String, text: String, requestID: String, attachmentIds: [String]) async throws -> AskAcceptedMessage
     /// Uploads one processed image and returns its server attachment id.
     /// The endpoint does not exist on the server yet (backend item 3); until
     /// it does, this is only reachable in the DEBUG fixture, where the plus
@@ -15,6 +15,14 @@ protocol AskServing: AnyObject {
     func receipt(conversationID: String, proposalID: String) async throws -> AskMinimalReceipt
     func download(conversationID: String, artifact: AskArtifact) async throws -> Data
     func eventRequest(conversationID: String, after: Int) throws -> URLRequest
+}
+
+extension AskServing {
+    /// Enqueues a text-only message (no attachments). Default arguments are
+    /// not permitted on protocol requirements, so the convenience lives here.
+    func enqueue(briefID: String, text: String, requestID: String) async throws -> AskAcceptedMessage {
+        try await enqueue(briefID: briefID, text: text, requestID: requestID, attachmentIds: [])
+    }
 }
 
 /// Ask has a distinct asynchronous protocol. Old GET items / POST answer are never accepted here.
