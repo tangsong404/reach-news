@@ -460,6 +460,29 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("root-me-top")
     }
 
+    func testPrivateAskDarkAccessibilityLongMessageLayout() throws {
+        let app = launch(appearance: "dark", accessibilityText: true)
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        let field = app.searchFields["brief-ask-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("请结合本篇日报分析长期影响，并说明现有归档资料能够支持哪些结论、哪些问题仍然没有证据。\n")
+        XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(element("ask-bubble-assistant", in: app).waitForExistence(timeout: 10))
+        let composer = element("ask-composer-field", in: app)
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(composer.frame.height, 44)
+        let send = app.buttons["ask-composer-send"]
+        XCTAssertTrue(send.exists)
+        XCTAssertGreaterThanOrEqual(send.frame.width, 44)
+        XCTAssertLessThanOrEqual(composer.frame.maxX, send.frame.minX)
+        screenshot("private-ask-dark-accessibility-long-message")
+        composer.tap()
+        composer.typeText("继续核对\n保留不同结论")
+        XCTAssertTrue(send.isEnabled)
+        screenshot("private-ask-dark-accessibility-keyboard")
+    }
+
     func testPrivateAskContinuousMessagesWorkPanelsAndFiles() throws {
         let app = launch()
         element("feed-row-ui-fixture-brief", in: app).tap()
