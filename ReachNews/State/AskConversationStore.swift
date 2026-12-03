@@ -66,7 +66,11 @@ final class AskConversationStore {
     var running: AskExecution? { executions.first { $0.status == "running" } }
     var pendingProposals: [AskProposal] { proposals.filter { canDecide($0) } }
     func canDecide(_ proposal: AskProposal, at date: Date = Date()) -> Bool {
-        guard proposal.actionable(at: date), !inaccessible,
+        guard let current = proposals.first(where: { $0.id == proposal.id }),
+              current == proposal else { return false }
+        let operations: Set<String> = ["channel.create", "channel.edit", "channel.delete", "channel.subscribe", "channel.unsubscribe", "follow.create", "follow.cancel"]
+        guard proposal.actionable(at: date), !inaccessible, operations.contains(proposal.operation),
+              proposal.preview?["target"]["name"].string != nil,
               let execution = executions.first(where: { $0.id == proposal.executionId }) else { return false }
         return execution.cancelRequestedAt == nil && !["failed", "cancelled"].contains(execution.status)
     }

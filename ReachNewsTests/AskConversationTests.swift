@@ -102,6 +102,35 @@ final class AskConversationTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: firstExport.path))
     }
 
+    func testCancelledExecutionImmediatelyDisablesItsPendingProposal() async throws {
+        let api = makeAPI(AskUITestFixture())
+        let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal())
+        await store.refresh()
+        store.draft = "Create proposal"
+        await store.send()
+        await store.refresh()
+        let proposal = try XCTUnwrap(store.proposals.first)
+        XCTAssertTrue(store.canDecide(proposal))
+        let execution = try XCTUnwrap(store.running)
+        await store.cancel(execution)
+        XCTAssertFalse(store.canDecide(proposal))
+        XCTAssertTrue(store.pendingProposals.isEmpty)
+    }
+
+    func testProposalExpiryAndActualResultsAcrossAllOperations() throws {
+        let operations = ["channel.create", "channel.edit", "channel.delete", "channel.subscribe", "channel.unsubscribe", "follow.create", "follow.cancel"]
+        for operation in operations {
+            let json = """
+            {"id":"p","conversationId":"c","executionId":"e","operation":"\(operation)","payload":{},
+             "status":"approved","result":{"channelId":"channel"},"preview":{"target":{"name":"Target"}},
+             "expiresAt":"2020-01-01T00:00:00Z","createdAt":"2020-01-01T00:00:00Z"}
+            """
+            let proposal = try JSONDecoder().decode(AskProposal.self, from: Data(json.utf8))
+            XCTAssertTrue(proposal.businessSucceeded)
+            XCTAssertFalse(proposal.actionable())
+        }
+    }
+
     private func makeAPI(_ fixture: AskUITestFixture) -> AskAPIClient {
         AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"),
                      transport: AskFixtureHTTPTransport(fixture: fixture))
