@@ -441,3 +441,15 @@
 "ask.field.deleted" = "删除";
 "ask.field.subscribed" = "订阅";
 "ask.field.color" = "标记色";
+
+// Conversation-first Ask
+"ask.chat.viewChanges" = "查看变更";
+"ask.chat.copyMessage" = "复制完整消息";
+"ask.chat.replying" = "正在回复";
+"ask.chat.readingBrief" = "正在读取本篇日报";
+"ask.chat.readingSource" = "正在查阅归档资料";
+"ask.chat.readingFiles" = "正在查看对话文件";
+"ask.chat.preparingFile" = "正在整理文件";
+"ask.chat.readingChannels" = "正在查看频道";
+"ask.chat.preparingProposal" = "正在准备确认请求";
+"ask.chat.working" = "正在整理回复";

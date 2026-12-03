@@ -441,3 +441,15 @@
 "ask.field.deleted" = "Deleted";
 "ask.field.subscribed" = "Subscribed";
 "ask.field.color" = "Color";
+
+// Conversation-first Ask
+"ask.chat.viewChanges" = "View changes";
+"ask.chat.copyMessage" = "Copy full message";
+"ask.chat.replying" = "Replying";
+"ask.chat.readingBrief" = "Reading this brief";
+"ask.chat.readingSource" = "Reading archived sources";
+"ask.chat.readingFiles" = "Reading conversation files";
+"ask.chat.preparingFile" = "Preparing a file";
+"ask.chat.readingChannels" = "Reviewing channels";
+"ask.chat.preparingProposal" = "Preparing a confirmation request";
+"ask.chat.working" = "Preparing a reply";

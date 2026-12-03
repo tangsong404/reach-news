@@ -7,7 +7,7 @@ final class ReachNewsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false) -> XCUIApplication {
+    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false, askPhase: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         if accessibilityText {
@@ -16,6 +16,7 @@ final class ReachNewsUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_APPEARANCE"] = appearance
         app.launchEnvironment["UI_TEST_STYLE"] = style
         if layoutStress { app.launchEnvironment["UI_TEST_LAYOUT_STRESS"] = "1" }
+        if let askPhase { app.launchEnvironment["UI_TEST_ASK_PHASE"] = askPhase }
         app.launch()
         XCTAssertTrue(element("feed-row-ui-fixture-brief", in: app).waitForExistence(timeout: 15))
         return app
@@ -150,6 +151,8 @@ final class ReachNewsUITests: XCTestCase {
         app.tabBars.buttons["频道"].tap()
         element("channel-create-button", in: app).tap()
         XCTAssertTrue(element("channel-create-sheet", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(app.tabBars.count, 0, "Channel creation must not show the root tab bar")
+        screenshot("channel-create-no-tabbar")
         let sources = element("channel-create-connectors", in: app)
         if !sources.isHittable { app.swipeUp() }
         sources.tap()
@@ -483,58 +486,82 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("private-ask-dark-accessibility-keyboard")
     }
 
-    func testPrivateAskContinuousMessagesWorkPanelsAndFiles() throws {
-        let app = launch()
+    func testPrivateAskInlineApprovalFilesAndMultipleBubbles() throws {
+        let app = launch(askPhase: "chat")
         element("feed-row-ui-fixture-brief", in: app).tap()
         let field = app.searchFields["brief-ask-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("分析本期\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
-        XCTAssertTrue(element("ask-bubble-assistant", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(element("ask-work-button", in: app).exists)
+        XCTAssertFalse(element("ask-work-panel", in: app).exists)
         XCTAssertFalse(element("ask-composer-add", in: app).exists)
-        let composer = element("ask-composer-field", in: app)
-        if !composer.waitForExistence(timeout: 5) {
-            screenshot("private-ask-composer-missing")
-            print("ASK_ACCESSIBILITY_TREE\n\(app.debugDescription)")
-            XCTFail("Ask input must be present in the actual accessibility tree")
-            return
-        }
-        composer.tap()
-        composer.typeText("继续补充")
-        let send = app.buttons["ask-composer-send"]
-        XCTAssertTrue(send.isEnabled, "Running work must not lock the composer")
-        send.tap()
-        XCTAssertTrue(app.buttons["ask-stop"].exists)
-        screenshot("private-ask-continuous-chat")
-        app.buttons["ask-work-button"].tap()
-        XCTAssertTrue(element("ask-work-panel", in: app).waitForExistence(timeout: 5))
-        screenshot("private-ask-activity")
-        app.segmentedControls.buttons["待确认"].tap()
-        app.buttons["ask-proposal-ui-proposal"].tap()
-        XCTAssertTrue(element("ask-proposal-target-name", in: app).waitForExistence(timeout: 5))
-        XCTAssertEqual(element("ask-proposal-target-name", in: app).label, "测试频道")
-        screenshot("private-ask-proposal-preview")
-        app.buttons["ask-proposal-menu"].tap()
-        app.buttons["确认执行"].tap()
+        let proposal = element("ask-inline-proposal-ui-proposal", in: app)
+        XCTAssertTrue(proposal.waitForExistence(timeout: 10))
+        let approve = app.buttons["ask-proposal-approve-ui-proposal"]
+        XCTAssertTrue(approve.exists)
+        XCTAssertTrue(app.buttons["ask-proposal-reject-ui-proposal"].exists)
+        screenshot("chat-inline-proposal")
+        approve.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
-        screenshot("private-ask-native-approval")
+        screenshot("chat-native-approval")
         app.alerts.firstMatch.buttons["确认执行"].tap()
-        XCTAssertTrue(app.staticTexts["已批准"].waitForExistence(timeout: 10))
-        let businessResult = app.staticTexts["业务操作已完成"]
+        XCTAssertTrue(app.staticTexts["业务操作已完成"].waitForExistence(timeout: 10))
+        screenshot("chat-inline-approved")
+        let file = app.buttons["ask-file-ui-artifact"]
         for _ in 0..<4 {
-            if businessResult.exists && businessResult.isHittable { break }
+            if file.isHittable { break }
             app.swipeUp()
         }
-        XCTAssertTrue(businessResult.waitForExistence(timeout: 5))
-        XCTAssertTrue(businessResult.isHittable)
-        screenshot("private-ask-approved-result")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.segmentedControls.buttons["文件"].tap()
-        app.buttons["ask-file-ui-artifact"].tap()
+        file.tap()
         XCTAssertTrue(element("ask-file-preview", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["<html>This is plain text, not executable HTML.</html>"].exists)
-        screenshot("private-ask-file-text")
+        screenshot("chat-inline-file-preview")
+        app.buttons["完成"].firstMatch.tap()
+        let part = element("ask-assistant-part-ui-assistant-1-2", in: app)
+        for _ in 0..<5 {
+            if part.exists && part.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(part.exists, "One durable assistant message must render as multiple natural bubbles")
+        screenshot("chat-assistant-multiple-bubbles")
+        let composer = element("ask-composer-field", in: app)
+        composer.tap()
+        composer.typeText("继续补充")
+        XCTAssertTrue(app.buttons["ask-composer-send"].isEnabled)
+        app.buttons["ask-composer-send"].tap()
+        XCTAssertTrue(app.buttons["ask-stop"].exists)
+        screenshot("chat-continuous-send")
+    }
+
+    func testAskReplyDotsUnderLatestUserMessageWithoutTopStatus() throws {
+        let app = launch(askPhase: "waiting")
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        let field = app.searchFields["brief-ask-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap(); field.typeText("等待回复\n")
+        let dots = element("ask-reply-dots", in: app)
+        XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        let user = element("ask-bubble-user", in: app)
+        XCTAssertGreaterThanOrEqual(dots.frame.minY, user.frame.maxY)
+        XCTAssertFalse(element("ask-work-button", in: app).exists)
+        XCTAssertFalse(app.staticTexts["正在处理"].exists)
+        screenshot("chat-reply-dots-below-user")
+    }
+
+    func testAskSemanticToolStatusOccupiesReplySlot() throws {
+        let app = launch(askPhase: "tool")
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        let field = app.searchFields["brief-ask-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap(); field.typeText("查阅日报\n")
+        let status = element("ask-inline-tool-status", in: app)
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertEqual(status.label, "正在读取本篇日报")
+        XCTAssertGreaterThanOrEqual(status.frame.minY, element("ask-bubble-user", in: app).frame.maxY)
+        XCTAssertFalse(element("ask-reply-dots", in: app).exists)
+        screenshot("chat-semantic-tool-same-slot")
     }
 
     func testQuestionUsesKeyboardSendOnly() throws {

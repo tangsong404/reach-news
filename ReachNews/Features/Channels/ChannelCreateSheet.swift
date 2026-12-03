@@ -109,6 +109,7 @@ struct ChannelCreateSheet: View {
             }
             .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     NavTitle(text: L10n.string("channel.create.title", locale: locale))

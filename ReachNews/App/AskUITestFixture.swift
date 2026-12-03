@@ -4,6 +4,8 @@ import Foundation
 /// New asynchronous Ask contract only. Never reads shared legacy history or connects to a server.
 final class AskUITestFixture: @unchecked Sendable {
     private let lock = NSLock()
+    private let phase: String?
+    init(phase: String? = nil) { self.phase = phase }
     private var messages: [[String: Any]] = []
     private var executions: [[String: Any]] = []
     private var decision: String?
@@ -28,7 +30,10 @@ final class AskUITestFixture: @unchecked Sendable {
                 let message: [String: Any] = ["id": "ui-message-\(number)", "conversationId": conversation["id"]!, "executionId": id, "seq": messages.count + 1, "role": "user", "text": text, "status": "completed", "createdAt": "2026-12-03T00:00:00Z"]
                 let execution: [String: Any] = ["id": id, "conversationId": conversation["id"]!, "messageId": message["id"]!, "requestId": requestID, "status": "running", "cancelRequestedAt": NSNull(), "error": NSNull(), "createdAt": "2026-12-03T00:00:00Z", "updatedAt": "2026-12-03T00:00:00Z"]
                 messages.append(message)
-                messages.append(["id": "ui-assistant-\(number)", "conversationId": conversation["id"]!, "executionId": id, "seq": messages.count + 1, "role": "assistant", "text": "这是本篇日报的私人测试回复。联网搜索尚未配置。", "status": "completed", "createdAt": "2026-12-03T00:00:01Z"])
+                if phase != "waiting" && phase != "tool" {
+                    let reply = phase == "chat" ? "这是本篇日报的私人测试回复。\n\n这是第二段回复，独立气泡展示。\n\n联网搜索尚未配置。" : "这是本篇日报的私人测试回复。联网搜索尚未配置。"
+                    messages.append(["id": "ui-assistant-\(number)", "conversationId": conversation["id"]!, "executionId": id, "seq": messages.count + 1, "role": "assistant", "text": reply, "status": "completed", "createdAt": "2026-12-03T00:00:01Z"])
+                }
                 executions.append(execution)
                 payload = ["conversation": conversation, "message": message, "execution": execution, "reused": false]
             }
@@ -47,7 +52,7 @@ final class AskUITestFixture: @unchecked Sendable {
             return (Data("<html>This is plain text, not executable HTML.</html>".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/plain; charset=utf-8"])!)
         } else {
             payload = ["conversation": conversation, "messages": messages, "executions": executions,
-                       "activities": executions.isEmpty ? [] : [["id": "ui-activity", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "toolName": "get_brief", "title": "读取本篇日报", "status": "completed", "createdAt": "2026-12-03T00:00:00Z", "finishedAt": "2026-12-03T00:00:01Z", "result": ["status": "completed"]]],
+                       "activities": executions.isEmpty ? [] : [["id": "ui-activity", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "toolName": "get_brief", "title": "读取本篇日报", "status": phase == "tool" ? "running" : "completed", "createdAt": "2026-12-03T00:00:00Z", "finishedAt": "2026-12-03T00:00:01Z", "result": ["status": "completed"]]],
                        "proposals": executions.isEmpty ? [] : [proposal],
                        "artifacts": executions.isEmpty ? [] : [["id": "ui-artifact", "conversationId": conversation["id"]!, "executionId": "ui-execution-1", "name": "分析.txt", "mime": "text/plain", "bytes": 60, "createdAt": "2026-12-03T00:00:01Z"]],
                        "events": [], "nextEventId": 0, "nextMessageSeq": messages.count,

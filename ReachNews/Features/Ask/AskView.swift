@@ -10,7 +10,7 @@ struct AskView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showsWork = false
+    @State private var selectedProposal: AskProposal?
     @State private var showsSources = false
     @State private var browser: InAppBrowserDestination?
     @State private var atBottom = true
@@ -35,12 +35,7 @@ struct AskView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { NavTitle(text: "Ask") }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showsWork = true } label: { Image(systemName: "sidebar.right") }
-                    .accessibilityLabel(L10n.string("ask.private.work", locale: locale))
-                    .accessibilityIdentifier("ask-work-button")
-                    .disabled(store.inaccessible || store.conversation == nil)
-            }
+
         }
         .toolbar(.hidden, for: .tabBar)
         .task {
@@ -56,9 +51,19 @@ struct AskView: View {
         .onChange(of: env.session.session?.token) { _, _ in store.validateIdentity() }
         .onChange(of: env.session.resolvedBaseURL) { _, _ in store.validateIdentity() }
         .onChange(of: store.inaccessible) { _, revoked in
-            if revoked { showsWork = false; showsSources = false; browser = nil }
+            if revoked { selectedProposal = nil; showsSources = false; browser = nil }
         }
-        .sheet(isPresented: $showsWork, onDismiss: { store.closeFile() }) { AskWorkPanel(brief: brief, store: store) }
+        .sheet(item: $selectedProposal) { proposal in
+            NavigationStack {
+                AskProposalDetail(brief: brief, proposalID: proposal.id, store: store)
+                    .toolbar { ToolbarItem(placement: .topBarLeading) {
+                        Button(L10n.string("common.done", locale: locale)) { selectedProposal = nil }
+                    } }
+            }
+        }
+        .sheet(isPresented: Binding(get: { store.fileText != nil }, set: { if !$0 { store.closeFile() } })) {
+            AskFilePreview(store: store)
+        }
         .sheet(isPresented: $showsSources) {
             ConnectorListSheet(items: brief.connectorDisplayItems, links: env.makeConnectorLinksStore(brief: brief))
         }
@@ -80,23 +85,16 @@ struct AskView: View {
                         .buttonStyle(.plain).frame(minHeight: 32)
                         .accessibilityIdentifier("ask-brief-sources")
                 }
-                Button { showsWork = true } label: {
-                    Text(L10n.string(statusKey, locale: locale))
-                        .font(typography.label(12)).foregroundStyle(Palette.inkSecondary)
-                }
-                .buttonStyle(.plain).disabled(store.inaccessible || store.conversation == nil)
                 Spacer(minLength: 0)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
     }
-    private var statusKey: String {
-        if !store.pendingProposals.isEmpty { return "ask.private.needsConfirmation" }
-        if let running = store.running { return running.cancelRequestedAt == nil ? "ask.private.working" : "ask.private.stopping" }
-        if store.executions.contains(where: { $0.status == "queued" }) { return "ask.private.queued" }
-        return "ask.private.ready"
+    private var timelineSignature: String {
+        store.messages.map { $0.id }.joined(separator: "|")
+            + store.proposals.map { $0.id + $0.status }.joined(separator: "|")
+            + store.artifacts.map { $0.id }.joined(separator: "|")
     }
-
     private var conversation: some View {
         ScrollViewReader { proxy in
             ZStack(alignment: .bottom) {
@@ -127,12 +125,17 @@ struct AskView: View {
                         ForEach(Array(store.messages.suffix(visibleMessageCount))) { message in
                             AskMessageRow(message: message) { url in browser = InAppBrowserDestination(validating: url) }
                                 .id(message.id)
+                            if message.role == "user", let execution = store.executions.first(where: { $0.messageId == message.id }) {
+                                executionContent(execution, isLatest: message.id == store.messages.last(where: { $0.role == "user" })?.id)
+                            }
                         }
                         ForEach(store.pending) { item in
                             HStack {
                                 Spacer(minLength: 32)
                                 VStack(alignment: .trailing, spacing: 5) {
                                     Text(item.text).font(typography.body(15)).textSelection(.enabled)
+                                        .foregroundStyle(Palette.askUserText).padding(12)
+                                        .background(Palette.askUser, in: RoundedRectangle(cornerRadius: 17))
                                     Text(L10n.string(store.sendingIDs.contains(item.id) ? "ask.private.sending" : "ask.private.sendUnknown", locale: locale))
                                         .font(typography.label(11)).foregroundStyle(Palette.inkTertiary)
                                     if !store.sendingIDs.contains(item.id) {
@@ -152,8 +155,8 @@ struct AskView: View {
                     atBottom = nearBottom
                     if nearBottom { hasNewMessages = false }
                 }
-                .onChange(of: store.messages.last?.id) { old, _ in
-                    if old == nil || atBottom {
+                .onChange(of: timelineSignature) { old, _ in
+                    if old.isEmpty || atBottom {
                         if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
                         else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
                     } else { hasNewMessages = true }
@@ -166,6 +169,42 @@ struct AskView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private func executionContent(_ execution: AskExecution, isLatest: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if execution.active {
+                let activity = store.activities.last { $0.executionId == execution.id && $0.status == "running" }
+                if isLatest || activity != nil {
+                    AskReplyProgress(textKey: execution.cancelRequestedAt != nil ? "ask.private.stopping" : activity.map { AskActivityPresentation.key(for: $0.toolName) },
+                                     waiting: execution.status == "queued")
+                } else {
+                    Text(L10n.string("ask.private.status.\(execution.status)", locale: locale)).font(typography.label(12))
+                }
+                if execution.status == "queued" {
+                    Button(L10n.string("ask.private.stop", locale: locale)) { Task { await store.cancel(execution) } }
+                        .disabled(store.cancellingIDs.contains(execution.id) || execution.cancelRequestedAt != nil)
+                        .accessibilityIdentifier("ask-execution-cancel-\(execution.id)")
+                }
+            } else if ["failed", "cancelled"].contains(execution.status) {
+                Text(L10n.string(execution.error == "interrupted" ? "ask.private.interrupted" : "ask.private.status.\(execution.status)", locale: locale))
+                    .font(typography.label(12))
+            }
+            ForEach(store.proposals.filter { $0.executionId == execution.id }) { proposal in
+                AskInlineProposal(brief: brief, proposal: proposal, store: store) { selectedProposal = proposal }
+            }
+            ForEach(store.artifacts.filter { $0.executionId == execution.id }) { artifact in
+                Button { Task { await store.preview(artifact) } } label: {
+                    Label(artifact.name, systemImage: "doc.text")
+                        .font(typography.body(15)).padding(12)
+                        .background(Palette.askBubble, in: RoundedRectangle(cornerRadius: 16))
+                }
+                .disabled(store.isDownloading).accessibilityIdentifier("ask-file-\(artifact.id)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ask-execution-content-\(execution.id)")
     }
 
     private var composer: some View {
@@ -206,6 +245,7 @@ struct AskView: View {
 }
 
 private struct AskMessageRow: View {
+    @Environment(\.appLocale) private var locale
     let message: AskMessage
     let onURL: (URL) -> Void
     @AppTypography private var typography
@@ -214,7 +254,13 @@ private struct AskMessageRow: View {
             if message.role == "user" { Spacer(minLength: 32) }
             Group {
                 if message.role == "assistant" {
-                    MarkdownBodyView(markdown: message.text, onOpenURL: onURL, onTrackHeading: nil, style: .plain)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(AskBubbleSplitter.parts(message.text).enumerated()), id: \.offset) { index, part in
+                            MarkdownBodyView(markdown: part, onOpenURL: onURL, onTrackHeading: nil, style: .plain)
+                                .padding(12).background(Palette.askBubble, in: RoundedRectangle(cornerRadius: 17))
+                                .accessibilityIdentifier("ask-assistant-part-\(message.id)-\(index)")
+                        }
+                    }
                 } else {
                     Text(message.text).font(typography.body(15))
                         .foregroundStyle(message.role == "user" ? Palette.askUserText : Palette.ink)
@@ -222,8 +268,14 @@ private struct AskMessageRow: View {
                 }
             }
             .textSelection(.enabled)
+            .contextMenu {
+                Button(L10n.string("ask.chat.copyMessage", locale: locale)) {
+                    UIPasteboard.general.string = message.text
+                }
+            }
             .padding(message.role == "user" ? 12 : 0)
-            .background(message.role == "user" ? Palette.askUser : Color.clear, in: RoundedRectangle(cornerRadius: 15))
+            .background(message.role == "user" ? Palette.askUser : Color.clear, in: RoundedRectangle(cornerRadius: 17))
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ask-bubble-\(message.role)")
             if message.role != "user" { Spacer(minLength: 20) }
         }
