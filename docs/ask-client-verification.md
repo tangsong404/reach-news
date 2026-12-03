@@ -4,7 +4,21 @@
 
 用户确认两份Ask来源文档、当前目录分支与原Run实施，后续确认新接口已部署，并明确选择“先交付客户端，真实联调明确未做”。本轮只完成客户端和隔离验证，不改后端/生产数据库，不读旧共享历史、不批准真实业务变更；不merge/归档/清工作区。本记录不是原Run全部历史100条的通过收据。
 
-## R1–R6聊天呈现修正（已交付，完整UI套件保留失败）
+## Approval v2与正式章鱼头像（P1–P8、O1–O3，2026-12-03）
+
+- 用户明确确认v2与正式动画一起交付，沿原Run Build164/session dsh-approval-v2-octopus-20261203；不是接受历史100条全部验收，不merge/归档。
+- 代码候选732384c4c40fbbe8999309b30dc20d11ce4397bd，现有feat/brief-heading-track分支/PR；run47116785065五项CI均success。Unit job144289786378实际日志358测试0失败，UI job144289786302实际日志29测试0失败。Visual/Device IPA/Android也全部success，不套旧候选结果。
+- 当前生产v2按正式API仍未部署；只做离线合成fixture/可控HTTP与UI桩，未生产调用、真实模型调用、后端改动或部署。先前v1“已部署”决定不覆盖v2。
+- 正式来源42defs/13独立fixture/59事件被测试资源原样保留。新增契约required nullable与最小回执安全投影、决定/动作状态分离、真实Store冻结回执交错、locator跨重建、撤权清私密初始提问、旧/失败receipt不降成功、失败/跳过安全结果以及v1禁用新审批回归。并非宣称完整原生Draft2020 Schema引擎验证；本机仅旧jsonschema2.6.0，未安装新依赖。
+- 核心客户端改动：v2 capability门槛、稳定决定ID/expectedVersion与header-body一致的202 DecisionReceipt、waiting停三点可停止、后端可信user决定消息按id/seq去重、原execution恢复、批准与真实action成功分离、冻结旧回执/较旧快照防倒退。撤权立即清私有消息/文件，只以同身份最小句柄查询receipt，前台/显式重试不恢复权限、不重放动作。
+- 简洁摘要审批代替查看变更和独立diff页；summary/effects/warnings完整呈现，不截关键prompt/tone值或删除风险。模型暂停/继续依新后端契约，客户端不自动普通“同意”、不正则删长回复伪暂停。
+- 用户原始章鱼JSON包内SHA256与附件完全一致5a3281d212be2353f748be3d65141924e82106404f1b8612181094b0b69144fd，形状/动作不改。Lottie4.6.1本地aspectFit；5body/3face明确keypath动态换色，六主题双模式真实accent与五官对比测试通过；ReduceMotion/非active/离屏暂停逻辑，单AX智能体。截图证明静态渲染/主题颜色，不把静帧当真实设备动画生命周期测量。
+- 实际读取screenshots-47116785065下ask-avatar-light、ask-avatar-dark-accessibility、approval-v2-waiting-summary、approval-v2-resumed-real-result、approval-v2-reject-agent-continued：亮暗章鱼保角色/五官；待批无三点或大段助手复述，无查看变更；同意/拒绝为真实桩消息，随后返回成功/跳过与助手回复。默认avatar截图fixture仍running且旧相关卡禁用，非waiting场景，不能混作等待授权证明。
+- testApprovalV2RejectContinuesAgentWithoutApplyingAction实际42.357秒通过，testPrivateAskInlineApprovalFilesAndMultipleBubbles实际36.703秒通过；均保留业务成功/跳过与最终回复断言。
+- 最终unsigned IPA：/var/lib/dsh/reachnews-client/dist/ReachNews-connectors-732384c.ipa，2190762字节，SHA256 29b11f26a6b5f1afdaa8a403b43795854f9d21e8c1a3f111b8fe9a9151e90f6b。Artifact15725868743，Payload/ReachNews.app/ReachNews与ZIP完整性校验通过；bundle com.tangsong404.reachnews，0.0.1(10008)。
+- 中间07473d3的源失权receipt通知单测失败已修，不隐藏历史；cde358b部分runner取消，不作为最终全绿依据。最终732384c实际358/29均0失败，离线交付仍不等同生产联调。
+
+## R1–R6聊天呈现修正（历史交付，彼时完整UI套件保留失败）
 
 用户已否定旧独立工作面板、助手平铺正文和顶部处理状态；新的有效要求是无工作面板、行内审批/附件/执行、双方气泡和自然分泡、最新用户消息下动态三点/真实工具同位状态，以及所有新建频道入口隐藏tabBar。旧dd24b37包不包含这些修正，不能当新候选。
 
