@@ -156,12 +156,18 @@ struct AskView: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField(L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale),
-                      text: $store.draft, axis: .vertical)
-                .font(typography.body(15)).lineLimit(1...5).focused($composerFocused)
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 15))
-                .accessibilityIdentifier("ask-composer-field")
+            ZStack(alignment: .topLeading) {
+                if store.draft.isEmpty {
+                    Text(L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale))
+                        .font(typography.body(15)).foregroundStyle(Palette.inkTertiary)
+                        .padding(.horizontal, 12).padding(.vertical, 10)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+                AskComposerTextView(text: $store.draft,
+                                    placeholder: L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale),
+                                    fontSize: typography.scaledSize(15))
+            }
+            .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 15))
             if let running = store.running {
                 Button { Task { await store.cancel(running) } } label: {
                     Image(systemName: "stop.fill").frame(width: 44, height: 44)
@@ -195,7 +201,8 @@ private struct AskMessageRow: View {
                 if message.role == "assistant" {
                     MarkdownBodyView(markdown: message.text, onOpenURL: onURL, onTrackHeading: nil, style: .plain)
                 } else {
-                    Text(message.text).font(typography.body(15)).foregroundStyle(Palette.ink)
+                    Text(message.text).font(typography.body(15))
+                        .foregroundStyle(message.role == "user" ? Palette.askUserText : Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
