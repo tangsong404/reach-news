@@ -198,8 +198,8 @@ struct AskProposalDetail: View {
                             if let field = change["field"].string, publicFields.contains(field) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(L10n.string("ask.field.\(field)", locale: locale)).font(typography.label(12))
-                                    Text(change["before"].displayText).foregroundStyle(Palette.inkSecondary)
-                                    Text(change["after"].displayText).foregroundStyle(Palette.ink)
+                                    Text(displayValue(change["before"])).foregroundStyle(Palette.inkSecondary)
+                                    Text(displayValue(change["after"])).foregroundStyle(Palette.ink)
                                 }
                                 .textSelection(.enabled)
                             }
@@ -221,7 +221,7 @@ struct AskProposalDetail: View {
                             LabeledContent(L10n.string("collector.enable", locale: locale), value: L10n.string(enabled ? "common.on" : "common.off", locale: locale))
                         }
                         if case .object = preview["schedule"] {
-                            LabeledContent(L10n.string("channelEdit.schedule", locale: locale), value: preview["schedule"].displayText)
+                            LabeledContent(L10n.string("channelEdit.schedule", locale: locale), value: displayValue(preview["schedule"]))
                         }
                         if let zone = preview["timeZone"].string { Text(zone) }
                         if case .object = preview["quota"] {
@@ -274,6 +274,11 @@ struct AskProposalDetail: View {
         } message: { _ in
             if sourceAccessWarning { Text(L10n.string("ask.private.accessWarning", locale: locale)) }
         }
+    }
+    private func displayValue(_ value: AskValue) -> String {
+        if let bool = value.bool { return L10n.string(bool ? "common.on" : "common.off", locale: locale) }
+        if case .object(let dictionary) = value, dictionary.isEmpty { return L10n.string("schedule.notSet", locale: locale) }
+        return value.displayText
     }
     private var publicFields: Set<String> {
         ["name", "prompt", "tone", "schedule", "collectorSkillIds", "enabled", "kind", "published", "deleted", "subscribed", "color"]

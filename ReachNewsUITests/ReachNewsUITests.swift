@@ -520,7 +520,14 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
         screenshot("private-ask-native-approval")
         app.alerts.firstMatch.buttons["确认执行"].tap()
-        XCTAssertTrue(app.staticTexts["业务操作已完成"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["已批准"].waitForExistence(timeout: 10))
+        let businessResult = app.staticTexts["业务操作已完成"]
+        for _ in 0..<4 {
+            if businessResult.exists && businessResult.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(businessResult.waitForExistence(timeout: 5))
+        XCTAssertTrue(businessResult.isHittable)
         screenshot("private-ask-approved-result")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.segmentedControls.buttons["文件"].tap()
