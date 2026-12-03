@@ -463,3 +463,7 @@
 "ask.v2.skipped" = "已跳过此操作";
 "ask.v2.versionConflict" = "请求已更新，请核对后重新决定";
 "ask.v2.resultUnknown" = "结果尚待核对，请勿重复操作";
+"ask.action.copied" = "已复制";
+"ask.action.copy" = "复制回复";
+"ask.action.share" = "分享";
+"ask.agent.name" = "可及";

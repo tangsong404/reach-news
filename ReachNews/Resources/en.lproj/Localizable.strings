@@ -463,3 +463,7 @@
 "ask.v2.skipped" = "This action was skipped";
 "ask.v2.versionConflict" = "The request changed; review it before deciding";
 "ask.v2.resultUnknown" = "The result is not confirmed; do not repeat the action";
+"ask.action.copied" = "Copied";
+"ask.action.copy" = "Copy reply";
+"ask.action.share" = "Share";
+"ask.agent.name" = "Reach";

@@ -13,7 +13,11 @@ import Foundation
 enum AskTimelineItem: Identifiable, Equatable {
     case user(AskMessage)
     case assistant(AskMessage)
-    case replyActions(turnID: String, text: String)
+    /// The copy/share row under the last assistant message of a turn.
+    /// `messageID` is that last assistant message, so the action identifiers
+    /// match the spec's `ask-action-copy-<messageId>` pattern; `text` is the
+    /// turn's whole reply, so copy takes everything the user read.
+    case replyActions(turnID: String, messageID: String, text: String)
     case question(AskQuestionModel)
     case artifact(AskArtifact)
     case note(id: String, key: String)
@@ -24,7 +28,7 @@ enum AskTimelineItem: Identifiable, Equatable {
     var id: String {
         switch self {
         case .user(let message), .assistant(let message): return "message-\(message.id)"
-        case .replyActions(let turnID, _): return "reply-actions-\(turnID)"
+        case .replyActions(let turnID, _, _): return "reply-actions-\(turnID)"
         case .question(let model): return "question-\(model.id)"
         case .artifact(let artifact): return "artifact-\(artifact.id)"
         case .note(let id, _): return "note-\(id)"
@@ -144,12 +148,12 @@ enum AskTimelineBuilder {
         if let status = AskLiveStatus.resolve(execution: execution, activities: input.activities) {
             items.append(.status(status))
         }
-        let assistantTexts = window
+        let assistantMessages = window
             .filter { $0.role == "assistant" && $0.executionId == execution.id }
-            .map(\.text)
-            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        if !assistantTexts.isEmpty && !execution.working {
-            items.append(.replyActions(turnID: execution.id, text: assistantTexts.joined(separator: "\n\n")))
+            .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let last = assistantMessages.last, !execution.working {
+            let text = assistantMessages.map(\.text).joined(separator: "\n\n")
+            items.append(.replyActions(turnID: execution.id, messageID: last.id, text: text))
         }
     }
 }
