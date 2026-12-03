@@ -20,6 +20,10 @@ final class AskConversationStore {
     private(set) var decidingIDs: Set<String> = []
     private(set) var cancellingIDs: Set<String> = []
     private(set) var isLoading = false
+    /// True once the first snapshot refresh has succeeded. The empty state
+    /// shows a loading skeleton until this flips, so the page never flashes
+    /// an empty state while the first load is still in flight.
+    private(set) var hasCompletedInitialRefresh = false
     private(set) var isConnected = false
     private(set) var inaccessible = false
     private(set) var errorKey: String?
@@ -190,6 +194,7 @@ final class AskConversationStore {
             reconcilePending()
             refreshSerial += 1
             errorKey = nil
+            hasCompletedInitialRefresh = true
         } catch { handle(error, scope: scope) }
     }
 
@@ -568,6 +573,7 @@ final class AskConversationStore {
         draft = ""; initialQuestionText = nil; initialQuestionID = nil
         sendingIDs = []; decidingIDs = []; cancellingIDs = []
         inaccessible = true; isConnected = false; isLoading = false; isDownloading = false; synchronizing = false
+        hasCompletedInitialRefresh = false
         errorKey = "ask.private.inaccessible"
         if !keepingNotice { noticeKey = nil }
         supportsApprovalV2 = false

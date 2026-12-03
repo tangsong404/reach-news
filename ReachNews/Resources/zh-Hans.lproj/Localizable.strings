@@ -473,3 +473,8 @@
 "ask.question.header" = "需要确认";
 "ask.question.header.choice" = "请选择";
 "ask.question.remainingMinutes" = "还剩 %d 分钟";
+"ask.empty.subtitle" = "可以问我这期的重点、背景或值得跟进的线索";
+"ask.empty.suggestion.1" = "这篇日报最重要的 3 件事是什么？";
+"ask.empty.suggestion.2" = "帮我梳理一下事件的背景和来龙去脉";
+"ask.empty.suggestion.3" = "有哪些值得后续跟踪的线索？";
+"ask.scroll.toBottom" = "回到底部";

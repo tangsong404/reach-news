@@ -86,6 +86,12 @@ struct AskView: View {
         )
     }
 
+    /// Pure: whether the visible rect counts as "at the bottom" for the 80pt
+    /// scroll threshold.
+    static func isNearBottom(visibleMaxY: CGFloat, contentHeight: CGFloat) -> Bool {
+        visibleMaxY >= contentHeight - 80
+    }
+
     private var timelineSignature: String {
         store.messages.map { $0.id }.joined(separator: "|")
             + store.executions.map { $0.id + $0.status + ($0.cancelRequestedAt ?? "") }.joined(separator: "|")
@@ -130,14 +136,19 @@ struct AskView: View {
             ZStack {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
-                        if store.isLoading { LoadingLine(text: L10n.string("common.loading", locale: locale)) }
                         if let error = store.errorKey {
                             InlineNotice(text: L10n.string(error, locale: locale), kind: .error)
                             Button(L10n.string("common.retry", locale: locale)) { Task { await store.activate() } }
                         }
-                        if timelineItems.isEmpty && !store.isLoading && store.errorKey == nil {
-                            Text(L10n.string("ask.private.empty", locale: locale))
-                                .font(typography.body(15)).foregroundStyle(Palette.inkSecondary)
+                        if timelineItems.isEmpty && store.errorKey == nil {
+                            if store.hasCompletedInitialRefresh {
+                                AskEmptyState { text in
+                                    store.draft = text
+                                    Task { await store.send() }
+                                }
+                            } else {
+                                AskLoadingSkeleton()
+                            }
                         }
                         ForEach(timelineItems) { item in
                             timelineRow(for: item, proxy: proxy)
@@ -147,14 +158,24 @@ struct AskView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 86)
                     .padding(.bottom, 8)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: timelineSignature)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .scrollEdgeEffectStyle(.soft)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.visibleRect.maxY >= geometry.contentSize.height - 32
+                    Self.isNearBottom(visibleMaxY: geometry.visibleRect.maxY, contentHeight: geometry.contentSize.height)
                 } action: { _, nearBottom in
                     atBottom = nearBottom
                     if nearBottom { hasNewMessages = false }
+                }
+                .onChange(of: store.pending.count) { oldCount, newCount in
+                    // An own send always scrolls to the bottom, even when the
+                    // user had scrolled up: a new pending item only appears
+                    // from an own send.
+                    if newCount > oldCount {
+                        if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
+                        else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
+                    }
                 }
                 .onChange(of: timelineSignature) { old, _ in
                     if old.isEmpty || atBottom {
@@ -167,12 +188,22 @@ struct AskView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                 if hasNewMessages {
-                    Button(L10n.string("ask.private.newMessages", locale: locale)) {
+                    Button {
                         proxy.scrollTo("ask-bottom", anchor: .bottom); hasNewMessages = false
+                    } label: {
+                        Image(systemName: "arrow.down")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 44, height: 44)
+                            .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
+                            .overlay(Circle().stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5))
+                            .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
                     }
-                    .font(typography.label(12)).padding(8)
-                    .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Capsule())
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.string("ask.scroll.toBottom", locale: locale))
+                    .accessibilityIdentifier("ask-scroll-bottom")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 16)
                     .padding(.bottom, 12)
                 }
             }

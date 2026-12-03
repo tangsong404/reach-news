@@ -473,3 +473,8 @@
 "ask.question.header" = "Confirmation needed";
 "ask.question.header.choice" = "Choose an option";
 "ask.question.remainingMinutes" = "%d minutes left";
+"ask.empty.subtitle" = "Ask about the key points, background, or leads worth following in this brief.";
+"ask.empty.suggestion.1" = "What are the 3 most important things in this brief?";
+"ask.empty.suggestion.2" = "Help me understand the background and full story.";
+"ask.empty.suggestion.3" = "What leads are worth following up on?";
+"ask.scroll.toBottom" = "Back to latest";
