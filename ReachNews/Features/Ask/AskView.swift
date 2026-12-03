@@ -112,7 +112,16 @@ struct AskView: View {
                                 .font(typography.body(15)).foregroundStyle(Palette.inkSecondary)
                         }
                         if store.messages.count > visibleMessageCount {
-                            Button(L10n.string("ask.loadEarlier", locale: locale)) { visibleMessageCount += 80 }
+                            Button(L10n.string("ask.loadEarlier", locale: locale)) {
+                                let anchor = store.messages.suffix(visibleMessageCount).first?.id
+                                visibleMessageCount += 80
+                                if let anchor {
+                                    Task { @MainActor in
+                                        await Task.yield()
+                                        proxy.scrollTo(anchor, anchor: .top)
+                                    }
+                                }
+                            }
                                 .font(typography.label(12))
                         }
                         ForEach(Array(store.messages.suffix(visibleMessageCount))) { message in
@@ -133,12 +142,16 @@ struct AskView: View {
                             }
                         }
                         Color.clear.frame(height: 1).id("ask-bottom")
-                            .onAppear { atBottom = true; hasNewMessages = false }
-                            .onDisappear { atBottom = false }
                     }
                     .padding(16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.visibleRect.maxY >= geometry.contentSize.height - 32
+                } action: { _, nearBottom in
+                    atBottom = nearBottom
+                    if nearBottom { hasNewMessages = false }
+                }
                 .onChange(of: store.messages.last?.id) { old, _ in
                     if old == nil || atBottom {
                         if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
