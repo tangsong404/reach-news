@@ -4,7 +4,22 @@
 
 用户确认两份Ask来源文档、当前目录分支与原Run实施，后续确认新接口已部署，并明确选择“先交付客户端，真实联调明确未做”。本轮只完成客户端和隔离验证，不改后端/生产数据库，不读旧共享历史、不批准真实业务变更；不merge/归档/清工作区。本记录不是原Run全部历史100条的通过收据。
 
-## 最终实现与CI
+## R1–R6聊天呈现修正（已交付，完整UI套件保留失败）
+
+用户已否定旧独立工作面板、助手平铺正文和顶部处理状态；新的有效要求是无工作面板、行内审批/附件/执行、双方气泡和自然分泡、最新用户消息下动态三点/真实工具同位状态，以及所有新建频道入口隐藏tabBar。旧dd24b37包不包含这些修正，不能当新候选。
+
+- 原Run Build154、session dsh-ask-chat-20261203。
+- 候选8b69cb9/run47053919485五项CI全部success，四个Ask专项UI均实际通过：三点103.082秒、工具48.278秒、深色AX23.887秒、行内审批文件分泡33.209秒。完整53cc22d仅多失败工具提示，run47056757775正在执行（单元/IPA/Android已成功，UI/Visual待完成），不直接套前候选五项成功。
+- 最新53cc22d单元job144081950325日志确认335项测试0失败，新增6项AskChatPresentationTests均通过：自然段、围栏代码、松散列表/缩进代码、长普通段按句、引用定义、工具白名单语义映射；日志dist/session-resume/chat-unit-53cc22d.log。
+- 真实截图目录screenshots-47053919485已读取chat-reply-dots-below-user、chat-semantic-tool-same-slot、chat-assistant-multiple-bubbles及channel-create-no-tabbar：无面板入口/顶栏处理状态，用户下三点与工具同位，行内审批/附件和多泡，新建无tabBar；其余行内批准/文件/深色截图随最终候选补核对。旧面板测试已替换，未删审批成功断言或改坐标绕过。
+- 完整候选53cc22d单元/IPA/Visual/Android四项成功，但全套UI最终仍为failure，不称五项全绿。首轮Xcode应用启动超时（testAccountCardHitRegions）与截屏请求超时（testCollectorSkillSelection）；四个Ask专项首轮全部通过。仅重跑失败UI后，前两项通过，但旧testChannelCategoriesAndNoInternalStatusCopy在查询快照时超时（并非业务值断言失败）；28测试27通过1失败。四个Ask专项重试再次通过：三点44.075秒、工具25.147秒、深色AX28.522秒、行内审批分泡43.360秒。保留首轮ask-failure-144081950610.log和重试chat-ui-retry-failure.log，不通过反复盲重跑掩盖；没有放宽断言或修改候选。
+- 本候选重试screenshots-47056757775实际读取三点、工具状态、多气泡、行内批准结果、HTML附件纯文本、深色大字号及channel-create-no-tabbar截图。新建页无底栏截图已由重试补齐，本轮五点呈现有对应功能UI/视觉证据；频道分类快照超时仍保留失败，不宣称全套验收通过。
+- IPA已解出并核Payload/Info.plist/ZIP完整性：/var/lib/dsh/reachnews-client/dist/ReachNews-connectors-53cc22d.ipa，1,394,417字节，SHA256 9f835a97c479304233fae22973ab9d3f038b330bff54abdd2857fe79d7979d4a，unsigned；已向用户交付此本轮功能包，明确335单测/Ask专项通过但全套UI未全绿，不能称全项目最终验收通过。
+- API/Store身份/幂等/恢复/审批/文件安全层保持；真实联调仍按用户选择未做。
+
+以下是上一轮dd24b37交付的历史证据，并非本轮呈现验收通过。
+
+## 历史实现与CI
 
 - 代码候选：dd24b37c1167094d1c541f63b09c8c9d7cefbe76，已推送现有PR分支feat/brief-heading-track。
 - GitHub Actions：47039500301，最终五项均success：iOS Unit Tests、iOS Offline UI Regression Tests、iOS Visual Preview、iOS SwiftUI Device IPA、Android Compose APK。
