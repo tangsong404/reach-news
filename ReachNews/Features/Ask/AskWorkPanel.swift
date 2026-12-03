@@ -187,7 +187,9 @@ struct AskProposalDetail: View {
                 Section {
                     Text(L10n.string("ask.operation.\(proposal.operation)", locale: locale)).font(typography.heading(17))
                     Text(L10n.string("ask.private.status.\(proposal.status)", locale: locale))
-                    if let target = proposal.preview?["target"]["name"].string { Text(target) }
+                    if let target = proposal.preview?["target"]["name"].string {
+                        Text(target).accessibilityIdentifier("ask-proposal-target-name")
+                    }
                     if let targetID = proposal.preview?["target"]["id"].string { Text(targetID).font(typography.label(11)) }
                 }
                 if let preview = proposal.preview {
