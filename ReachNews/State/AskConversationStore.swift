@@ -372,7 +372,10 @@ final class AskConversationStore {
             }
             // No full private entity or model read is restored by this result.
         } catch {
-            if api.identity == actor { noticeKey = "ask.v2.resultUnknown" }
+            if api.identity == actor,
+               !safeReceipts.contains(where: { $0.id == item.proposalId && ["succeeded", "failed", "skipped"].contains($0.actionStatus) }) {
+                noticeKey = "ask.v2.resultUnknown"
+            }
         }
     }
 

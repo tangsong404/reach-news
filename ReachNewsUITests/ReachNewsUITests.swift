@@ -545,6 +545,29 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("chat-continuous-send")
     }
 
+    func testApprovalV2RejectContinuesAgentWithoutApplyingAction() throws {
+        let app = launch(askPhase: "chat")
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        let field = app.searchFields["brief-ask-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap(); field.typeText("先提出请求\n")
+        let reject = app.buttons["ask-proposal-reject-ui-proposal"]
+        XCTAssertTrue(reject.waitForExistence(timeout: 10))
+        reject.tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        app.alerts.firstMatch.buttons["拒绝"].tap()
+        XCTAssertTrue(app.staticTexts["已跳过此操作"].waitForExistence(timeout: 10))
+        let reply = app.staticTexts["已跳过，不会创建该频道。"]
+        for _ in 0..<4 {
+            if reply.exists && reply.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["业务操作已完成"].exists)
+        XCTAssertFalse(element("ask-reply-dots", in: app).exists)
+        screenshot("approval-v2-reject-agent-continued")
+    }
+
     func testAskReplyDotsUnderLatestUserMessageWithoutTopStatus() throws {
         let app = launch(askPhase: "waiting")
         element("feed-row-ui-fixture-brief", in: app).tap()
