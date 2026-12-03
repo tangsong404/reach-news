@@ -63,6 +63,7 @@ struct AskView: View {
             ConnectorListSheet(items: brief.connectorDisplayItems, links: env.makeConnectorLinksStore(brief: brief))
         }
         .fullScreenCover(item: $browser) { InAppBrowser(url: $0.url).ignoresSafeArea() }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-view")
     }
 

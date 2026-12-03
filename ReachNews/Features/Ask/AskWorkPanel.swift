@@ -51,6 +51,7 @@ struct AskWorkPanel: View {
                 filePreview
             }
             .onChange(of: store.inaccessible) { _, revoked in if revoked { selectedProposal = nil; shareURL = nil } }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ask-work-panel")
         }
         .presentationDetents([.large])
@@ -147,6 +148,7 @@ struct AskWorkPanel: View {
             .sheet(isPresented: Binding(get: { shareURL != nil && !store.inaccessible }, set: { if !$0 { shareURL = nil } })) {
                 if let shareURL { AskFileShare(url: shareURL) }
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ask-file-preview")
         }
     }
