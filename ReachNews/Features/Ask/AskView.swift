@@ -58,7 +58,7 @@ struct AskView: View {
         .onChange(of: store.inaccessible) { _, revoked in
             if revoked { showsWork = false; showsSources = false; browser = nil }
         }
-        .sheet(isPresented: $showsWork) { AskWorkPanel(brief: brief, store: store) }
+        .sheet(isPresented: $showsWork, onDismiss: { store.closeFile() }) { AskWorkPanel(brief: brief, store: store) }
         .sheet(isPresented: $showsSources) {
             ConnectorListSheet(items: brief.connectorDisplayItems, links: env.makeConnectorLinksStore(brief: brief))
         }

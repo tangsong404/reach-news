@@ -51,7 +51,6 @@ struct AskWorkPanel: View {
                 filePreview
             }
             .onChange(of: store.inaccessible) { _, revoked in if revoked { selectedProposal = nil; shareURL = nil } }
-            .onDisappear { store.closeFile() }
             .accessibilityIdentifier("ask-work-panel")
         }
         .presentationDetents([.large])
@@ -60,10 +59,17 @@ struct AskWorkPanel: View {
     @ViewBuilder private var activityRows: some View {
         ForEach(store.activeExecutions) { execution in
             HStack {
-                Text(L10n.string("ask.private.status.\(execution.cancelRequestedAt == nil ? execution.status : "stopping")", locale: locale))
+                VStack(alignment: .leading, spacing: 4) {
+                    if let message = store.messages.first(where: { $0.id == execution.messageId }) {
+                        Text(message.text).font(typography.body(15)).lineLimit(2)
+                    }
+                    Text(L10n.string("ask.private.status.\(execution.cancelRequestedAt == nil ? execution.status : "stopping")", locale: locale))
+                        .font(typography.label(11)).foregroundStyle(Palette.inkSecondary)
+                }
                 Spacer()
                 Button(L10n.string("ask.private.stop", locale: locale)) { Task { await store.cancel(execution) } }
                     .disabled(store.cancellingIDs.contains(execution.id) || execution.cancelRequestedAt != nil)
+                    .accessibilityIdentifier("ask-execution-cancel-\(execution.id)")
             }
         }
         if store.activities.isEmpty { Text(L10n.string("ask.private.noActivities", locale: locale)) }

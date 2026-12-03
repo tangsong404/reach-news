@@ -41,6 +41,7 @@ final class AskConversationStore {
     @ObservationIgnored private let onUnauthorized: () -> Void
     @ObservationIgnored private var exportedURL: URL?
     @ObservationIgnored private var fileEpoch = UUID()
+    @ObservationIgnored private var downloadTask: Task<Data, Error>?
 
     init(briefID: String, api: AskServing, stream: AskEventStreaming? = AskURLSessionEventStream(),
          journal: AskPendingJournal = AskPendingJournal(), onUnauthorized: @escaping () -> Void = {}) {
@@ -277,17 +278,21 @@ final class AskConversationStore {
         isDownloading = true
         let epoch = fileEpoch
         let scope = generation
-        defer { if scope == generation { isDownloading = false } }
+        defer { if scope == generation && fileEpoch == epoch { isDownloading = false; downloadTask = nil } }
+        let task = Task { try await api.download(conversationID: conversation.id, artifact: artifact) }
+        downloadTask = task
         do {
-            let data = try await api.download(conversationID: conversation.id, artifact: artifact)
+            let data = try await task.value
             guard valid(scope), fileEpoch == epoch, !inaccessible, let text = String(data: data, encoding: .utf8) else { return }
             fileText = text
             fileArtifact = artifact
         } catch AskClientError.inaccessible {
             // Missing artifact is not by itself proof that the conversation is revoked.
             await refresh()
-            if valid(scope), !inaccessible { errorKey = "ask.private.fileUnavailable" }
-        } catch { handle(error, scope: scope) }
+            if valid(scope), fileEpoch == epoch, !inaccessible { errorKey = "ask.private.fileUnavailable" }
+        } catch {
+            if fileEpoch == epoch { handle(error, scope: scope) }
+        }
     }
 
     func fileForExport() throws -> URL? {
@@ -304,6 +309,7 @@ final class AskConversationStore {
     }
     func closeFile() {
         fileEpoch = UUID()
+        downloadTask?.cancel(); downloadTask = nil; isDownloading = false
         fileText = nil; fileArtifact = nil
         if let url = exportedURL {
             // Only the exact temporary export created above is removed, never a user's saved copy.
