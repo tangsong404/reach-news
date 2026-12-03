@@ -62,6 +62,34 @@ final class AppearanceStore {
 
     /// 当前强调色。
     var accent: Color { tint.color }
+
+    /// Text color on an accent fill. Prefers `Palette.canvas` (same as PrimaryButton);
+    /// falls back to black or white when the canvas text would fall below 4.5:1.
+    func onAccent(for tint: ThemeTint, scheme: ColorScheme) -> Color {
+        let accentHex = scheme == .dark ? tint.hex.dark : tint.hex.light
+        let canvasHex = scheme == .dark ? NeutralTokens.canvas.dark : NeutralTokens.canvas.light
+        return Color(hex: Self.onAccentHex(accentHex: accentHex, canvasHex: canvasHex))
+    }
+
+    /// Pure contrast decision, testable without a store. Candidates in order:
+    /// canvas, then black or white, whichever reads better on the accent.
+    /// The first reaching 4.5:1 wins; otherwise the highest-contrast candidate wins.
+    static func onAccentHex(accentHex: UInt32, canvasHex: UInt32) -> UInt32 {
+        let accent = rgba(accentHex)
+        if rgba(canvasHex).contrast(with: accent) >= 4.5 { return canvasHex }
+        let black = AskOctopusTheme.RGBA(red: 0, green: 0, blue: 0, alpha: 1)
+        let white = AskOctopusTheme.RGBA(red: 1, green: 1, blue: 1, alpha: 1)
+        return black.contrast(with: accent) >= white.contrast(with: accent) ? 0x000000 : 0xFFFFFF
+    }
+
+    private static func rgba(_ hex: UInt32) -> AskOctopusTheme.RGBA {
+        AskOctopusTheme.RGBA(
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
     var resolvedColorScheme: ColorScheme? {
         switch mode { case .light: return .light; case .dark: return .dark; case .system: return nil }
     }

@@ -65,6 +65,19 @@ enum ThemeTint: String, CaseIterable, Identifiable {
 
     /// 强调色的浅底，用于标签与选中背景。
     var softColor: Color { color.opacity(0.12) }
+
+    /// Light/dark hex values of the accent, for contrast math (see AppearanceStore.onAccent).
+    /// These are the same numbers `color` is built from; keep the two in sync.
+    var hex: (light: UInt32, dark: UInt32) {
+        switch self {
+        case .ink: return (NeutralTokens.ink.light, NeutralTokens.ink.dark)
+        case .azure: return (0x2F6F9E, 0x7FB6DC)
+        case .emerald: return (0x2E7D5B, 0x7FC9A6)
+        case .ember: return (0xB05A2A, 0xD99366)
+        case .violet: return (0x6A4FA0, 0xAB95DB)
+        case .teal: return (0x1F7A76, 0x6FC2BD)
+        }
+    }
 }
 
 // MARK: - 风格提供的底色
