@@ -568,6 +568,48 @@ Pro仅圆角降4pt、字号12pt/纵padding0，继续淡金邮箱下/右箭头与
 
 他人频道详情订阅前后均按新建页布局：上方名称/数量SelectorRow，下方独立小图标组；1–2个显示实际名称，超过2个本地化数量，零个显示未配置。点击摘要只读查看绑定清单，无编辑选择。缺失连接器用稳定ID作名字回退，图标失败默认；其余布局与权限不变。
 
+## 私人异步Ask 2026-12-03（待完整Shape确认）
+
+本节替代旧Ask同步answer/确定性占位/无归属共享历史/整轮输入锁等全部冲突描述；不改变已交付的非Ask功能。用户选定当前目录及分支，沿原Run修订Ask，不新建所有者或改后端/数据库/部署。原生alert、克制文案、无底部通栏按钮、安全内嵌Safari等最新项目约定优先于来源文档示意。
+
+### 会话与权限
+
+按当前mobile Bearer主体与具体briefID唯一私人持久会话，首次GET仅惰性创建会话不创建模型任务；同篇恢复/新brief独立。绝不加载/迁移无作者旧sessions/asks、不按频道owner猜用户、不对新契约不兼容fallback旧answer。Store及下载观察以token/origin/身份/brief generation隔离，换账号/401/404/access.revoked停止观察并遮蔽消息/活动/提案/文件、清临时未导出副本，旧响应不回填。404不可枚举，不当空历史；单artifact404先核对会话区分缺文件和失权。已由用户主动导出的文件不声称能远程收回。（K1/K7/K12）
+
+### 快照与事件观察
+
+独立建模conversation/messages/executions/activities/proposals/artifacts/events；消息按seq、实体按ID合并。messages/events与四类实体各自数字cursor/hasMore，limit最多100，首次升序全分页完成后定位最近，不把首100当最近。rowid游标只读新增，旧实体状态靠event局部更新与重连从0分页全快照校正；使用事件水位/generation避免旧快照覆盖新事件。SSE专门传输当前Bearer、Accept text/event-stream；解析UTF8分片/CRLF/多行data/注释/有限帧，id可跳号、重复幂等，access.revoked无id也处理。25秒正常EOF/切后台/断网不等于失败或cancel，退避重连after/LastEventID、前台补快照。JSON events轮询仅是同新协议降级，不重发POST/批准。消息只从完整message.created出现，活动/提案/附件partial payload补作用域并拉完整preview，不假造token流或阶段自然语言。（K2/K5/K7）
+
+### 发送、排队与停止
+
+POST message+稳定requestId，202仅表示持久接收，合并真实user message/execution，不造本地assistant。文本非空<=20000字符、requestID<=128；同key同文本reused不重复执行，改内容409、queue_full429明确处理。发送期间可编辑下一草稿，持久接收仅清对应原草稿；失败保留，未知先快照按requestId核对再同key安全重试，不自动换UUID。running不锁输入/FIFO排队，不声称实时steering或关键词授权；initialQuestion重入不重发。执行queued/running/completed/failed/cancelled，cancelRequestedAt派生停止中；默认Stop仅当前running，queued在面板逐项取消，无bulk暗示。取消必须POST execution cancel并等待真cancelled，关流/离开页不取消，interrupted不重放，已批准完成操作不宣称回滚。（K3/K4/K6）
+
+### 聊天
+
+入口保留日报右上Ask/键盘发送；顶部Ask导航、关联日报标题/日期/本期历史图标与真实短状态、待确认计数，点击回日报或工作面板。长标题不挤导航。用户右/助手左，阅读优先/可复制/安全Markdown链接原生Safari，无宿主路径/秘密/思维链/原始JSON；本地发送状态不冒充模型话。持续多行输入+独立Send/Stop，触控44pt、键盘安全区/亮暗/AX/ReduceMotion。底部用户才自动跟随，上读保锚并新消息/回底入口，返回恢复不创建新任务。空态仅说明具体日报关联和下一步，不伪历史，不加重复辅助小字；无无功能+、语音或上传控件。（K4/K8/K13/K15）
+
+### 工作面板
+
+顶部原生近全高sheet分段活动/待确认/文件，关闭不停止；活动真实可读标题/status/time，详情仅实际安全摘要/公开字段/错误，不从tool名推断查过实时来源，不刷屏读出每个event。消息、活动、业务成功独立。工作面板和聊天确认入口指向同proposalID，pending计数只统计有效项。（K8/K10/K15）
+
+### 确认
+
+七种operation固定：channel.create/edit/delete/subscribe/unsubscribe、follow.create/cancel。展示proposal固定preview的target稳定ID/名、before/after逐changes、sources、schedule/timeZone、enabled、quota、warnings中相关字段；新target.id可null、实际id看result。create默认为private+disabled仍需显式呈现；启用必须提案给非空来源与时间表；禁止前端或模型补userId/published/tier/legacyID等授权值。跟踪来源限本篇，取消只暂停自有follow留历史，不混delete/撤订。订阅不赋编辑权，不暴露他人prompt/config。
+
+详情导航/行内批准拒绝+原生alert，实际仅HTTP proposal decision approve/reject；自然语言“好”不授权，不另发channel API，不提供始终允许/全批。只锁该卡，15min过期与invalidated不可执行；preview读取不重算，改参数新提案新确认。pending/approved/rejected/expired/invalidated与result权威，approved和execution.completed不等于业务成功，未知先读快照核对，双击/重复只一次效果；权限/配置版本/来源审批/时区/配额/busy以服务端重验。批准当前brief源撤订/删除可200成功后404，先确认成功再退出失权态，不当失败重发。当前preview未提供creator/public不可猜，文档要求该子项列联调字段缺口；当前brief.channelID可可靠生成失权警告。（K9/K10/K11）
+
+### 文件
+
+只展示注册artifact ID快照及实际name/mime/bytes/time/execution，不列所有私人临时工作文件。仅固定会话/files/:artifactId授权路径mobile Bearer取bytes，2MiB限制/文件名安全化，UTF8纯文本预览与系统分享保存；HTML亦为文本不执行WebView。原文件修改不改注册快照，不泄漏宿主路径/未注册文件、不传需Bearer URL给Safari、不对任意模型URL带凭证。失权遮蔽/取消下载/清未导出临时文件，明确文件缺失不可用而非无限加载。（K7/K12）
+
+### 引用与能力边界
+
+本篇历史来源继续brief.connectors/同run归档素材，已删历史可显示不可执行，不从频道当前配置推断。新API无结构化Citation/message parts/问题options，首版只显示真实助手Markdown链接、明确ID定位/原日报入口和按execution关联的文件提案，不造引用卡或把旧全素材当每条回答依据；未读取原文不说已读全，truncated明确。来源工具、包/脚本/Shell/账号凭据、实时再查均不存在；search_not_configured明确不可用，不伪进度/结果、不借连接器替代、不禁整聊。无上传/语音/模型选择/跨日报主聊/公开分享/远控/新事件模型或市场，无空壳。（K13/K14）
+
+### 交付与依赖
+
+用户2026-12-03确认新接口已部署，覆盖来源API/UI旧未部署状态；后端临时SQLite/模型桩519通过仍不是客户端或生产已验证。先隔离协议/身份/分页/SSE/幂等/停止/审批/文件/滚动和真实UI截图CI，再按合法测试身份真实联调及IPA交付，缺凭证如实保留未做，不能把用户部署确认当客户端验收、不自行部署。保护首页/银行卡/busy固定文案和最新频道/来源/账号成果；不重跑旧成功当新候选通过、不未经授权merge/归档。完整来源覆盖与K1–K16验收存brief，客户端阅读方案为docs/ask-client-plan.md。（K16）
+
 ### 范围边界与验证
 
 用户确认后端已部署，覆盖来源文档旧“尚未部署”状态；不等于Agent完成真实接口联调。首页日报列表及时间不改；账号/收藏失败布局/昵称密码行高、银行卡入口/busy固定文案、Android和后端不改。不将当前CI旧成功套新候选，实际核验DTO/来源去重/空值/历史删除/订阅状态与确认、真实模拟器截图及构建结果；生产联调缺凭证须明确未做。（C8）

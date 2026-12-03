@@ -1,0 +1,195 @@
+import Foundation
+
+/// Extensible JSON only at the documented public preview/event boundary, never rendered as raw tool logs.
+indirect enum AskValue: Codable, Equatable, Hashable {
+    case object([String: AskValue]), array([AskValue]), string(String), number(Double), bool(Bool), null
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let v = try? c.decode(Bool.self) { self = .bool(v) }
+        else if let v = try? c.decode(String.self) { self = .string(v) }
+        else if let v = try? c.decode(Double.self) { self = .number(v) }
+        else if let v = try? c.decode([String: AskValue].self) { self = .object(v) }
+        else { self = .array(try c.decode([AskValue].self)) }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .object(let v): try c.encode(v)
+        case .array(let v): try c.encode(v)
+        case .string(let v): try c.encode(v)
+        case .number(let v): try c.encode(v)
+        case .bool(let v): try c.encode(v)
+        case .null: try c.encodeNil()
+        }
+    }
+    subscript(_ key: String) -> AskValue { if case .object(let v) = self { return v[key] ?? .null }; return .null }
+    var string: String? { if case .string(let v) = self { return v }; return nil }
+    var bool: Bool? { if case .bool(let v) = self { return v }; return nil }
+    var array: [AskValue] { if case .array(let v) = self { return v }; return [] }
+    var object: [String: AskValue] { if case .object(let v) = self { return v }; return [:] }
+    /// Callers select explicit public fields before formatting; never pass arbitrary tool payloads.
+    var displayText: String {
+        switch self {
+        case .string(let v): return v
+        case .number(let v): return v.rounded() == v ? String(format: "%.0f", v) : String(v)
+        case .bool(let v): return v ? "true" : "false"
+        case .array(let v): return v.map(\.displayText).joined(separator: ", ")
+        case .object(let v): return v.keys.sorted().map { "\($0): \(v[$0]!.displayText)" }.joined(separator: "; ")
+        case .null: return "—"
+        }
+    }
+}
+
+struct AskConversation: Codable, Equatable, Identifiable {
+    let id: String
+    let userId: String
+    let briefId: String
+    let createdAt: String?
+    let updatedAt: String?
+}
+struct AskMessage: Codable, Equatable, Identifiable {
+    let id: String
+    let conversationId: String
+    let executionId: String?
+    let seq: Int
+    let role: String
+    let text: String
+    let status: String
+    let createdAt: String
+}
+struct AskExecution: Codable, Equatable, Identifiable {
+    let id: String
+    let conversationId: String
+    let messageId: String
+    let requestId: String
+    var status: String
+    var cancelRequestedAt: String?
+    var error: String?
+    let createdAt: String
+    var updatedAt: String
+    var active: Bool { status == "running" || status == "queued" }
+}
+struct AskActivity: Codable, Equatable, Identifiable {
+    let id: String
+    let conversationId: String
+    let executionId: String
+    let toolName: String?
+    let title: String
+    let status: String
+    let createdAt: String
+    let finishedAt: String?
+    let result: AskValue?
+}
+struct AskProposal: Codable, Equatable, Hashable, Identifiable {
+    let id: String
+    let conversationId: String
+    let executionId: String
+    let operation: String
+    let payload: AskValue
+    var status: String
+    var result: AskValue?
+    let preview: AskValue?
+    let expiresAt: String
+    let createdAt: String
+    let decidedAt: String?
+    func actionable(at date: Date = Date()) -> Bool {
+        status == "pending" && (JSONDate.parse(expiresAt).map { $0 > date } ?? false)
+    }
+    var businessSucceeded: Bool { status == "approved" && result?["channelId"].string != nil && result?["code"].string == nil }
+}
+struct AskArtifact: Codable, Equatable, Identifiable {
+    let id: String
+    let conversationId: String
+    let executionId: String
+    let name: String
+    let mime: String
+    let bytes: Int
+    let createdAt: String
+}
+struct AskEvent: Codable, Equatable, Identifiable {
+    let id: Int
+    let conversationId: String
+    let executionId: String?
+    let type: String
+    let payload: AskValue
+    let createdAt: String
+}
+struct AskPageFlags: Codable, Equatable {
+    let messages: Bool
+    let events: Bool
+    let executions: Bool
+    let activities: Bool
+    let proposals: Bool
+    let artifacts: Bool
+    var any: Bool { messages || events || executions || activities || proposals || artifacts }
+}
+struct AskCursors: Equatable {
+    var after = 0
+    var messageAfter = 0
+    var executionAfter = 0
+    var activityAfter = 0
+    var proposalAfter = 0
+    var artifactAfter = 0
+    var query: [URLQueryItem] {
+        [URLQueryItem(name: "after", value: String(after)),
+         URLQueryItem(name: "messageAfter", value: String(messageAfter)),
+         URLQueryItem(name: "executionAfter", value: String(executionAfter)),
+         URLQueryItem(name: "activityAfter", value: String(activityAfter)),
+         URLQueryItem(name: "proposalAfter", value: String(proposalAfter)),
+         URLQueryItem(name: "artifactAfter", value: String(artifactAfter)),
+         URLQueryItem(name: "limit", value: "100")]
+    }
+}
+struct AskSnapshot: Decodable {
+    let conversation: AskConversation
+    var messages: [AskMessage]
+    var executions: [AskExecution]
+    var activities: [AskActivity]
+    var proposals: [AskProposal]
+    var artifacts: [AskArtifact]
+    var events: [AskEvent]
+    let nextEventId: Int
+    let nextMessageSeq: Int
+    let nextExecutionCursor: Int
+    let nextActivityCursor: Int
+    let nextProposalCursor: Int
+    let nextArtifactCursor: Int
+    let hasMore: AskPageFlags
+    var cursors: AskCursors {
+        AskCursors(after: nextEventId, messageAfter: nextMessageSeq, executionAfter: nextExecutionCursor,
+                   activityAfter: nextActivityCursor, proposalAfter: nextProposalCursor, artifactAfter: nextArtifactCursor)
+    }
+}
+struct AskAcceptedMessage: Decodable {
+    let conversation: AskConversation
+    let message: AskMessage
+    let execution: AskExecution
+    let reused: Bool
+}
+struct AskPendingMessage: Identifiable, Codable, Equatable {
+    let id: String // Stable requestId; retry always uses this ID and this exact text.
+    let text: String
+    var unknown = false
+}
+
+enum AskClientError: Error, Equatable {
+    case unavailable, unauthorized, inaccessible, transport, protocolMismatch, invalidInput, tooLarge
+    case server(String)
+    var messageKey: String {
+        switch self {
+        case .unauthorized: return "error.unauthorized"
+        case .inaccessible: return "ask.private.inaccessible"
+        case .invalidInput: return "ask.private.invalidInput"
+        case .tooLarge: return "ask.private.tooLarge"
+        case .protocolMismatch, .unavailable: return "ask.private.unavailable"
+        case .transport: return "error.offline"
+        case .server(let code):
+            switch code {
+            case "queue_full": return "ask.private.queueFull"
+            case "request_id_conflict": return "ask.private.requestConflict"
+            default: return "ask.private.requestFailed"
+            }
+        }
+    }
+}

@@ -1,287 +1,208 @@
 import SwiftUI
 
-// MARK: - 追问
-//
-// 近单色工具风，与日报的编辑风严格分开（ADR 0001）。
-// 服务端回答是确定性拼接：不流式、不逐字、不显示「正在思考」。
-
 struct AskView: View {
-    @AppTypography private var typography
-
     let brief: Brief
-    @State var store: AskStore
-    /// 从详情页底栏带过来的问题：进页面后自动发出一次。
+    @State var store: AskConversationStore
     var initialQuestion: String?
-    @State private var didSendInitialQuestion = false
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
-    /// 减弱动态效果时不做滚动动画（HIG：Reduce Motion 时减少自动与重复动画）。
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @FocusState private var isComposerFocused: Bool
+    @State private var showsWork = false
+    @State private var showsSources = false
+    @State private var browser: InAppBrowserDestination?
+    @State private var atBottom = true
+    @State private var hasNewMessages = false
+    @State private var visibleMessageCount = 80
+    @State private var activated = false
+    @FocusState private var composerFocused: Bool
+    @AppTypography private var typography
 
     var body: some View {
         VStack(spacing: 0) {
-            conversation
-            composer
+            if !store.inaccessible { contextHeader }
+            if store.inaccessible {
+                MessageStateView(title: L10n.string(store.noticeKey ?? "ask.private.inaccessible", locale: locale),
+                                 message: nil, kind: .empty)
+            } else {
+                conversation
+                composer
+            }
         }
         .background(Palette.askBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: Space.s) {
-                    NavTitle(text: L10n.string("ask.nav.title", locale: locale))
-                    Spacer(minLength: 0)
-                }
+            ToolbarItem(placement: .principal) { NavTitle(text: "Ask") }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showsWork = true } label: { Image(systemName: "sidebar.right") }
+                    .accessibilityLabel(L10n.string("ask.private.work", locale: locale))
+                    .accessibilityIdentifier("ask-work-button")
+                    .disabled(store.inaccessible || store.conversation == nil)
             }
         }
-        .toolbarBackground(Palette.askBackground, for: .navigationBar)
-        .task {
-            await store.loadHistoryIfNeeded()
-            guard !didSendInitialQuestion,
-                  let question = initialQuestion,
-                  !question.isEmpty else { return }
-            didSendInitialQuestion = true
-            store.draft = question
-            await store.send()
-        }
-        .accessibilityIdentifier("ask-view")
-        // 只有三个一级页面保留标签栏，推入的页面全部隐藏（用户确认）。
         .toolbar(.hidden, for: .tabBar)
+        .task {
+            guard !activated else { return }
+            activated = true
+            await store.activate(initialQuestion: initialQuestion)
+        }
+        .onDisappear { store.suspendObservation(); store.closeFile(); activated = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await store.activate() } }
+            else { store.suspendObservation() }
+        }
+        .onChange(of: env.session.session?.token) { _, _ in store.validateIdentity() }
+        .onChange(of: env.session.resolvedBaseURL) { _, _ in store.validateIdentity() }
+        .onChange(of: store.inaccessible) { _, revoked in
+            if revoked { showsWork = false; showsSources = false; browser = nil }
+        }
+        .sheet(isPresented: $showsWork) { AskWorkPanel(brief: brief, store: store) }
+        .sheet(isPresented: $showsSources) {
+            ConnectorListSheet(items: brief.connectorDisplayItems, links: env.makeConnectorLinksStore(brief: brief))
+        }
+        .fullScreenCover(item: $browser) { InAppBrowser(url: $0.url).ignoresSafeArea() }
+        .accessibilityIdentifier("ask-view")
     }
 
-    // MARK: 会话
+    private var contextHeader: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Button { dismiss() } label: {
+                Text(brief.title).font(typography.label(13)).foregroundStyle(Palette.inkSecondary)
+                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 10) {
+                if !brief.connectorDisplayItems.isEmpty {
+                    Button { showsSources = true } label: { ConnectorIconStack(items: brief.connectorDisplayItems) }
+                        .buttonStyle(.plain).frame(minHeight: 32)
+                        .accessibilityIdentifier("ask-brief-sources")
+                }
+                Button { showsWork = true } label: {
+                    Text(L10n.string(statusKey, locale: locale))
+                        .font(typography.label(12)).foregroundStyle(Palette.inkSecondary)
+                }
+                .buttonStyle(.plain).disabled(store.inaccessible || store.conversation == nil)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+    }
+    private var statusKey: String {
+        if !store.pendingProposals.isEmpty { return "ask.private.needsConfirmation" }
+        if let running = store.running { return running.cancelRequestedAt == nil ? "ask.private.working" : "ask.private.stopping" }
+        if store.executions.contains(where: { $0.status == "queued" }) { return "ask.private.queued" }
+        return "ask.private.ready"
+    }
 
     private var conversation: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if store.isLoadingHistory {
-                        LoadingLine(text: L10n.string("common.loading", locale: locale))
-                    } else if let error = store.error, store.turns.isEmpty {
-                        MessageStateView(
-                            title: L10n.string(error.messageKey, locale: locale),
-                            message: error.isOffline ? L10n.string("error.offline.detail", locale: locale) : nil,
-                            kind: .error(error),
-                            actionTitle: L10n.string("common.retry", locale: locale),
-                            action: { Task { await store.loadHistory() } }
-                        )
-                    } else if store.isEmpty {
-                        MessageStateView(
-                            title: L10n.string("ask.empty.title", locale: locale),
-                            message: L10n.string("ask.empty.message", locale: locale),
-                            kind: .empty
-                        )
-                    } else {
-                        if store.hasMore {
-                            Button(L10n.string("ask.loadEarlier", locale: locale)) {
-                                Task { await store.loadMore() }
+            ZStack(alignment: .bottom) {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        if store.isLoading { LoadingLine(text: L10n.string("common.loading", locale: locale)) }
+                        if let error = store.errorKey {
+                            InlineNotice(text: L10n.string(error, locale: locale), kind: .error)
+                            Button(L10n.string("common.retry", locale: locale)) { Task { await store.activate() } }
+                        }
+                        if store.messages.isEmpty && store.pending.isEmpty && !store.isLoading && store.errorKey == nil {
+                            Text(L10n.string("ask.private.empty", locale: locale))
+                                .font(typography.body(15)).foregroundStyle(Palette.inkSecondary)
+                        }
+                        if store.messages.count > visibleMessageCount {
+                            Button(L10n.string("ask.loadEarlier", locale: locale)) { visibleMessageCount += 80 }
+                                .font(typography.label(12))
+                        }
+                        ForEach(Array(store.messages.suffix(visibleMessageCount))) { message in
+                            AskMessageRow(message: message) { url in browser = InAppBrowserDestination(validating: url) }
+                                .id(message.id)
+                        }
+                        ForEach(store.pending) { item in
+                            HStack {
+                                Spacer(minLength: 32)
+                                VStack(alignment: .trailing, spacing: 5) {
+                                    Text(item.text).font(typography.body(15)).textSelection(.enabled)
+                                    Text(L10n.string(store.sendingIDs.contains(item.id) ? "ask.private.sending" : "ask.private.sendUnknown", locale: locale))
+                                        .font(typography.label(11)).foregroundStyle(Palette.inkTertiary)
+                                    if !store.sendingIDs.contains(item.id) {
+                                        Button(L10n.string("common.retry", locale: locale)) { Task { await store.retry(item) } }
+                                    }
+                                }
                             }
-                            .font(typography.label(11.5))
-                            .foregroundStyle(Palette.inkSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Space.s)
                         }
-
-                        ForEach(Array(store.turns.enumerated()), id: \.element.id) { index, turn in
-                            if showsDateDivider(at: index) {
-                                Text(DisplayTime.monthDayTime(turn.createdAt, locale: locale))
-                                    .font(typography.condensed(10.5, weight: .medium))
-                                    .foregroundStyle(Palette.inkTertiary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, Space.m)
-                            }
-
-                            AskBubble(turn: turn, isLast: index == store.turns.count - 1)
-                                .id(turn.id)
-                        }
-
-                        // 引用素材卡：服务端不返回引用关系，按稿子留位并标开发中。
-                        if store.turns.last?.role == .assistant {
-                            // 读者端不再展示分组，原来的「看这期分组」动作已移除。
-                            citedMaterialsCard
-                                .padding(.top, Space.xs)
-                                .padding(.bottom, Space.m)
-                        }
+                        Color.clear.frame(height: 1).id("ask-bottom")
+                            .onAppear { atBottom = true; hasNewMessages = false }
+                            .onDisappear { atBottom = false }
                     }
+                    .padding(16)
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, Space.l)
-            }
-            .onChange(of: store.turns.count) { _, _ in
-                if let last = store.turns.last {
-                    if reduceMotion {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    } else {
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            proxy.scrollTo(last.id, anchor: .bottom)
-                        }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: store.messages.last?.id) { old, _ in
+                    if old == nil || atBottom {
+                        if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
+                        else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
+                    } else { hasNewMessages = true }
+                }
+                if hasNewMessages {
+                    Button(L10n.string("ask.private.newMessages", locale: locale)) {
+                        proxy.scrollTo("ask-bottom", anchor: .bottom); hasNewMessages = false
                     }
+                    .font(typography.label(12)).padding(8).background(Palette.askSurface, in: Capsule())
                 }
             }
         }
     }
-
-    private func showsDateDivider(at index: Int) -> Bool {
-        guard index > 0 else { return true }
-        return !Calendar.shanghai.isDate(
-            store.turns[index].createdAt,
-            inSameDayAs: store.turns[index - 1].createdAt
-        )
-    }
-
-    /// 「引用的素材 · N 条」内嵌卡。
-    /// 服务端从本期 sections 汇总 `citedItemIds`，这里如实呈现，不伪造归属。
-    private var citedMaterialsCard: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.xs) {
-                Text(L10n.string("ask.cited.heading", locale: locale))
-                    .font(typography.label(11))
-                    .foregroundStyle(Palette.inkTertiary)
-                Spacer(minLength: 0)
-                Text(L10n.format("ask.cited.count", locale: locale, store.lastCitedItemIDs.count))
-                    .font(typography.condensed(10.5, weight: .medium))
-                    .foregroundStyle(Palette.inkTertiary)
-            }
-
-            if store.lastCitedItemIDs.isEmpty {
-                Text(L10n.string("ask.cited.empty", locale: locale))
-                    .font(typography.body(11.5))
-                    .foregroundStyle(Palette.inkTertiary)
-            } else {
-                ForEach(Array(store.lastCitedItemIDs.enumerated()), id: \.offset) { index, itemID in
-                    HStack(alignment: .top, spacing: Space.s) {
-                        Text(Self.indexLabel(index))
-                            .font(typography.condensed(10, weight: .bold))
-                            .foregroundStyle(Palette.inkTertiary)
-                            .frame(width: 11, alignment: .leading)
-                            .padding(.top, 2)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(store.materialTitle(for: itemID))
-                                .font(typography.body(12.5))
-                                .foregroundStyle(Palette.ink)
-                                .lineLimit(1)
-                            if let host = store.materialHost(for: itemID) {
-                                Text(host)
-                                    .font(typography.condensed(10, weight: .medium))
-                                    .foregroundStyle(Palette.inkTertiary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-            }
-
-            if store.lastAnswerWasDeterministic {
-                Text(L10n.string("ask.cited.deterministic", locale: locale))
-                    .font(typography.body(10.5))
-                    .foregroundStyle(Palette.inkTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
-            }
-        }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .accessibilityIdentifier("ask-cited-card")
-    }
-
-    /// A、B、C… 序号，与稿子一致。
-    private static func indexLabel(_ index: Int) -> String {
-        guard let scalar = UnicodeScalar(65 + index % 26) else { return "A" }
-        return String(Character(scalar))
-    }
-
-    // MARK: 输入栏
 
     private var composer: some View {
-        VStack(spacing: Space.s) {
-            if let failureKey = store.sendFailureMessage {
-                InlineNotice(
-                    text: L10n.string(failureKey, locale: locale),
-                    kind: .error
-                )
-                .padding(.horizontal, Space.m)
-            }
-
-            HStack(spacing: Space.s) {
-                Button {
-                    // 稿子里的「+」：暂未定义动作，保持位置。
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(width: 36, height: 36)
-                        .background(Palette.askSurface, in: Circle())
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField(L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale),
+                      text: $store.draft, axis: .vertical)
+                .font(typography.body(15)).lineLimit(1...5).focused($composerFocused)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 15))
+                .accessibilityIdentifier("ask-composer-field")
+            if let running = store.running {
+                Button { Task { await store.cancel(running) } } label: {
+                    Image(systemName: "stop.fill").frame(width: 44, height: 44)
                 }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(Text(String(localized: "ask.composer.add")))
-                .accessibilityIdentifier("ask-composer-add")
-
-                @Bindable var store = store
-                TextField(String(localized: "ask.composer.placeholder"), text: $store.draft, axis: .vertical)
-                    .font(typography.body(13))
-                    .lineLimit(1...4)
-                    .focused($isComposerFocused)
-                    .padding(.horizontal, Space.l)
-                    .padding(.vertical, 10)
-                    .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .accessibilityIdentifier("ask-composer-field")
-
-                Button {
-                    Task { await store.send() }
-                } label: {
-                    Image(systemName: store.isSending ? "ellipsis" : "arrow.up")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(store.canSend ? Palette.canvas : Palette.inkTertiary)
-                        .frame(width: 36, height: 36)
-                        .background(store.canSend ? Palette.ink : Palette.askSurface, in: Circle())
-                }
-                .buttonStyle(.pressable)
-                .disabled(!store.canSend)
-                .accessibilityLabel(Text(String(localized: "ask.composer.send")))
-                .accessibilityIdentifier("ask-composer-send")
+                .disabled(store.cancellingIDs.contains(running.id) || running.cancelRequestedAt != nil)
+                .accessibilityLabel(L10n.string("ask.private.stop", locale: locale))
+                .accessibilityIdentifier("ask-stop")
             }
-            .padding(.horizontal, 14)
-            .padding(.top, Space.m)
-            .padding(.bottom, Space.xxs)
+            Button { Task { await store.send() } } label: {
+                Image(systemName: "arrow.up").frame(width: 44, height: 44)
+                    .background(store.canSend ? env.appearance.accent : Palette.askSurface, in: Circle())
+                    .foregroundStyle(store.canSend ? Palette.canvas : Palette.inkTertiary)
+            }
+            .disabled(!store.canSend)
+            .accessibilityLabel(L10n.string("ask.composer.send", locale: locale))
+            .accessibilityIdentifier("ask-composer-send")
         }
+        .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Palette.askBackground)
     }
 }
 
-// MARK: - 气泡
-
-struct AskBubble: View {
+private struct AskMessageRow: View {
+    let message: AskMessage
+    let onURL: (URL) -> Void
     @AppTypography private var typography
-
-    let turn: AskTurn
-    var isLast: Bool
-
     var body: some View {
-        HStack {
-            if turn.role == .user { Spacer(minLength: 40) }
-
-            Text(turn.message)
-                .font(typography.body(13.5))
-                .foregroundStyle(turn.role == .user ? Palette.askUserText : Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Space.l)
-                .padding(.vertical, 13)
-                .background(
-                    turn.role == .user ? Palette.askUser : Palette.askBubble,
-                    in: UnevenRoundedRectangle(
-                        topLeadingRadius: 19,
-                        bottomLeadingRadius: turn.role == .user ? 19 : 6,
-                        bottomTrailingRadius: turn.role == .user ? 6 : 19,
-                        topTrailingRadius: 19,
-                        style: .continuous
-                    )
-                )
-                .accessibilityIdentifier("ask-bubble-\(turn.role.rawValue)")
-
-            if turn.role == .assistant { Spacer(minLength: 40) }
+        HStack(alignment: .top) {
+            if message.role == "user" { Spacer(minLength: 32) }
+            Group {
+                if message.role == "assistant" {
+                    MarkdownBodyView(markdown: message.text, onOpenURL: onURL, onTrackHeading: nil, style: .plain)
+                } else {
+                    Text(message.text).font(typography.body(15)).foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .textSelection(.enabled)
+            .padding(message.role == "user" ? 12 : 0)
+            .background(message.role == "user" ? Palette.askUser : Color.clear, in: RoundedRectangle(cornerRadius: 15))
+            .accessibilityIdentifier("ask-bubble-\(message.role)")
+            if message.role != "user" { Spacer(minLength: 20) }
         }
-        .padding(.bottom, turn.role == .user ? Space.l : 10)
-        .accessibilityElement(children: .combine)
     }
 }

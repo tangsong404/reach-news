@@ -214,6 +214,14 @@ final class APIClient {
         APIClient(baseURL: baseURL, transport: transport, credentials: credentials)
     }
 
+    var usesLiveTransport: Bool { transport is URLSessionTransport }
+
+    @MainActor
+    func makePrivateAskClient() -> AskAPIClient {
+        AskAPIClient(baseURL: baseURL, credentials: credentials,
+                     transport: usesLiveTransport ? AskHTTPTransport() : transport)
+    }
+
     // MARK: 端点调用
 
     func health() async throws -> HealthDTO {
@@ -568,29 +576,6 @@ final class APIClient {
     func cursor(since: Date?) async throws -> CursorPayload {
         let dto: CursorDTO = try await get(Endpoint.cursor(since: since))
         return dto.toDomain()
-    }
-
-    func askHistory(briefID: String, cursor: String? = nil, limit: Int = Pagination.defaultLimit) async throws -> Page<AskTurn> {
-        let envelope: PageEnvelope<AskTurnDTO> = try await get(
-            Endpoint.askHistory(briefID: briefID, cursor: cursor, limit: limit)
-        )
-        return Page(items: envelope.items.map { $0.toDomain() },
-                    nextCursor: Pagination.sanitizedCursor(envelope.nextCursor))
-    }
-
-    func ask(briefID: String, message: String) async throws -> AskReply {
-        let body = try JSONEncoder().encode(AskRequestBody(message: message))
-        let dto: AskResponseDTO = try await send(Endpoint.ask(briefID: briefID), method: "POST", body: body)
-        return AskReply(
-            turn: AskTurn(
-                id: UUID().uuidString,
-                role: .assistant,
-                message: dto.answer,
-                createdAt: Date()
-            ),
-            citedItemIDs: dto.citedItemIds ?? [],
-            isDeterministic: dto.deterministic ?? false
-        )
     }
 
     func patchChannel(id: String, changes: ChannelChanges) async throws -> Channel {

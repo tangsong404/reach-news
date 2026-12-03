@@ -116,26 +116,15 @@ final class APIClientTests: XCTestCase {
         }
     }
 
-    func testAskPostsMessageAndReturnsCitedItems() async throws {
-        let transport = StubTransport(
-            json: #"{"message":"这条哪来的","answer":"已基于归档摘要记录问题","citedItemIds":["itm_1","itm_2"],"deterministic":true}"#,
-            status: 201
-        )
-        let client = TestClient.make(transport: transport)
-
-        let reply = try await client.ask(briefID: "brf_1", message: "这条哪来的")
-
-        XCTAssertEqual(reply.turn.role, .assistant)
-        XCTAssertEqual(reply.turn.message, "已基于归档摘要记录问题")
-        XCTAssertEqual(reply.citedItemIDs, ["itm_1", "itm_2"])
-        XCTAssertTrue(reply.isDeterministic)
-
-        let request = try XCTUnwrap(transport.recorded.first)
-        XCTAssertEqual(request.method, "POST")
-        XCTAssertEqual(request.url.path, "/api/v1/briefs/brf_1/ask")
-        let body = try XCTUnwrap(request.body)
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: String])
-        XCTAssertEqual(json["message"], "这条哪来的")
+    func testPrivateAskRejectsLegacyAnswerInsteadOfLeakingSharedHistory() async throws {
+        let transport = StubTransport(json: "{\"answer\":\"legacy\",\"deterministic\":true}", status: 201)
+        let api = AskAPIClient(baseURL: BaseURLDefaults.url, credentials: InMemoryCredentials(token: "test-token"), transport: transport)
+        do {
+            _ = try await api.enqueue(briefID: "b", text: "Question", requestID: "request-1")
+            XCTFail("Old synchronous answer must not be accepted")
+        } catch {
+            XCTAssertEqual(error as? AskClientError, .protocolMismatch)
+        }
     }
 
     func testPaginationParamsAreSentAsContractRequires() async throws {

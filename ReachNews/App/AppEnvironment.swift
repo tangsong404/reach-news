@@ -69,8 +69,11 @@ final class AppEnvironment {
         BriefDetailStore(brief: brief, client: client)
     }
 
-    func makeAskStore(briefID: String) -> AskStore {
-        AskStore(briefID: briefID, client: client)
+    func makeAskStore(briefID: String) -> AskConversationStore {
+        let api = client.makePrivateAskClient()
+        let eventStream: AskEventStreaming? = client.usesLiveTransport ? AskURLSessionEventStream() : nil
+        return AskConversationStore(briefID: briefID, api: api, stream: eventStream,
+                                    onUnauthorized: { [weak self] in self?.session.handleUnauthorized() })
     }
 
     func makeChannelEditor(channel: Channel) -> ChannelEditor {

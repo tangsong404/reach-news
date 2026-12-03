@@ -334,3 +334,81 @@
 ### Build144 用户明确补充：频道详情与新建一致
 
 频道详情（他人已订阅与未订阅）连接器区域与新建页同构：上方SelectorRow显示1–2个实际绑定名称，超过2个显示本地化数量摘要，下方独立16pt图标组；空配置显示“暂未配置连接器”，不暗示可选择。摘要行点开只读清单，不提供编辑。保留稳定ID去重、缺失名字回退ID与默认图。仅修正详情区域，不改新建选择器、列表卡片、订阅权限及其它已定行为；沿当前Build回报，不初始化新需求。
+
+## 2026-12-03 私人异步Ask客户端（待Shape确认）
+
+原始请求：用户提供 `/var/lib/dsh/reach-news/docs/ask-backend-api.md` 与 `/var/lib/dsh/reach-news/docs/ask-ui-design.md` 并要求“推进”。用户已选择“沿用当前目录和分支”，故本次沿原Run修订Ask模块，不创建另一需求所有者/分支/worktree，原非Ask成果及批准保留。实现基线bf630ba，不合并/归档/改后端或生产数据。
+
+完整客户端提案见 `docs/ask-client-plan.md`，本brief和完整Spec为正式批准依据，计划文档只是阅读视图。当前旧Ask的单answer/确定性回复/共享历史/整轮发送锁/空加号等由新契约替换；不能按历史Spec恢复旧占位。用户2026-12-03已明确确认新接口已部署，覆盖来源文档旧部署状态；这不等于客户端真实联调已通过，不擅自部署。
+
+### Scope与目录结构（Ask增量）
+
+新增Ask领域/DTO/API/SSE、私人会话Store及活动/确认/文件子视图和单测；重构AskView与DetailStores旧Ask区、AppEnvironment入口、双语strings与UI fixture。预计路径详见计划§3，均位于ReachNews/Ask相关层与测试，不改首页、银行卡、busy固定文案、频道启停/排序/来源预览、账号或后端；基于新API的安全失权清理允许更新Ask关联导航，不扩大其他业务行为。
+
+### Source coverage（本轮完整覆盖边界）
+
+两份指定文档全文均已读取：API231行、UI387行。UI§14外链仅为设计参考背景，不是要求照搬或继续抓取外部网站。源正文中后端部署/工具实现是依赖边界，不授权客户端Agent部署或执行。K1–K16为本轮提案验收标签（待Runtime绑定，非已通过ID）；Spec位置统一为完整目标Spec“私人异步Ask 2026-12-03”相应小节。
+
+| 来源条目与位置 | 读取 | 需要保留的内容与例外 | Spec小节 | 提案验收 | 覆盖 | 分类/替代关系 |
+|---|---|---|---|---|---|---|
+| API§1 L5–17 | complete | 私人单篇持久会话/FIFO后台、事件非token；文件与先提案后写；搜索未配置/无连接器执行/无上传语音远控/非实时steering | 会话/观察/边界 | K1 K4 K6 K14 | covered | API实际能力优于UI愿景，部署状态由用户最新确认覆盖 |
+| API§2 L19–25 | complete | 不读迁移旧无作者历史；新实体分离；mobile Bearer当前主体，逐次live权限，旧共享内容不能fallback | 会话/权限 | K1 K7 | covered | 覆盖原确定性共享Ask |
+| API§3 L27–58 | complete | GET惰性会话不创建模型；snapshot六数组/独立cursor/hasMore/limit100；首批升序须读完，items仅alias不用作旧页 | 快照 | K1 K2 | covered | 字段与示例均按新schema |
+| API§4 L60–85 | complete | POST message+稳定requestId202、reused幂等/冲突409/queue_full429/20队列；20000文本/128ID、运行并发由后端管，不把接受当answer | 发送 | K3 K4 | covered | 不保留旧201 answer消费 |
+| API§5 L87–118 | complete | snapshot/events/SSE Bearer，after优先LastEventID；持久id可跳、完整助手消息、activity/proposal/artifact局部事件；25秒EOF正常重连、撤权遮蔽、关流不取消 | 观察 | K2 K5 K7 | covered | 不能所有payload硬解完整实体；状态变化补快照 |
+| API§6 L120–130 | complete | queued取消/running请求停止至cancelled；旧提案失效、已批准不回滚；interrupted不重放，执行预算是服务端边界 | 停止 | K6 K10 K11 | covered | 无bulk取消暗示/自动重试未知工作 |
+| API§7表 L132–146 | complete | get_brief/read_item只本篇；private文件read/write/list/present；搜索不可用；propose_action不直接业务写；无连接器包/脚本/Shell等 | 权限/边界 | K8 K13 K14 | covered | 客户端仅展示安全实际活动，不重造工具执行器 |
+| API§7 L148 | complete | 相对路径/无符号链接/2MiB/20MiB/300文件、内部.artifacts隔离是后端约束；客户端不暴露路径、不声称可识别用户所有秘密 | 文件/边界 | K7 K12 K14 | covered | 不让客户端接触来源凭证或原生产目录 |
+| API§8七operation L150–170 | complete | create/edit/delete/subscribe/unsubscribe/follow.create/follow.cancel正确语义；private+disabled默认显式呈现；enabled来源时间、不可设置userId/published/tier/legacyID | 确认 | K9 K10 | covered | 不混取消跟踪/删除/撤订，不补隐藏授权值 |
+| API§8 preview L172–194 | complete | 固定target/before/after/changes/sources/enabled/schedule/timeZone/quota/warnings；新id批准result才有，不动态重算、不泄漏他人配置 | 确认 | K9 K11 | covered | 实际缺creator/public不能猜，联调核对项 |
+| API§8 decision L196–206 | complete | 仅用户HTTP approve/reject；15min状态/当前权限版本来源时区配额busy重验、重复返回原结果；当前源撤订成功后404需先记成功再遮蔽 | 确认/权限 | K7 K10 K11 | covered | 自然语言不授权、未知先核对、不重复发普通channel写 |
+| API§9 L208–214 | complete | 固定artifact ID授权下载、text/plain即使HTML、nosniff/no-store/CSP、快照不变、无宿主路径/任意文件 | 文件 | K12 | covered | 客户端取鉴权bytes后纯文本与系统导出 |
+| API§10 L216–225 | complete | 401/404/400/409/429真原因，执行失败持久状态、不模板假答案；旧POST201占位与共享历史绝不fallback | 错误/权限 | K1 K3 K7 K16 | covered | fail-closed，不把新协议不兼容装通过 |
+| API§11 L227–231及用户部署确认 | complete | 来源旧未部署状态由用户“新接口已部署”覆盖；隔离桩测试仍非客户端/生产验收，需协议联动核验 | 交付 | K16 | covered | 部署状态superseded，实际联调与合法身份仍需真实证据，不改后端 |
+| UI§1/§1.1 L9–36 | complete | 聊天优先、每用户×具体brief、后台可发、先确认、无连接器凭证/实时查询、follow历史保留、参考仅层级非复刻 | 会话/聊天/边界 | K1 K4 K9 K14 | covered | 组件建议可按项目约定落地 |
+| UI§2 L38–59 | complete | 七项首版范围；排除吉祥物/人格模型/上传语音生成/跨日报主聊/公开分享远控/新事件模型市场；不做可点空壳 | 边界 | K8 K12 K13 K14 | covered | 部分概念引用/选项无API时不造字段 |
+| UI§3 L61–82 | complete | 消息/活动/确认分离，日报→对话→工作面板三页，活动完成不代表业务成功 | 聊天/工作面板 | K8 K10 | covered | 线框表达层级非尺寸要求 |
+| UI§4.1 L84–96 | complete | Ask导航+日报标题/历史图标，短真实工作状态/待确认入口，长标题不挤返回/操作 | 聊天 | K8 K15 | covered | 无新Bot品牌 |
+| UI§4.2 L98–108 | complete | 角色对齐/阅读优先/实际完整消息，发送状态非模型发言；无token/思维链/长JSON，内容按execution关联 | 聊天/观察 | K4 K8 K13 K15 | covered | 多阶段助手/结构化parts按实际API，不伪造 |
+| UI§4.3–4.4 L110–129 | complete | 多行持续输入、持久接收才清对应草稿；独立Send/Stop、无空附件语音，工作中排队不冒充steering、关键词不授权 | 发送/停止 | K3 K4 K6 K14 | covered | FIFO优先于概念转向 |
+| UI§4.5 L131–137 | complete | 在底才跟随、上读新消息提示，初始最近/更早保锚、返回不cancel，失权遮蔽 | 聊天/权限 | K5 K7 K15 | covered | 后端无before则本地分段，先分页完整读入 |
+| UI§5.1–5.2 L139–160 | complete | 近全高sheet活动/待确认/文件；真可读活动状态与按需安全详情，无日志工程字段默认；例子不是实际工具保证 | 工作面板 | K8 K14 K15 | covered | 不从tool名推断新查证结果 |
+| UI§5.3 L162–168 | complete | pending/历史决定、准确影响限制、approve/reject共用ID、无始终允许、计数有效 | 确认 | K9 K10 | covered | 不造第二份授权 |
+| UI§5.4 L170–176 | complete | 注册文件的名型大小时间/不可用，授权preview/download快照版本，非所有工作文件/非共享run目录 | 文件 | K12 | covered | 无公开文件分享 |
+| UI§6.1 L178–194 | complete | 七操作各显示实际目标/前后diff/连接器时间配额/历史保留；source撤订失权警告/创建默认显式 | 确认 | K9 K11 | covered | creator/public缺字段列联调缺口不补猜 |
+| UI§6.2 L196–211 | complete | 单卡提交锁/旧卡15min失效/重复幂等/真result/未知核对/参数变重新确认，执行中完成为UI派生不冒充后端enum | 确认 | K10 K11 | covered | approved不等于业务已成功 |
+| UI§7.1–7.2 L213–226 | complete | 本篇上下文不粘全文、不谎称读全；真实引用/来源区分、失败不捏造，安全URL不执行HTML | 引用 | K13 K15 | covered | 结构化citation协议未给，真实Markdown+本篇入口；URL沿最新App内嵌Safari |
+| UI§7.3–7.4 L228–240 | complete | 历史brief来源非频道当前；已删可留历史不可执行，无来源凭据；搜索未配置明确不禁整聊/不替换工具 | 边界/引用 | K13 K14 | covered | 不恢复连接器工具 |
+| UI§8 L242–283 | complete | 线框消息前置、状态面板、Send/Stop并存/关联同提案，按现有视觉不照搬品牌尺寸 | 聊天/工作面板 | K8 K15 | covered | 示例文字非伪造助手自然语言 |
+| UI§9 L285–303 | complete | 发送失败/未知、排队/待问/确认/断线恢复/停止真状态/已完成保留/失权、搜索不可用，内容边界fail-closed | 错误/权限 | K3 K5 K6 K7 K10 K14 | covered | 不猜旧问题options协议，不自动业务写 |
+| UI§10 L305–335 | complete | 独立实体+恢复/幂等/确认与附件接口，避免重复/模型文本成功/自然语言授权/缓存权限/原始tool渲染 | 快照/观察/确认 | K2 K5 K7 K10 K12 | covered | 概念字段服从API实际；缺schema查源码不问用户猜 |
+| UI§11 L337–343 | complete | 旧共享作者不可确定、无迁移fallback；新实体按用户日报隔离，旧answer/全量cited不是新证据 | 会话/引用 | K1 K13 | superseded | 旧Ask占位Spec相冲突部分由本轮替代 |
+| UI§12 L345–352 | complete | 现有视觉/亮暗/系统字号/安全区/44pt/非仅颜色、复制/可读链接、状态读屏节流/真错误 | 聊天/验证 | K15 K16 | covered | 遵循原生alert/无底部通栏/克制文案 |
+| UI§13 L354–376 | complete | 聊天持续输入/三层面板/确认一致/键盘AX/返回/滚动；用户日报隔离/写先确认/权限旧卡停止/真文件证据无秘密 | 验证 | K1–K16 | covered | 测试矩阵覆盖，不因清单勾选伪称通过 |
+| UI§14 L378–387 | complete | 第三方截图仅参考形态，未登录实测、不采用长期全局主聊/品牌/技术承诺 | 边界 | — | background | 不需抓外链才能实施本客户端约定 |
+
+### Ask正式目标与提案验收
+
+- K1：当前用户×brief私人会话恢复/新篇隔离，首次GET不启动模型；旧共享历史和201 answer零fallback。
+- K2：六独立游标/hasMore全分页、消息seq及实体ID幂等，状态更新不能只靠rowid追加游标，未知字段/事件兼容。
+- K3：稳定requestId+message、202仅接收；同key重用/409/429、未知先快照核对同key安全重试，新草稿不被旧请求清/回填覆盖。
+- K4：running继续发送、FIFO排队、重入初始问题不重发，无伪助手/字流/实时steering。
+- K5：持久SSE增量parser/重连after/25秒EOF/后台/JSON新协议降级、局部event+快照水位保护、不重发业务请求。
+- K6：停止仅当前running、queued逐项可取消；等待cancelled、旧提案失效，已批准不回滚/interrupted不自动重放。
+- K7：401/404/access.revoked/换账号的内容遮蔽、旧异步失效、面板/下载/临时预览清理，服务端权限权威。
+- K8：顶部日报+历史图标/短状态、活动/待确认/文件原生面板及按需安全详情，无原始参数日志/思维链。
+- K9：七业务类型固定preview准确目标/变更/来源/时间时区/配额/风险，缺字段不造，不混跟踪/订阅/删除。
+- K10：共用proposalID、原生alert后HTTP decision、单卡去重锁/15min过期/拒绝失效/旧版本/busy；真result判断，未知先核对。
+- K11：批准当前源撤订/删除200后404按已成功+失权处理不重发，确认提交不锁聊天输入。
+- K12：registered artifact受控Bearer下载纯文本/HTML不执行、安全文件名与2MiB、身份与权限隔离、快照不变/单文件缺失不误全会话撤权。
+- K13：真实消息Markdown/安全URL原生Safari、本篇历史来源独立入口；不将旧全素材集合当每条回答引用，不虚构Citation/问题options，关联文件提案用executionID。
+- K14：搜索未配置明确不可用但不禁整场Ask；无connector包/脚本/执行/凭据/上传语音模型选择空壳。
+- K15：现有视觉、可复制、亮暗/AX/44pt/ReduceMotion/键盘；初始最近/上读保锚/底部才自动跟随/新消息入口。
+- K16：隔离协议/权限/幂等/SSE/审批文件与UI实际测试、截图和CI；未部署/联调未做如实保留，原非Ask业务不改。
+
+### Open questions（Ask）
+
+- Q1已解决：用户确认“新接口已部署”。沿新API开发与验证；真实联调未执行前仍不称通过，不兼容旧共享占位。
+- API尚无结构化消息Citation/交互选项、订阅preview创建者/公开状态；本版方案只按实际API呈现、明确缺口；若这些必须首版完整上线需后端补字段，不能假数据代替。
+
+方案暂按“Stop只停止当前running，排队任务逐项取消”；Ask链接复用现有原生内嵌Safari、所有确认遵循原生alert，不新增每次文件读写的确认。当前模块紧密共享API/状态/导航，单一顺序Build，不拆并行Child；用户已明确确认，沿原Run Build149实施。

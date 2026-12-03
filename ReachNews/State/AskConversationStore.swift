@@ -1,0 +1,448 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class AskConversationStore {
+    let briefID: String
+    private(set) var conversation: AskConversation?
+    private(set) var messages: [AskMessage] = []
+    private(set) var executions: [AskExecution] = []
+    private(set) var activities: [AskActivity] = []
+    private(set) var proposals: [AskProposal] = []
+    private(set) var artifacts: [AskArtifact] = []
+    private(set) var pending: [AskPendingMessage] = []
+    private(set) var sendingIDs: Set<String> = []
+    private(set) var decidingIDs: Set<String> = []
+    private(set) var cancellingIDs: Set<String> = []
+    private(set) var isLoading = false
+    private(set) var isConnected = false
+    private(set) var inaccessible = false
+    private(set) var errorKey: String?
+    private(set) var lastEventID = 0
+    private(set) var noticeKey: String?
+    private(set) var fileText: String?
+    private(set) var fileArtifact: AskArtifact?
+    private(set) var isDownloading = false
+    var draft = ""
+
+    @ObservationIgnored private let api: AskServing
+    @ObservationIgnored private let stream: AskEventStreaming?
+    @ObservationIgnored private var identity: String?
+    @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private var observingTask: Task<Void, Never>?
+    @ObservationIgnored private var synchronizing = false
+    @ObservationIgnored private var syncAgain = false
+    @ObservationIgnored private var observationEpoch = UUID()
+    @ObservationIgnored private let journal: AskPendingJournal
+    @ObservationIgnored private var initialQuestionID: String?
+    @ObservationIgnored private var initialQuestionText: String?
+    @ObservationIgnored private let onUnauthorized: () -> Void
+    @ObservationIgnored private var exportedURL: URL?
+
+    init(briefID: String, api: AskServing, stream: AskEventStreaming? = AskURLSessionEventStream(),
+         journal: AskPendingJournal = AskPendingJournal(), onUnauthorized: @escaping () -> Void = {}) {
+        self.briefID = briefID
+        self.api = api
+        self.stream = stream
+        self.onUnauthorized = onUnauthorized
+        self.identity = api.identity
+        self.journal = journal
+        if let identity = api.identity {
+            let entry = journal.load(identity: identity, briefID: briefID)
+            self.pending = entry.pending
+            self.initialQuestionID = entry.initialID
+            self.initialQuestionText = entry.initialText
+        }
+    }
+    deinit { observingTask?.cancel() }
+
+    var canSend: Bool {
+        !inaccessible && conversation != nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && draft.utf16.count <= 20_000
+            && !pending.contains { $0.text == draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+    var running: AskExecution? { executions.first { $0.status == "running" } }
+    var pendingProposals: [AskProposal] { proposals.filter { $0.actionable() } }
+    var activeExecutions: [AskExecution] { executions.filter(\.active) }
+    var hasWork: Bool { !activeExecutions.isEmpty }
+
+    func activate(initialQuestion: String? = nil) async {
+        guard checkIdentity() else { return }
+        if let initialQuestion, !initialQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if initialQuestionText != initialQuestion {
+                initialQuestionText = initialQuestion
+                initialQuestionID = UUID().uuidString
+                persistPending()
+            }
+        }
+        await refresh()
+        guard conversation != nil, !inaccessible, checkIdentity() else { return }
+        if let text = initialQuestionText, let id = initialQuestionID,
+           !executions.contains(where: { $0.requestId == id }), !pending.contains(where: { $0.id == id }) {
+            await submit(AskPendingMessage(id: id, text: text), clearDraft: false)
+        }
+        beginObservation()
+    }
+
+    /// Read all independent pages from zero: rowid cursors alone cannot refresh existing entity states.
+    func refresh() async {
+        guard !inaccessible, checkIdentity() else { return }
+        if synchronizing {
+            syncAgain = true
+            let scope = generation
+            while synchronizing && scope == generation && !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 10_000_000)
+            }
+            if scope == generation && !Task.isCancelled && !inaccessible { await refresh() }
+            return
+        }
+        synchronizing = true
+        syncAgain = false
+        isLoading = conversation == nil
+        let scope = generation
+        defer {
+            if scope == generation {
+                synchronizing = false; isLoading = false
+                syncAgain = false
+            }
+        }
+        do {
+            let startRevision = revision
+            var cursors = AskCursors()
+            var pages: [AskSnapshot] = []
+            for _ in 0..<10_000 {
+                let page = try await api.snapshot(briefID: briefID, conversationID: conversation?.id, cursors: cursors)
+                guard valid(scope), page.conversation.briefId == briefID,
+                      conversation == nil || page.conversation == conversation || page.conversation.id == conversation?.id else {
+                    if valid(scope) { revoke() }; return
+                }
+                if let first = pages.first {
+                    guard first.conversation.id == page.conversation.id,
+                          first.conversation.userId == page.conversation.userId else { throw AskClientError.protocolMismatch }
+                }
+                try validateScope(page)
+                pages.append(page)
+                if !page.hasMore.any { break }
+                let next = page.cursors
+                guard next != cursors else { throw AskClientError.protocolMismatch }
+                cursors = next
+            }
+            guard let first = pages.first, let last = pages.last, !last.hasMore.any else { throw AskClientError.protocolMismatch }
+            guard valid(scope) else { return }
+            // A write/event arrived during the read. Discard this snapshot rather than restore old states.
+            guard revision == startRevision else { syncAgain = true; return }
+            // The first page is the entity watermark. Replay every event read on later pages
+            // over the assembled records before advancing the event cursor.
+            let baseline = first.events.map(\.id).max() ?? 0
+            conversation = first.conversation
+            messages = unique(pages.flatMap(\.messages)).sorted { $0.seq < $1.seq }
+            executions = unique(pages.flatMap(\.executions)).sorted { $0.createdAt < $1.createdAt }
+            activities = unique(pages.flatMap(\.activities))
+            proposals = unique(pages.flatMap(\.proposals))
+            artifacts = unique(pages.flatMap(\.artifacts))
+            for event in pages.flatMap(\.events).filter({ $0.id > baseline }).sorted(by: { $0.id < $1.id }) {
+                patch(event)
+            }
+            lastEventID = max(lastEventID, baseline)
+            reconcilePending()
+            errorKey = nil
+        } catch { handle(error, scope: scope) }
+    }
+
+    func send() async {
+        guard canSend else { return }
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        await submit(AskPendingMessage(id: UUID().uuidString, text: text), clearDraft: true)
+    }
+
+    func retry(_ item: AskPendingMessage) async {
+        guard !sendingIDs.contains(item.id), checkIdentity(), !inaccessible else { return }
+        // Unknown transmission outcomes must be reconciled first, not posted under a new key.
+        await refresh()
+        guard !inaccessible, checkIdentity() else { return }
+        if executions.contains(where: { $0.requestId == item.id }) { reconcilePending(); return }
+        guard pending.contains(where: { $0.id == item.id }) else { return }
+        await submit(item, clearDraft: draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text)
+    }
+
+    private func submit(_ item: AskPendingMessage, clearDraft: Bool) async {
+        guard !sendingIDs.contains(item.id), !inaccessible, conversation != nil, checkIdentity() else { return }
+        if !pending.contains(where: { $0.id == item.id }) { pending.append(item) }
+        guard persistPending() else { return }
+        sendingIDs.insert(item.id)
+        let scope = generation
+        defer { if scope == generation { sendingIDs.remove(item.id) } }
+        do {
+            let accepted = try await api.enqueue(briefID: briefID, text: item.text, requestID: item.id)
+            guard valid(scope) else { return }
+            guard accepted.conversation.id == conversation?.id,
+                  accepted.conversation.userId == conversation?.userId,
+                  accepted.conversation.briefId == briefID,
+                  accepted.message.conversationId == conversation?.id,
+                  accepted.execution.conversationId == conversation?.id,
+                  accepted.execution.requestId == item.id,
+                  accepted.message.id == accepted.execution.messageId,
+                  accepted.message.text == item.text else { throw AskClientError.protocolMismatch }
+            revision += 1
+            merge(accepted.message, into: &messages)
+            messages.sort { $0.seq < $1.seq }
+            merge(accepted.execution, into: &executions)
+            pending.removeAll { $0.id == item.id }
+            persistPending()
+            if clearDraft && draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text { draft = "" }
+            errorKey = nil
+        } catch {
+            guard valid(scope) else { return }
+            if let index = pending.firstIndex(where: { $0.id == item.id }) { pending[index].unknown = true }
+            persistPending()
+            handle(error, scope: scope)
+            if !inaccessible { await refresh() }
+        }
+    }
+
+    func cancel(_ execution: AskExecution) async {
+        guard let conversation, execution.conversationId == conversation.id, execution.active,
+              !cancellingIDs.contains(execution.id), !inaccessible, checkIdentity() else { return }
+        cancellingIDs.insert(execution.id)
+        let scope = generation
+        defer { if scope == generation { cancellingIDs.remove(execution.id) } }
+        do {
+            let updated = try await api.cancel(conversationID: conversation.id, executionID: execution.id)
+            guard valid(scope), updated.id == execution.id, updated.conversationId == conversation.id else { return }
+            revision += 1
+            merge(updated, into: &executions)
+            await refresh()
+        } catch {
+            handle(error, scope: scope)
+            if valid(scope), !inaccessible { await refresh() }
+        }
+    }
+
+    func decide(_ proposal: AskProposal, decision: String, sourceChannelID: String) async {
+        guard let conversation, proposal.conversationId == conversation.id, proposal.actionable(),
+              ["approve", "reject"].contains(decision), !decidingIDs.contains(proposal.id),
+              !inaccessible, checkIdentity() else { return }
+        decidingIDs.insert(proposal.id)
+        let scope = generation
+        let decisionIdentity = identity
+        defer { if scope == generation { decidingIDs.remove(proposal.id) } }
+        do {
+            let updated = try await api.decide(conversationID: conversation.id, proposalID: proposal.id, decision: decision)
+            guard updated.id == proposal.id, updated.conversationId == conversation.id else { return }
+            if scope != generation {
+                // Revocation can race an already committed source-unsubscribe decision.
+                // Keep only its non-private success receipt, never restore the cleared conversation.
+                if api.identity == decisionIdentity, decision == "approve", updated.businessSucceeded,
+                   proposal.payload["channelId"].string == sourceChannelID,
+                   ["channel.unsubscribe", "channel.delete"].contains(proposal.operation) {
+                    noticeKey = "ask.private.approvedAccessEnded"
+                }
+                return
+            }
+            guard valid(scope) else { return }
+            revision += 1
+            merge(updated, into: &proposals)
+            let source = updated.payload["channelId"].string
+            if decision == "approve", updated.businessSucceeded, source == sourceChannelID,
+               ["channel.unsubscribe", "channel.delete"].contains(updated.operation) {
+                noticeKey = "ask.private.approvedAccessEnded"
+                revoke(keepingNotice: true)
+                return
+            }
+            noticeKey = updated.businessSucceeded ? "ask.private.decisionRecorded" : nil
+            await refresh()
+        } catch {
+            handle(error, scope: scope)
+            // Never replay a decision on a transport error. Read the original proposal's state first.
+            if valid(scope), !inaccessible { await refresh() }
+        }
+    }
+
+    func preview(_ artifact: AskArtifact) async {
+        guard let conversation, artifact.conversationId == conversation.id, !isDownloading,
+              !inaccessible, checkIdentity() else { return }
+        closeFile()
+        isDownloading = true
+        let scope = generation
+        defer { if scope == generation { isDownloading = false } }
+        do {
+            let data = try await api.download(conversationID: conversation.id, artifact: artifact)
+            guard valid(scope), !inaccessible, let text = String(data: data, encoding: .utf8) else { return }
+            fileText = text
+            fileArtifact = artifact
+        } catch AskClientError.inaccessible {
+            // Missing artifact is not by itself proof that the conversation is revoked.
+            await refresh()
+            if valid(scope), !inaccessible { errorKey = "ask.private.fileUnavailable" }
+        } catch { handle(error, scope: scope) }
+    }
+
+    func fileForExport() throws -> URL? {
+        guard let text = fileText, let artifact = fileArtifact, !inaccessible, checkIdentity() else { return nil }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
+        let name = String(artifact.name.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" }.prefix(100))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ask-export-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name.isEmpty || name == "." || name == ".." ? "result.txt" : name)
+        try Data(text.utf8).write(to: url, options: [.atomic, .completeFileProtection])
+        exportedURL = url
+        return url
+    }
+    func closeFile() {
+        fileText = nil; fileArtifact = nil
+        if let url = exportedURL {
+            // Only the exact temporary export created above is removed, never a user's saved copy.
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+        }
+        exportedURL = nil
+    }
+
+    func suspendObservation() {
+        observationEpoch = UUID()
+        observingTask?.cancel(); observingTask = nil; isConnected = false
+    }
+    func validateIdentity() { _ = checkIdentity() }
+
+    private func beginObservation() {
+        guard observingTask == nil, conversation != nil, !inaccessible else { return }
+        let scope = generation
+        observationEpoch = UUID()
+        let epoch = observationEpoch
+        observingTask = Task { [weak self] in
+            var failures = 0
+            while let self, !Task.isCancelled, self.observationEpoch == epoch, self.valid(scope), !self.inaccessible {
+                guard let conversation = self.conversation else { break }
+                if let stream = self.stream {
+                    do {
+                        let request = try self.api.eventRequest(conversationID: conversation.id, after: self.lastEventID)
+                        for try await frame in stream.frames(for: request) {
+                            guard !Task.isCancelled, self.observationEpoch == epoch, self.valid(scope), !self.inaccessible else { break }
+                            self.isConnected = true
+                            if frame.event == "access.revoked" { self.revoke(); return }
+                            if let event = try? JSONDecoder().decode(AskEvent.self, from: frame.data) {
+                                await self.apply(event, scope: scope)
+                            }
+                        }
+                        failures = 0
+                    } catch {
+                        if Task.isCancelled { break }
+                        failures += 1
+                        if error as? AskClientError == .unauthorized || error as? AskClientError == .inaccessible {
+                            self.handle(error, scope: scope); break
+                        }
+                    }
+                }
+                guard !Task.isCancelled, self.observationEpoch == epoch, self.valid(scope), !self.inaccessible else { break }
+                self.isConnected = false
+                await self.refresh() // Also the supported new-protocol JSON fallback.
+                try? await Task.sleep(nanoseconds: UInt64(min(15, max(2, failures * 2))) * 1_000_000_000)
+            }
+        }
+    }
+
+    private func apply(_ event: AskEvent, scope: UUID) async {
+        guard valid(scope), event.conversationId == conversation?.id, event.id > lastEventID else { return }
+        revision += 1
+        patch(event)
+        // Partial records never invent a preview. A complete snapshot reconciles every entity.
+        await refresh()
+        guard valid(scope), !inaccessible else { return }
+        if ["message.created", "execution.queued"].contains(event.type) || event.type.hasPrefix("execution.") {
+            lastEventID = max(lastEventID, event.id)
+        }
+    }
+    private func patch(_ event: AskEvent) {
+        func decode<T: Decodable>(_ value: AskValue, as type: T.Type) -> T? {
+            guard let data = try? JSONEncoder().encode(value) else { return nil }
+            return try? JSONDecoder().decode(type, from: data)
+        }
+        if let message = decode(event.payload["message"], as: AskMessage.self), message.conversationId == conversation?.id {
+            merge(message, into: &messages); messages.sort { $0.seq < $1.seq }
+        }
+        if let execution = decode(event.payload["execution"], as: AskExecution.self), execution.conversationId == conversation?.id {
+            merge(execution, into: &executions)
+        }
+        if let id = event.payload["executionId"].string,
+           let index = executions.firstIndex(where: { $0.id == id }) {
+            if let status = event.payload["status"].string { executions[index].status = status }
+            if let requested = event.payload["cancelRequestedAt"].string { executions[index].cancelRequestedAt = requested }
+            if let error = event.payload["error"].string { executions[index].error = error }
+            executions[index].updatedAt = event.createdAt
+        }
+        if let id = event.payload["proposalId"].string,
+           let index = proposals.firstIndex(where: { $0.id == id }),
+           let status = event.payload["status"].string, status != "pending" {
+            proposals[index].status = status
+            if let code = event.payload["code"].string { proposals[index].result = .object(["code": .string(code)]) }
+        }
+        // Unknown/new activity/proposal/artifact payloads omit fields; refresh supplies the full safe entity.
+    }
+
+    private func checkIdentity() -> Bool {
+        guard let current = api.identity, current == identity else { revoke(); return false }
+        return true
+    }
+    private func valid(_ scope: UUID) -> Bool { scope == generation && checkIdentity() }
+    private func revoke(keepingNotice: Bool = false) {
+        observationEpoch = UUID()
+        if let identity { journal.remove(identity: identity, briefID: briefID) }
+        observingTask?.cancel(); observingTask = nil
+        generation = UUID(); revision += 1
+        closeFile()
+        conversation = nil; messages = []; executions = []; activities = []; proposals = []; artifacts = []; pending = []
+        draft = ""; sendingIDs = []; decidingIDs = []; cancellingIDs = []
+        inaccessible = true; isConnected = false; isLoading = false; isDownloading = false; synchronizing = false
+        errorKey = "ask.private.inaccessible"
+        if !keepingNotice { noticeKey = nil }
+    }
+    private func handle(_ error: Error, scope: UUID) {
+        guard valid(scope), !Task.isCancelled else { return }
+        let error = error as? AskClientError ?? .transport
+        if error == .unauthorized { revoke(); onUnauthorized() }
+        else if error == .inaccessible { revoke() }
+        else { errorKey = error.messageKey }
+    }
+    private func reconcilePending() {
+        let accepted = Set(executions.map(\.requestId))
+        let resolved = pending.filter { accepted.contains($0.id) }
+        for item in resolved where draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text {
+            guard let execution = executions.first(where: { $0.requestId == item.id }),
+                  messages.contains(where: { $0.id == execution.messageId && $0.text == item.text }) else { continue }
+            draft = ""
+        }
+        pending.removeAll { accepted.contains($0.id) }
+        persistPending()
+    }
+    @discardableResult private func persistPending() -> Bool {
+        guard let identity else { return false }
+        do {
+            try journal.save(AskPendingJournal.Entry(pending: pending, initialText: initialQuestionText, initialID: initialQuestionID),
+                             identity: identity, briefID: briefID)
+            return true
+        } catch {
+            errorKey = "ask.private.outboxUnavailable"
+            return false
+        }
+    }
+    private func validateScope(_ page: AskSnapshot) throws {
+        let id = page.conversation.id
+        guard page.messages.allSatisfy({ $0.conversationId == id }),
+              page.executions.allSatisfy({ $0.conversationId == id }),
+              page.activities.allSatisfy({ $0.conversationId == id }),
+              page.proposals.allSatisfy({ $0.conversationId == id }),
+              page.artifacts.allSatisfy({ $0.conversationId == id }),
+              page.events.allSatisfy({ $0.conversationId == id }) else { throw AskClientError.protocolMismatch }
+    }
+    private func unique<T: Identifiable>(_ values: [T]) -> [T] where T.ID: Hashable {
+        var output: [T] = []
+        for value in values { merge(value, into: &output) }
+        return output
+    }
+    private func merge<T: Identifiable>(_ value: T, into values: inout [T]) where T.ID: Hashable {
+        if let index = values.firstIndex(where: { $0.id == value.id }) { values[index] = value }
+        else { values.append(value) }
+    }
+}

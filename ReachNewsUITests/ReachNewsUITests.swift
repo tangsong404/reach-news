@@ -460,6 +460,40 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("root-me-top")
     }
 
+    func testPrivateAskContinuousMessagesWorkPanelsAndFiles() throws {
+        let app = launch()
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        let field = app.searchFields["brief-ask-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("分析本期\n")
+        XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(element("ask-bubble-assistant", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(element("ask-composer-add", in: app).exists)
+        let composer = element("ask-composer-field", in: app)
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        composer.tap()
+        composer.typeText("继续补充")
+        let send = app.buttons["ask-composer-send"]
+        XCTAssertTrue(send.isEnabled, "Running work must not lock the composer")
+        send.tap()
+        XCTAssertTrue(app.buttons["ask-stop"].exists)
+        screenshot("private-ask-continuous-chat")
+        app.buttons["ask-work-button"].tap()
+        XCTAssertTrue(element("ask-work-panel", in: app).waitForExistence(timeout: 5))
+        screenshot("private-ask-activity")
+        app.segmentedControls.buttons["待确认"].tap()
+        app.buttons["ask-proposal-ui-proposal"].tap()
+        XCTAssertTrue(app.staticTexts["测试频道"].waitForExistence(timeout: 5))
+        screenshot("private-ask-proposal-preview")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.segmentedControls.buttons["文件"].tap()
+        app.buttons["ask-file-ui-artifact"].tap()
+        XCTAssertTrue(element("ask-file-preview", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["<html>This is plain text, not executable HTML.</html>"].exists)
+        screenshot("private-ask-file-text")
+    }
+
     func testQuestionUsesKeyboardSendOnly() throws {
         let app = launch()
         element("feed-row-ui-fixture-brief", in: app).tap()

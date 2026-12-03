@@ -66,6 +66,7 @@ private final class UITestChannelColors: ChannelColorStoring {
 /// Fail closed for an unhandled endpoint: this class has no network fallback.
 private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
     private let lock = NSLock()
+    private let ask = AskUITestFixture()
     private var isPublicSubscribed = false
     private var ownEnabled = true
     private var ownChannel: [String: Any] {
@@ -112,6 +113,9 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url?.path ?? ""
+        if path == "/api/v1/briefs/ui-fixture-brief/ask" || path.hasPrefix("/api/v1/ask/conversations/") {
+            return try ask.response(request)
+        }
         let payload: [String: Any]
         switch path {
         case "/health":
@@ -165,10 +169,6 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
             payload = ["items": [["id": "ui-fixture-skill", "name": "离线采集方法", "description": "固定来源", "available": true, "version": "test-v1", "iconUrl": NSNull()]], "nextCursor": NSNull()]
         case "/api/v1/connectors", "/api/v1/channels/ui-fixture-channel/runs":
             payload = ["items": [], "nextCursor": NSNull()]
-        case "/api/v1/briefs/ui-fixture-brief/ask":
-            payload = request.httpMethod == "POST"
-                ? ["answer": "这是离线 UI 测试的固定回答。", "citedItemIds": [], "deterministic": true]
-                : ["items": [], "nextCursor": NSNull()]
         default:
             throw URLError(.unsupportedURL)
         }

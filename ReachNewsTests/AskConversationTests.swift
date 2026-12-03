@@ -1,0 +1,122 @@
+import XCTest
+@testable import ReachNews
+
+@MainActor
+final class AskConversationTests: XCTestCase {
+    private func journal() -> AskPendingJournal {
+        AskPendingJournal(directory: FileManager.default.temporaryDirectory.appendingPathComponent("ask-test-\(UUID().uuidString)"))
+    }
+    func testSnapshotAndEnqueueUseIndependentCursorsAndStableRequestID() async throws {
+        let fixture = AskUITestFixture()
+        let transport = StubTransport { request in
+            let (data, response) = try fixture.response(request)
+            return (response.statusCode, data)
+        }
+        let api = AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"), transport: transport)
+        let snapshot = try await api.snapshot(briefID: "ui-fixture-brief", conversationID: nil, cursors: AskCursors())
+        XCTAssertEqual(snapshot.conversation.userId, "ui-fixture-user")
+        XCTAssertTrue(snapshot.messages.isEmpty)
+        let accepted = try await api.enqueue(briefID: "ui-fixture-brief", text: "Question", requestID: "stable-key")
+        XCTAssertEqual(accepted.execution.requestId, "stable-key")
+        XCTAssertEqual(accepted.message.role, "user")
+        let repeated = try await api.enqueue(briefID: "ui-fixture-brief", text: "Question", requestID: "stable-key")
+        XCTAssertTrue(repeated.reused)
+        XCTAssertEqual(repeated.message.id, accepted.message.id)
+        let request = try XCTUnwrap(transport.recorded.first)
+        let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)!.queryItems!
+        XCTAssertEqual(Set(query.map(\.name)), ["after", "messageAfter", "executionAfter", "activityAfter", "proposalAfter", "artifactAfter", "limit"])
+    }
+
+    func testRunningExecutionDoesNotLockComposerAndCancelHasRealState() async throws {
+        let fixture = AskUITestFixture()
+        let api = makeAPI(fixture)
+        let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal())
+        await store.refresh()
+        store.draft = "First"
+        await store.send()
+        XCTAssertEqual(store.messages.filter { $0.role == "user" }.count, 1)
+        XCTAssertEqual(store.running?.status, "running")
+        store.draft = "Second"
+        XCTAssertTrue(store.canSend)
+        await store.send()
+        XCTAssertEqual(store.messages.filter { $0.role == "user" }.count, 2)
+        let running = try XCTUnwrap(store.running)
+        await store.cancel(running)
+        XCTAssertEqual(store.executions.first { $0.id == running.id }?.status, "cancelled")
+    }
+
+    func testOutboxInitialQuestionSurvivesStoreRecreationWithoutNewPost() async throws {
+        let fixture = AskUITestFixture()
+        let api = makeAPI(fixture)
+        let outbox = journal()
+        let first = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: outbox)
+        await first.activate(initialQuestion: "Initial")
+        first.suspendObservation()
+        let original = try XCTUnwrap(first.executions.first?.requestId)
+        let restored = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: outbox)
+        await restored.activate(initialQuestion: "Initial")
+        restored.suspendObservation()
+        XCTAssertEqual(restored.executions.count, 1)
+        XCTAssertEqual(restored.executions.first?.requestId, original)
+    }
+
+    func testIdentityChangeImmediatelyClearsPrivateContent() async {
+        let fixture = AskUITestFixture()
+        let credentials = InMemoryCredentials(token: "A")
+        let transport = StubTransport { request in let (d,r) = try fixture.response(request); return (r.statusCode,d) }
+        let api = AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: credentials, transport: transport)
+        let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal())
+        await store.refresh()
+        store.draft = "Private"
+        await store.send()
+        XCTAssertFalse(store.messages.isEmpty)
+        try? credentials.store(token: "B")
+        store.validateIdentity()
+        XCTAssertTrue(store.inaccessible)
+        XCTAssertTrue(store.messages.isEmpty)
+        XCTAssertTrue(store.proposals.isEmpty)
+        XCTAssertEqual(store.draft, "")
+    }
+
+    func testProposalSuccessUsesActualResultNotImaginaryOKField() async throws {
+        let fixture = AskUITestFixture()
+        let api = makeAPI(fixture)
+        _ = try await api.enqueue(briefID: "ui-fixture-brief", text: "Create", requestID: "proposal-test")
+        let proposal = try await api.decide(conversationID: "ui-ask-conversation", proposalID: "ui-proposal", decision: "approve")
+        XCTAssertTrue(proposal.businessSucceeded)
+        XCTAssertEqual(proposal.result?["channelId"].string, "ui-created")
+        let snapshot = try await api.snapshot(briefID: "ui-fixture-brief", conversationID: nil, cursors: AskCursors())
+        let file = try XCTUnwrap(snapshot.artifacts.first)
+        let data = try await api.download(conversationID: "ui-ask-conversation", artifact: file)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).hasPrefix("<html>"), "HTML is bytes for plain Text, never a web preview")
+    }
+
+    private func makeAPI(_ fixture: AskUITestFixture) -> AskAPIClient {
+        let transport = StubTransport { request in let (d,r) = try fixture.response(request); return (r.statusCode,d) }
+        return AskAPIClient(baseURL: URL(string: "https://ui-fixture.invalid")!, credentials: InMemoryCredentials(token: "test"), transport: transport)
+    }
+}
+
+final class AskSSEParserTests: XCTestCase {
+    func testFragmentedUTF8CRLFCommentsAndMultilineData() throws {
+        let wire = ": heartbeat\r\nid: 124\r\nevent: activity.started\r\ndata: {\"title\":\"读取\",\r\ndata: \"status\":\"running\"}\r\n\r\n"
+        var parser = AskSSEParser()
+        var frames: [AskStreamFrame] = []
+        for byte in wire.utf8 { frames += try parser.append(Data([byte])) }
+        XCTAssertEqual(frames.count, 1)
+        XCTAssertEqual(frames[0].id, "124")
+        XCTAssertEqual(frames[0].event, "activity.started")
+        let json = try JSONDecoder().decode(AskValue.self, from: frames[0].data)
+        XCTAssertEqual(json["title"].string, "读取")
+    }
+    func testAccessRevokedWithoutIDAndSkippedEventIDs() throws {
+        var parser = AskSSEParser()
+        let frames = try parser.append(Data("id: 2\nevent: message.created\ndata: {}\n\nid: 80\nevent: execution.running\ndata: {}\n\nevent: access.revoked\ndata: {\"code\":\"not_found\"}\n\n".utf8))
+        XCTAssertEqual(frames.map(\.id), ["2", "80", nil])
+        XCTAssertEqual(frames.last?.event, "access.revoked")
+    }
+    func testOversizedFrameFailsClosed() {
+        var parser = AskSSEParser()
+        XCTAssertThrowsError(try parser.append(Data(repeating: 65, count: 1_048_577)))
+    }
+}
