@@ -213,6 +213,26 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertNotEqual(h.store.chat?.conversation?.id, oldReceipt.conversation.id)
     }
 
+    func testInitialQuestionUsesBoundContextBeforeItsFirstSnapshotArrives() async throws {
+        let fixture = AskAgentUITestFixture()
+        let transport = StubTransport { request in
+            let (data, response) = try fixture.response(request)
+            return (response.statusCode, data)
+        }
+        let credentials = InMemoryCredentials(token: "synthetic-initial-source")
+        let url = URL(string: "https://ui-fixture.invalid")!
+        let bootstrap = try await AskAgentAPIClient(baseURL: url, credentials: credentials, transport: transport).bootstrap()
+        let journal = AskPendingJournal(directory: FileManager.default.temporaryDirectory.appendingPathComponent("agent-initial-\(UUID().uuidString)"))
+        let chat = AskConversationStore(briefID: "ui-fixture-brief", api: AskAPIClient(baseURL: url, credentials: credentials, transport: transport), stream: nil,
+                                        journal: journal, isAgentContext: true, boundConversationID: bootstrap.agent.activeConversationId)
+        defer { chat.suspendObservation() }
+        XCTAssertNil(chat.conversation)
+        await chat.activate(initialQuestion: "Initial sourced question", requestID: "stable-initial-id", sourceBriefID: "ui-fixture-brief")
+        XCTAssertNil(chat.errorKey)
+        XCTAssertEqual(chat.executions.first?.requestId, "stable-initial-id")
+        XCTAssertEqual(chat.messages.first?.text, "Initial sourced question")
+    }
+
     func testEachMessageFreezesItsExplicitSourceWithoutInheritingPreviousBrief() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)

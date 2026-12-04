@@ -6,6 +6,7 @@ import Observation
 final class AskConversationStore {
     let briefID: String
     let isAgentContext: Bool
+    let boundConversationID: String?
     var sourceBriefID: String? = nil
     var contextWriteLocked = false
     private(set) var conversation: AskConversation?
@@ -67,9 +68,10 @@ final class AskConversationStore {
     @ObservationIgnored private var refreshSerial = 0
 
     init(briefID: String, api: AskServing, stream: AskEventStreaming? = AskURLSessionEventStream(),
-         journal: AskPendingJournal = AskPendingJournal(), isAgentContext: Bool = false, onUnauthorized: @escaping () -> Void = {}) {
+         journal: AskPendingJournal = AskPendingJournal(), isAgentContext: Bool = false, boundConversationID: String? = nil, onUnauthorized: @escaping () -> Void = {}) {
         self.briefID = briefID
         self.isAgentContext = isAgentContext
+        self.boundConversationID = boundConversationID
         self.api = api
         self.stream = stream
         self.onUnauthorized = onUnauthorized
@@ -117,7 +119,7 @@ final class AskConversationStore {
                 initialQuestionText = initialQuestion
                 initialQuestionID = requestID ?? UUID().uuidString
                 initialQuestionSource = sourceBriefID
-                initialQuestionContext = conversation?.id
+                initialQuestionContext = conversation?.id ?? boundConversationID
                 persistPending()
             }
         }

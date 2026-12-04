@@ -72,7 +72,7 @@ final class AskAgentStore {
         chat?.suspendObservation(); chat?.closeFile()
         // The bridge is fixed to this context. Delayed reads cannot rebind the active Agent.
         let bridge = AskAgentConversationBridge(agentAPI: api, legacy: legacy, conversationID: conversationID)
-        chat = AskConversationStore(briefID: "agent-v3:" + agent.id, api: bridge, stream: stream, journal: journal, isAgentContext: true)
+        chat = AskConversationStore(briefID: "agent-v3:" + agent.id, api: bridge, stream: stream, journal: journal, isAgentContext: true, boundConversationID: conversationID)
     }
 
     @discardableResult

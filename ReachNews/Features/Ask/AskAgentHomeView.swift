@@ -9,14 +9,18 @@ struct AskAgentHomeView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
-    @State private var sheet: String?
+    private enum Destination: String, Identifiable {
+        case prompt, snapshots
+        var id: String { rawValue }
+    }
+    @State private var sheet: Destination?
     @State private var confirmAction: String?
     @State private var archiveName = ""
     @State private var initialHandled = false
 
     var body: some View {
         Group {
-            if let chat = agentStore.chat, agentStore.available && !agentStore.restricted {
+            if let chat = agentStore.chat, chat.conversation != nil, agentStore.available && !agentStore.restricted {
                 AskView(brief: sourceBrief, store: chat, initialQuestion: initialHandled ? nil : initialQuestion, initialRequestID: initialRequestID,
                         agentState: agentStore.state, isRootAgent: isRoot, onInitialQuestionHandled: { initialHandled = true })
                     .id(chat.conversation?.id ?? agentStore.agent?.activeConversationId)
@@ -42,8 +46,8 @@ struct AskAgentHomeView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button(L10n.string("agent.personalPrompt", locale: locale)) { sheet = "prompt" }
-                    Button(L10n.string("agent.snapshots", locale: locale)) { sheet = "snapshots" }
+                    Button(L10n.string("agent.personalPrompt", locale: locale)) { sheet = .prompt }
+                    Button(L10n.string("agent.snapshots", locale: locale)) { sheet = .snapshots }
                     Divider()
                     Button(L10n.string("agent.save", locale: locale)) { confirmAction = "save" }
                         .disabled(!agentStore.canManage || agentStore.restricted)
@@ -67,10 +71,12 @@ struct AskAgentHomeView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await agentStore.activate() } } else { agentStore.suspend() }
         }
-        .sheet(isPresented: Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } })) {
+        .sheet(item: $sheet) { destination in
             NavigationStack {
-                if sheet == "prompt" { AskPersonalPromptView(store: agentStore) }
-                else { AskArchiveListView(store: agentStore) }
+                switch destination {
+                case .prompt: AskPersonalPromptView(store: agentStore)
+                case .snapshots: AskArchiveListView(store: agentStore)
+                }
             }
         }
         .alert(L10n.string(confirmAction.map { "agent." + $0 } ?? "agent.manage", locale: locale),
@@ -84,8 +90,7 @@ struct AskAgentHomeView: View {
         } message: { action in
             Text(L10n.string("agent." + action + ".confirm", locale: locale))
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("agent-home")
+
     }
 }
 
