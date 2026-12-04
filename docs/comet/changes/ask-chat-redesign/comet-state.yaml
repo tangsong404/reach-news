@@ -46,8 +46,8 @@ acceptance:
   - id: A4
     source: brief.md
     text: contextHeader（日报标题 + 连接器）已移除；顶部为悬浮头：44pt 圆形章鱼头像在上、名字 pill 在下，整块包一层原生 liquid glass，名字为“可及”；导航栏为系统导航栏、标题留空，返回键是系统返回键；导航栏无名为“Ask”的标题。
-    result: pending
-    reason: Round 2 — avatar 28→44pt with .glassEffect(.regular, ...) on the header container; system nav bar + system back button replace the hidden bar + custom chevron. Code done; awaiting green CI.
+    result: passed
+    reason: AskHeader is vertical (44pt octopus above, name pill below, "可及") in one .glassEffect(.regular, ...) liquid-glass panel; the nav bar is the system one with an empty title and the system back button. UI tests assert ask-header/ask-agent-name and the absence of staticTexts["Ask"]. CI run 47231440189 on head d50b257 all green.
   - id: A5
     source: brief.md
     text: Lottie 仍是 reach-octopus.json，换色与 Reduce Motion / 后台暂停逻辑保持；JSON 文件未被修改。
@@ -56,28 +56,28 @@ acceptance:
   - id: A6
     source: brief.md
     text: 活动执行时显示动画三点（ask-reply-dots），无状态文字、无停止图标；终态失败/取消保留一行简短错误原因；未知工具不泄露原始名称。
-    result: pending
-    reason: Round 2 — AskLiveStatusLine is animated three dots for queued/running (no text, no stop icon); terminal failed/cancelled keeps a short error line; unknown tools still fall back to ask.chat.working. Code done; awaiting green CI.
+    result: passed
+    reason: AskLiveStatusLine is animated three dots (ask-reply-dots) for queued/running — no text, no stop icon — and a short error line only for terminal failed/cancelled; unknown tools fall back to ask.chat.working (AskLiveStatusTests). CI run 47231440189 on head d50b257 all green.
   - id: A7
     source: brief.md
     text: 三点指示在该轮末尾（用户消息之下、新助手消息之下）；ask-inline-tool-status 已废弃，改用 ask-reply-dots。
-    result: pending
-    reason: Round 2 — AskTimelineBuilder still appends the status at the turn tail; the status is now the dots (ask-reply-dots), the ask-inline-tool-status id is gone. Code done; awaiting green CI.
+    result: passed
+    reason: AskTimelineBuilder appends the dots at the turn tail; the ask-inline-tool-status id is gone, replaced by ask-reply-dots (UI tests testAskLiveStatusUnderLatestUserMessageWithoutTopStatus, testAskSemanticToolStatusOccupiesReplySlot). CI run 47231440189 on head d50b257 all green.
   - id: A8
     source: brief.md
     text: 输入栏为原生搜索框 chrome（系统 fill，无自定义描边/阴影/玻璃，与 BriefDetailView 底栏一致）；发送键保留主题色圆钮；无麦克风。
-    result: pending
-    reason: Round 2 — AskComposerBar capsule is a system-fill capsule with no stroke/shadow/glass; the send button keeps its accent circle; the plus button lost its circle chrome. Code done; awaiting green CI.
+    result: passed
+    reason: AskComposerBar is one capsule with a system fill and no stroke/shadow/glass, matching BriefDetailView's NativeSearchField chrome; the send button keeps its accent circle; no microphone control exists. CI run 47231440189 on head d50b257 all green.
   - id: A9
     source: brief.md
     text: 发送槽只剩发送；Ask 界面里没有任何停止按钮、停止图标或停止行（Q4 已推翻为完全不要停止）。
-    result: pending
-    reason: Round 2 (Q4 reversed) — the composer slot is send-only; the status-line stop, the approval-card stop row and both AskView onStop closures are removed; store.cancel and the cancel API stay with no UI call site. Grep-verified no stop remains in the Ask UI. Code done; awaiting green CI.
+    result: passed
+    reason: The composer slot is send-only; no stop button, stop icon or stop row exists anywhere in the Ask UI (grep-verified); store.cancel and the cancel API stay with no UI call site. CI run 47231440189 on head d50b257 all green.
   - id: A10
     source: brief.md
     text: 审批为带真实按钮（高度 ≥ 44/48）的卡片，拒绝与同意同尺寸同待遇（拒绝为可见的 muted 填充）；同意只在 .delete 操作时为红色，.unsubscribe 走主题色；值是裸 否/无、no/none 的效果行去掉，其余保留；同意 / 拒绝条件与原来一致，不放宽；默认仍有原生 alert 二次确认。
-    result: pending
-    reason: Round 2 — AskOptionButtonStyle secondary fills with a system secondary fill (visible in dark mode); destructive approve only for .delete; AskQuestionModel.make drops bare 否/无/no/none effect rows (AskQuestionModelTests lock the filter); spacing/padding tightened; the native .alert confirmation is kept. Code done; awaiting green CI.
+    result: passed
+    reason: AskQuestionCard uses real balanced buttons with minHeight 48; secondary fills with a system secondary fill (visible in dark mode); approve is destructive red only for .delete; AskQuestionModel.make drops bare 否/无/no/none effect rows (AskQuestionModelTests lock the filter); canDecide/actionable/supportsApprovalV2 unchanged; the native .alert confirmation is kept. CI run 47231440189 on head d50b257 all green.
   - id: A11
     source: brief.md
     text: 选项问题 / 自由文本仅 DEBUG fixture / Preview 可见，生产路径不出现。
@@ -121,8 +121,8 @@ acceptance:
   - id: A19
     source: brief.md
     text: Reduce Motion：无流光、无弹性位移；Lottie 停在第 0 帧；三点指示静止不动。
-    result: pending
-    reason: Round 2 — the dots stay static under Reduce Motion (no timer step, full opacity); the status shimmer is gone with the text line; the octopus still holds frame 0 (AskOctopusAnimation reduceMotion path, unchanged). Code done; awaiting green CI.
+    result: passed
+    reason: Reduce Motion — the dots stay static (no timer step), the octopus holds frame 0 (AskOctopusAnimation reduceMotion path, unchanged), row animation is disabled (nil). CI run 47231440189 on head d50b257 all green.
   - id: A20
     source: brief.md
     text: 新 key 在 zh-Hans 与 en 均有；LocalizationCoverageTests 通过。
@@ -137,7 +137,7 @@ acceptance:
     source: brief.md
     text: 不展示工具原始标题 / 参数 / 路径；不伪造 token 流或引用卡。
     result: passed
-    reason: No tool title/args/path is ever displayed (AskLiveStatus maps only the tool name to a key/symbol); no token stream or reference card is fabricated.
+    reason: No tool title/args/path is ever displayed (AskLiveStatus maps only the tool name to a key); no token stream or reference card is fabricated.
   - id: A23
     source: brief.md
     text: 既有 store / V2 / 恢复 / 决策安全测试全绿；单元 + UI 测试数量不低于基线、失败数为 0。
@@ -146,8 +146,8 @@ acceptance:
   - id: A24
     source: brief.md
     text: 附录 B 中将失效的 id 已全部迁移；ask-inline-tool-status 已移除，ask-reply-dots 已加入，ask-stop 与 ask-execution-cancel 已移除；ask-agent-avatar 不被空状态大头像占用。
-    result: pending
-    reason: Round 2 id migration — ask-inline-tool-status removed with the text line, ask-reply-dots added on the dots, ask-stop and ask-execution-cancel removed with every stop affordance; the UI tests assert dots instead of status text and assert no stop control exists. Code done; awaiting green CI.
+    result: passed
+    reason: Appendix B ids migrated — ask-inline-tool-status removed, ask-reply-dots added, ask-stop and ask-execution-cancel removed; the empty state uses ask-empty-mascot, never ask-agent-avatar. CI run 47231440189 on head d50b257 all green.
   - id: A25
     source: brief.md
     text: iOS 26 的 glassEffect / safeAreaBar / scrollEdgeEffectStyle 若编译失败，已用规格 §7.2 的等价降级，且几何与对比度仍满足规格。
