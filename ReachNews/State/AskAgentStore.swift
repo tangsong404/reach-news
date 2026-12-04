@@ -35,6 +35,7 @@ final class AskAgentStore {
         }
     }
     deinit { observing?.cancel() }
+    var isObservingStatus: Bool { observing != nil }
     var busy: Bool { ["queued", "running", "tool_running", "waiting_approval", "cancelling"].contains(state?.phase ?? "") || chat?.hasWork == true }
     var canManage: Bool {
         available && agent != nil && !busy && !operating && !loading
@@ -59,7 +60,7 @@ final class AskAgentStore {
                 bindChat(conversationID: bootstrap.agent.activeConversationId)
                 await chat?.refresh()
             }
-            guard valid(scope) else { return }
+            guard valid(scope), !Task.isCancelled else { return }
             beginObservation()
         } catch {
             guard valid(scope), !Task.isCancelled, !(error is CancellationError) else { return }

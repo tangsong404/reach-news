@@ -251,6 +251,27 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertFalse(h.store.available)
     }
 
+    func testCancelledEntryDuringContextReadDoesNotRestartStatusObservation() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        let bootstrap = try await h.api.base.bootstrap()
+        let context = try await h.api.base.context(conversationID: bootstrap.agent.activeConversationId)
+        var response: CheckedContinuation<AskSnapshot, Never>?
+        let started = expectation(description: "context read held after successful bootstrap")
+        h.api.contextHandler = { _, _ in
+            await withCheckedContinuation { continuation in response = continuation; started.fulfill() }
+        }
+        let entering = Task { await h.store.activate() }
+        await fulfillment(of: [started], timeout: 2)
+        entering.cancel()
+        h.store.suspend()
+        response?.resume(returning: context)
+        await entering.value
+        XCTAssertFalse(h.store.isObservingStatus, "A cancelled page must not start a new observer after a late context response")
+        XCTAssertFalse(h.store.loading)
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertNil(h.store.chat?.errorKey)
+    }
+
     func testDelayedBootstrapPreservesNewerPromptWithTheSameStatusRevision() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
@@ -554,6 +575,7 @@ private final class ControlledAgentAPI: AskAgentServing {
     var identityOverride: String?
     var identity: String? { identityOverride ?? base.identity }
     var bootstrapOverride: AskAgentBootstrap?
+    var contextHandler: ((String, AskCursors) async throws -> AskSnapshot)?
     var bootstrapHandler: (() async throws -> AskAgentBootstrap)?
     var stateOverride: AskAgentState?
     var stateHandler: (() async throws -> AskAgentState)?
@@ -566,7 +588,10 @@ private final class ControlledAgentAPI: AskAgentServing {
         if let bootstrapOverride { return bootstrapOverride }
         return try await base.bootstrap()
     }
-    func context(conversationID: String, cursors: AskCursors) async throws -> AskSnapshot { try await base.context(conversationID: conversationID, cursors: cursors) }
+    func context(conversationID: String, cursors: AskCursors) async throws -> AskSnapshot {
+        if let contextHandler { return try await contextHandler(conversationID, cursors) }
+        return try await base.context(conversationID: conversationID, cursors: cursors)
+    }
     func enqueue(text: String, requestID: String, sourceBriefID: String?) async throws -> AskAgentMessageReceipt { try await base.enqueue(text: text, requestID: requestID, sourceBriefID: sourceBriefID) }
     func agent() async throws -> AskAgent { try await base.agent() }
     func updatePrompt(prompt: String, expectedVersion: Int) async throws -> AskAgent { try await base.updatePrompt(prompt: prompt, expectedVersion: expectedVersion) }
