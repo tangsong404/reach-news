@@ -9,11 +9,11 @@ struct AskAgentHomeView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
-    private enum Destination: String, Identifiable {
+    private enum Destination: String, Identifiable, Hashable {
         case prompt, snapshots
         var id: String { rawValue }
     }
-    @State private var sheet: Destination?
+    @State private var managementDestination: Destination?
     @State private var confirmAction: String?
     @State private var archiveName = ""
     @State private var initialHandled = false
@@ -46,8 +46,8 @@ struct AskAgentHomeView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button(L10n.string("agent.personalPrompt", locale: locale)) { sheet = .prompt }
-                    Button(L10n.string("agent.snapshots", locale: locale)) { sheet = .snapshots }
+                    Button(L10n.string("agent.personalPrompt", locale: locale)) { managementDestination = .prompt }
+                    Button(L10n.string("agent.snapshots", locale: locale)) { managementDestination = .snapshots }
                     Divider()
                     Button(L10n.string("agent.save", locale: locale)) { confirmAction = "save" }
                         .disabled(!agentStore.canManage || agentStore.restricted)
@@ -71,12 +71,10 @@ struct AskAgentHomeView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await agentStore.activate() } } else { agentStore.suspend() }
         }
-        .sheet(item: $sheet) { destination in
-            NavigationStack {
-                switch destination {
-                case .prompt: AskPersonalPromptView(store: agentStore)
-                case .snapshots: AskArchiveListView(store: agentStore)
-                }
+        .navigationDestination(item: $managementDestination) { destination in
+            switch destination {
+            case .prompt: AskPersonalPromptView(store: agentStore)
+            case .snapshots: AskArchiveListView(store: agentStore)
             }
         }
         .alert(L10n.string(confirmAction.map { "agent." + $0 } ?? "agent.manage", locale: locale),
