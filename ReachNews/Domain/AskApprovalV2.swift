@@ -3,6 +3,58 @@ import Foundation
 struct AskCapabilities: Codable, Equatable {
     let approvalContinuation: Bool
     let askPromptEditable: Bool
+    /// Attachment support. Absent means unsupported: the plus button stays
+    /// hidden and no attachment field is ever sent.
+    /// No default value here on purpose: on this toolchain a defaulted
+    /// `let` is never read from the payload by the synthesised decoder
+    /// and cannot be assigned by a hand-written init either, so the
+    /// default lives on the inits' parameters instead.
+    let attachments: AskAttachmentCapability?
+
+    init(approvalContinuation: Bool, askPromptEditable: Bool, attachments: AskAttachmentCapability? = nil) {
+        self.approvalContinuation = approvalContinuation
+        self.askPromptEditable = askPromptEditable
+        self.attachments = attachments
+    }
+
+    /// Explicit decode: the synthesised decoder does not populate
+    /// `attachments` from a present key on this toolchain (proven by
+    /// testAttachmentsCapabilityDecodesFromFixtureJSON), so read every
+    /// key by hand. This lives in the struct body, not an extension:
+    /// an extension init cannot assign a `let` that already carries a
+    /// default value.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        approvalContinuation = try container.decode(Bool.self, forKey: .approvalContinuation)
+        askPromptEditable = try container.decode(Bool.self, forKey: .askPromptEditable)
+        attachments = try container.decodeIfPresent(AskAttachmentCapability.self, forKey: .attachments)
+    }
+}
+
+/// What the server allows for attachments. Limits come from the server
+/// when present; the client's constants are only a fallback.
+struct AskAttachmentCapability: Codable, Equatable {
+    /// Image uploads are allowed. Other kinds are never offered.
+    /// No default value here, same reason as AskCapabilities.attachments:
+    /// the default lives on the inits' parameters instead.
+    let images: Bool
+    let maxCount: Int?
+    let maxBytes: Int?
+
+    init(images: Bool = false, maxCount: Int? = nil, maxBytes: Int? = nil) {
+        self.images = images
+        self.maxCount = maxCount
+        self.maxBytes = maxBytes
+    }
+
+    /// Explicit decode, same reason as AskCapabilities: `images` must be
+    /// read from the payload, not silently left at its default.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        images = try container.decodeIfPresent(Bool.self, forKey: .images) ?? false
+        maxCount = try container.decodeIfPresent(Int.self, forKey: .maxCount)
+        maxBytes = try container.decodeIfPresent(Int.self, forKey: .maxBytes)
+    }
 }
 struct AskApprovalTarget: Codable, Equatable, Hashable {
     let id: String?

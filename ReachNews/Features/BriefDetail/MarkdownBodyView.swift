@@ -19,6 +19,14 @@ import UIKit
 // 渲染范围严格限定 body：title / summary / sections 一律纯文本，不走这里。
 
 struct MarkdownBodyView: View {
+    /// Rendering density. Article pages use the roomy default; the Ask chat
+    /// uses tighter spacing, a themed code block with a copy button, and a
+    /// softer quote bar.
+    enum Density {
+        case article
+        case chat
+    }
+
     @AppTypography private var typography
     let markdown: String
     var onOpenURL: (URL) -> Void
@@ -26,14 +34,16 @@ struct MarkdownBodyView: View {
     var onTrackHeading: ((String) -> Void)?
     /// 当前观感风格：决定标题字形（衬线 / 无衬线）与字重。
     var style: ReaderStyle = .editorial
+    var density: Density = .article
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
+        VStack(alignment: .leading, spacing: density == .chat ? 12 : Space.l) {
             let blocks = MarkdownBlockBuilder.parse(
                 markdown,
                 onTrackHeading: onTrackHeading,
                 style: style,
-                typography: typography
+                typography: typography,
+                density: density
             )
             ForEach(blocks) { block in
                 block.view
@@ -85,14 +95,15 @@ enum MarkdownBlockBuilder {
         _ markdown: String,
         onTrackHeading: ((String) -> Void)? = nil,
         style: ReaderStyle = .editorial,
-        typography: ResolvedTypography = ResolvedTypography()
+        typography: ResolvedTypography = ResolvedTypography(),
+        density: MarkdownBodyView.Density = .article
     ) -> [LaidOutBlock] {
         split(attributed(from: markdown)).enumerated().map { index, block in
             LaidOutBlock(
                 id: index,
                 kind: block.kind,
                 plainText: block.plainText,
-                view: view(for: block, onTrackHeading: onTrackHeading, style: style, typography: typography)
+                view: view(for: block, onTrackHeading: onTrackHeading, style: style, typography: typography, density: density)
             )
         }
     }
@@ -247,7 +258,8 @@ enum MarkdownBlockBuilder {
         size: CGFloat,
         onTrackHeading: ((String) -> Void)?,
         style: ReaderStyle,
-        typography: ResolvedTypography
+        typography: ResolvedTypography,
+        density: MarkdownBodyView.Density = .article
     ) -> some View {
         // 铃铛必须紧贴最后一个字：文字与铃铛放进同一段 TextKit 文本里，
         // 位置天然正确，点击由内联附件的命中测试处理。
@@ -269,21 +281,22 @@ enum MarkdownBlockBuilder {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Space.xs)
+        .padding(.top, density == .chat ? 8 : Space.xs)
     }
 
     private static func view(
         for block: Block,
         onTrackHeading: ((String) -> Void)?,
         style: ReaderStyle,
-        typography: ResolvedTypography
+        typography: ResolvedTypography,
+        density: MarkdownBodyView.Density = .article
     ) -> AnyView {
         switch block.kind {
         case .heading(let level):
             let sizes: [CGFloat] = [22, 19, 17, 16, 16, 16]
             let size = sizes[min(max(level, 1), 6) - 1]
             return AnyView(
-                headingWithFollow(block, size: size, onTrackHeading: onTrackHeading, style: style, typography: typography)
+                headingWithFollow(block, size: size, onTrackHeading: onTrackHeading, style: style, typography: typography, density: density)
             )
 
         case .listItem(let ordered, let ordinal):
@@ -296,7 +309,7 @@ enum MarkdownBlockBuilder {
                         .frame(minWidth: 18, alignment: .trailing)
                     linkText(block)
                         .font(typography.body(16))
-                        .lineSpacing(7)
+                        .lineSpacing(density == .chat ? 5 : 7)
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -304,6 +317,9 @@ enum MarkdownBlockBuilder {
             )
 
         case .codeBlock:
+            if density == .chat {
+                return AnyView(ChatCodeBlockView(text: String(block.text.characters), typography: typography))
+            }
             return AnyView(
                 ScrollView(.horizontal, showsIndicators: false) {
                     // 代码块不加行内样式，等宽并保留换行与缩进；不做语法高亮。
@@ -325,7 +341,7 @@ enum MarkdownBlockBuilder {
             return AnyView(
                 HStack(alignment: .top, spacing: Space.m) {
                     Rectangle()
-                        .fill(Palette.lineStrong)
+                        .fill(density == .chat ? Palette.inkTertiary : Palette.lineStrong)
                         .frame(width: 3)
                     linkText(block)
                         .font(typography.body(15))
@@ -348,12 +364,62 @@ enum MarkdownBlockBuilder {
             return AnyView(
                 linkText(block)
                     .font(typography.body(16))
-                    .lineSpacing(7)
+                    .lineSpacing(density == .chat ? 5 : 7)
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             )
+        }
+    }
+}
+
+/// Chat-density code block: themed surface with a stroke and a copy button.
+/// (The article density keeps its plain paper background and no button.)
+private struct ChatCodeBlockView: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.appLocale) private var locale
+
+    let text: String
+    let typography: ResolvedTypography
+    @State private var copied = false
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Text(text)
+                .font(.system(size: typography.scaledSize(13.5), design: .monospaced))
+                .foregroundStyle(Palette.ink)
+                .textSelection(.enabled)
+                .padding(Space.m)
+                .padding(.trailing, 28)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                .stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5)
+        )
+        .overlay(alignment: .topTrailing) {
+            Button {
+                UIPasteboard.general.string = text
+                copied = true
+                HapticManager.shared.play(.success)
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    copied = false
+                }
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.inkSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.string("ask.action.copy", locale: locale))
         }
     }
 }

@@ -10,6 +10,12 @@ struct AskAgentAvatar: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var visible = false
 
+    /// Display size. The header uses 44; the empty state uses 80.
+    var size: CGFloat = 44
+    /// Accessibility identifier. The empty state passes its own id so the two
+    /// octopus images never share one.
+    var identifier: String = "ask-agent-avatar"
+
     var body: some View {
         AskOctopusAnimation(
             accent: UIColor(env.appearance.accent),
@@ -17,12 +23,12 @@ struct AskAgentAvatar: View {
             active: visible && scenePhase == .active,
             reduceMotion: reduceMotion
         )
-        .frame(width: 32, height: 32)
+        .frame(width: size, height: size)
         .onAppear { visible = true }
         .onDisappear { visible = false }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.string("ask.agent.avatar", locale: locale))
-        .accessibilityIdentifier("ask-agent-avatar")
+        .accessibilityIdentifier(identifier)
     }
 }
 

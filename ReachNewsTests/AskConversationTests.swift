@@ -45,6 +45,30 @@ final class AskConversationTests: XCTestCase {
         XCTAssertEqual(store.executions.first { $0.id == running.id }?.status, "cancelled")
     }
 
+    /// The fixture's capabilities dict decodes into the attachments
+    /// capability (the plus button's gate).
+    func testAttachmentsCapabilityDecodesFromFixtureJSON() throws {
+        let json = Data("""
+        {"approvalContinuation":true,"askPromptEditable":true,"attachments":{"images":true,"maxCount":4,"maxBytes":5242880}}
+        """.utf8)
+        let capabilities = try JSONDecoder().decode(AskCapabilities.self, from: json)
+        XCTAssertEqual(capabilities.attachments?.images, true)
+        XCTAssertEqual(capabilities.attachments?.maxCount, 4)
+        XCTAssertEqual(capabilities.attachments?.maxBytes, 5242880)
+    }
+
+    /// End to end through the real fixture, transport, client and store:
+    /// after a refresh the store reports attachments enabled, so the
+    /// composer's plus button renders.
+    func testStoreReadsAttachmentsCapabilityFromFixtureSnapshot() async throws {
+        let fixture = AskUITestFixture(attachments: true)
+        let api = makeAPI(fixture)
+        let store = AskConversationStore(briefID: "ui-fixture-brief", api: api, stream: nil, journal: journal())
+        await store.refresh()
+        XCTAssertTrue(store.attachmentsEnabled)
+        XCTAssertEqual(store.remainingAttachmentSlots, 4)
+    }
+
     func testOutboxInitialQuestionSurvivesStoreRecreationWithoutNewPost() async throws {
         let fixture = AskUITestFixture()
         let api = makeAPI(fixture)

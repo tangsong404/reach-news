@@ -12,9 +12,9 @@ struct AskComposerTextView: UIViewRepresentable {
         let view = UITextView()
         view.delegate = context.coordinator
         view.backgroundColor = .clear
-        view.textColor = .label
+        view.textColor = UIColor(Palette.ink)
         view.font = .systemFont(ofSize: fontSize)
-        view.textContainerInset = UIEdgeInsets(top: 10, left: 7, bottom: 10, right: 7)
+        view.textContainerInset = UIEdgeInsets(top: 10, left: 10, bottom: 10, right: 4)
         view.accessibilityIdentifier = "ask-composer-field"
         view.isAccessibilityElement = true
         view.isScrollEnabled = false

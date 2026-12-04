@@ -93,12 +93,7 @@ final class AppearanceTokensTests: XCTestCase {
             ("inkSecondary", NeutralTokens.inkSecondary),
             ("inkTertiary", NeutralTokens.inkTertiary),
             ("chip", NeutralTokens.chip),
-            ("field", NeutralTokens.field),
-            ("askBackground", NeutralTokens.askBackground),
-            ("askSurface", NeutralTokens.askSurface),
-            ("askBubble", NeutralTokens.askBubble),
-            ("askUser", NeutralTokens.askUser),
-            ("askUserText", NeutralTokens.askUserText)
+            ("field", NeutralTokens.field)
         ]
         for (name, pair) in pairs {
             XCTAssertNotEqual(pair.light, pair.dark, "\(name) 的亮暗取值相同")
@@ -125,14 +120,7 @@ final class AppearanceTokensTests: XCTestCase {
 
     // MARK: 追问气泡
 
-    /// 用户气泡在暗色下翻成浅底深字，否则近黑气泡会消失在深色背景里。
-    func testAskBubblesInvertInDarkMode() {
-        assertContrast(NeutralTokens.askUserText.light, NeutralTokens.askUser.light, atLeast: 10, "亮色 用户气泡")
-        assertContrast(NeutralTokens.askUserText.dark, NeutralTokens.askUser.dark, atLeast: 10, "暗色 用户气泡")
-        XCTAssertGreaterThan(
-            luminance(NeutralTokens.askUser.dark),
-            luminance(NeutralTokens.askUser.light),
-            "暗色下用户气泡应比亮色更亮"
-        )
-    }
+    /// The old ask* user-bubble tokens are gone (Ask redesign M10): the user
+    /// bubble now uses the theme accent with `onAccent` text, whose
+    /// 24-combination contrast is covered by AskThemeContrastTests.
 }
