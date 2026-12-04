@@ -1,267 +1,255 @@
 import SwiftUI
 
-// MARK: - 追问
-//
-// 近单色工具风，与日报的编辑风严格分开（ADR 0001）。
-// 服务端回答是确定性拼接：不流式、不逐字、不显示「正在思考」。
-
+/// The Ask page, rendered from the timeline model: one turn at a time, with
+/// the status line and reply actions attached to the turn they belong to.
+///
+/// The navigation bar is the system one — real system back button, empty
+/// title so no "Ask" text appears — and the floating vertical header
+/// (octopus avatar above, the name "可及" in a pill below — user decision
+/// Q2) sits below it. Content scrolls underneath the header and fades out
+/// at the top edge.
 struct AskView: View {
     let brief: Brief
-    @State var store: AskStore
+    @State var store: AskConversationStore
+    var initialQuestion: String?
+    var initialRequestID: String? = nil
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
-    @FocusState private var isComposerFocused: Bool
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var browser: InAppBrowserDestination?
+    @State private var atBottom = true
+    @State private var hasNewMessages = false
+    @State private var visibleMessageCount = 80
+    @State private var activated = false
+    @AppTypography private var typography
 
     var body: some View {
         VStack(spacing: 0) {
-            conversation
-            composer
-        }
-        .background(Palette.askBackground)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: Space.s) {
-                    NavTitle(text: L10n.string("ask.nav.title", locale: locale))
-                    Spacer(minLength: 0)
-                }
+            if store.inaccessible {
+                MessageStateView(title: L10n.string(store.noticeKey ?? "ask.private.inaccessible", locale: locale),
+                                 message: nil, kind: .empty)
+                Button(L10n.string("common.retry", locale: locale)) { Task { await store.refreshSafeReceipts() } }
+            } else {
+                topBar
+                conversation
             }
         }
-        .toolbarBackground(Palette.askBackground, for: .navigationBar)
-        .task {
-            await store.loadHistoryIfNeeded()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !store.inaccessible {
+                AskComposerBar(store: store, contextRef: AskContextRef(id: brief.id, kind: .brief, title: brief.title))
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+            }
         }
+        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .task {
+            guard !activated else { return }
+            activated = true
+            await store.activate(initialQuestion: initialQuestion, requestID: initialRequestID)
+        }
+        .onDisappear { store.suspendObservation(); store.closeFile(); activated = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await store.activate() } }
+            else { store.suspendObservation() }
+        }
+        .onChange(of: env.session.session?.token) { _, _ in store.validateIdentity() }
+        .onChange(of: env.session.resolvedBaseURL) { _, _ in store.validateIdentity() }
+        .onChange(of: store.inaccessible) { _, revoked in
+            if revoked { browser = nil }
+        }
+        .sheet(isPresented: Binding(get: { store.fileText != nil }, set: { if !$0 { store.closeFile() } })) {
+            AskFilePreview(store: store)
+        }
+        .fullScreenCover(item: $browser) { InAppBrowser(url: $0.url).ignoresSafeArea() }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-view")
     }
 
-    // MARK: 会话
-
-    private var conversation: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if store.isLoadingHistory {
-                        LoadingLine(text: L10n.string("common.loading", locale: locale))
-                    } else if let error = store.error, store.turns.isEmpty {
-                        MessageStateView(
-                            title: L10n.string(error.messageKey, locale: locale),
-                            message: error.isOffline ? L10n.string("error.offline.detail", locale: locale) : nil,
-                            kind: .error(error),
-                            actionTitle: L10n.string("common.retry", locale: locale),
-                            action: { Task { await store.loadHistory() } }
-                        )
-                    } else if store.isEmpty {
-                        MessageStateView(
-                            title: L10n.string("ask.empty.title", locale: locale),
-                            message: L10n.string("ask.empty.message", locale: locale),
-                            kind: .empty
-                        )
-                    } else {
-                        if store.hasMore {
-                            Button(L10n.string("ask.loadEarlier", locale: locale)) {
-                                Task { await store.loadMore() }
-                            }
-                            .font(TypeFace.label(11.5))
-                            .foregroundStyle(Palette.inkSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Space.s)
-                        }
-
-                        ForEach(Array(store.turns.enumerated()), id: \.element.id) { index, turn in
-                            if showsDateDivider(at: index) {
-                                Text(DisplayTime.monthDayTime(turn.createdAt, locale: locale))
-                                    .font(TypeFace.condensed(10.5, weight: .medium))
-                                    .foregroundStyle(Palette.inkTertiary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, Space.m)
-                            }
-
-                            AskBubble(turn: turn, isLast: index == store.turns.count - 1)
-                                .id(turn.id)
-                        }
-
-                        // 引用素材卡：服务端不返回引用关系，按稿子留位并标开发中。
-                        if store.turns.last?.role == .assistant {
-                            // 读者端不再展示分组，原来的「看这期分组」动作已移除。
-                            citedMaterialsCard
-                                .padding(.top, Space.xs)
-                                .padding(.bottom, Space.m)
-                        }
-                    }
-                }
-                .padding(.horizontal, 18)
-                .padding(.bottom, Space.l)
-            }
-            .onChange(of: store.turns.count) { _, _ in
-                if let last = store.turns.last {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    }
-                }
-            }
-        }
-    }
-
-    private func showsDateDivider(at index: Int) -> Bool {
-        guard index > 0 else { return true }
-        return !Calendar.shanghai.isDate(
-            store.turns[index].createdAt,
-            inSameDayAs: store.turns[index - 1].createdAt
+    private var timelineItems: [AskTimelineItem] {
+        AskTimelineBuilder.build(
+            AskTimelineInput(
+                messages: store.messages,
+                executions: store.executions,
+                activities: store.activities,
+                proposals: store.proposals,
+                artifacts: store.artifacts,
+                pending: store.pending,
+                transientRunningProposals: store.transientRunningProposals,
+                decidingIDs: store.decidingIDs,
+                supportsApprovalV2: store.supportsApprovalV2,
+                briefChannelID: brief.channelID,
+                visibleMessageCount: visibleMessageCount,
+                approveLabel: L10n.string("ask.v2.allow", locale: locale),
+                rejectLabel: L10n.string("ask.private.reject", locale: locale)
+            ),
+            canDecide: { proposal, date in store.canDecide(proposal, at: date) }
         )
     }
 
-    /// 「引用的素材 · N 条」内嵌卡。
-    /// 服务端从本期 sections 汇总 `citedItemIds`，这里如实呈现，不伪造归属。
-    private var citedMaterialsCard: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.xs) {
-                Text(L10n.string("ask.cited.heading", locale: locale))
-                    .font(TypeFace.label(11))
-                    .foregroundStyle(Palette.inkTertiary)
-                Spacer(minLength: 0)
-                Text(L10n.format("ask.cited.count", locale: locale, store.lastCitedItemIDs.count))
-                    .font(TypeFace.condensed(10.5, weight: .medium))
-                    .foregroundStyle(Palette.inkTertiary)
-            }
+    /// Pure: whether the visible rect counts as "at the bottom" for the 80pt
+    /// scroll threshold.
+    static func isNearBottom(visibleMaxY: CGFloat, contentHeight: CGFloat) -> Bool {
+        visibleMaxY >= contentHeight - 80
+    }
 
-            if store.lastCitedItemIDs.isEmpty {
-                Text(L10n.string("ask.cited.empty", locale: locale))
-                    .font(TypeFace.body(11.5))
-                    .foregroundStyle(Palette.inkTertiary)
-            } else {
-                ForEach(Array(store.lastCitedItemIDs.enumerated()), id: \.offset) { index, itemID in
-                    HStack(alignment: .top, spacing: Space.s) {
-                        Text(Self.indexLabel(index))
-                            .font(TypeFace.condensed(10, weight: .bold))
-                            .foregroundStyle(Palette.inkTertiary)
-                            .frame(width: 11, alignment: .leading)
-                            .padding(.top, 2)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(store.materialTitle(for: itemID))
-                                .font(TypeFace.body(12.5))
-                                .foregroundStyle(Palette.ink)
-                                .lineLimit(1)
-                            if let host = store.materialHost(for: itemID) {
-                                Text(host)
-                                    .font(TypeFace.condensed(10, weight: .medium))
-                                    .foregroundStyle(Palette.inkTertiary)
-                                    .lineLimit(1)
+    private var timelineSignature: String {
+        store.messages.map { $0.id }.joined(separator: "|")
+            + store.executions.map { $0.id + $0.status + ($0.cancelRequestedAt ?? "") }.joined(separator: "|")
+            + store.activities.map { $0.id + $0.status }.joined(separator: "|")
+            + store.proposals.map { $0.id + $0.status + ($0.actionStatus ?? "") }.joined(separator: "|")
+            + store.artifacts.map { $0.id }.joined(separator: "|")
+            + store.pending.map { $0.id }.joined(separator: "|")
+    }
+
+    private var topBar: some View {
+        AskHeader()
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+            .padding(.bottom, 4)
+            .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    private var conversation: some View {
+        ScrollViewReader { proxy in
+            ZStack {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        if let error = store.errorKey {
+                            InlineNotice(text: L10n.string(error, locale: locale), kind: .error)
+                            Button(L10n.string("common.retry", locale: locale)) { Task { await store.activate() } }
+                        }
+                        if timelineItems.isEmpty && store.errorKey == nil {
+                            if store.hasCompletedInitialRefresh {
+                                AskEmptyState { text in
+                                    // A non-empty draft is never overwritten:
+                                    // the suggestion is appended to it and
+                                    // left for the user to send.
+                                    if store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        store.draft = text
+                                        Task { await store.send() }
+                                    } else {
+                                        store.draft += "\n" + text
+                                    }
+                                }
+                            } else {
+                                AskLoadingSkeleton()
                             }
                         }
-                        Spacer(minLength: 0)
+                        ForEach(timelineItems) { item in
+                            timelineRow(for: item, proxy: proxy)
+                        }
+                        Color.clear.frame(height: 1).id("ask-bottom")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: timelineSignature)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollEdgeEffectStyle(.soft, for: .all)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    Self.isNearBottom(visibleMaxY: geometry.visibleRect.maxY, contentHeight: geometry.contentSize.height)
+                } action: { _, nearBottom in
+                    atBottom = nearBottom
+                    if nearBottom { hasNewMessages = false }
+                }
+                .onChange(of: store.pending.count) { oldCount, newCount in
+                    // An own send always scrolls to the bottom, even when the
+                    // user had scrolled up: a new pending item only appears
+                    // from an own send.
+                    if newCount > oldCount {
+                        if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
+                        else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
+                    }
+                }
+                .onChange(of: timelineSignature) { old, _ in
+                    if old.isEmpty || atBottom {
+                        if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
+                        else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
+                    } else { hasNewMessages = true }
+                }
+
+                if hasNewMessages {
+                    Button {
+                        proxy.scrollTo("ask-bottom", anchor: .bottom); hasNewMessages = false
+                    } label: {
+                        Image(systemName: "arrow.down")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 44, height: 44)
+                            .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
+                            .overlay(Circle().stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5))
+                            .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.string("ask.scroll.toBottom", locale: locale))
+                    .accessibilityIdentifier("ask-scroll-bottom")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 16)
+                    .padding(.bottom, 12)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func timelineRow(for item: AskTimelineItem, proxy: ScrollViewProxy) -> some View {
+        switch item {
+        case .user(let message):
+            AskUserBubble(text: message.text)
+                .id(message.id)
+        case .assistant(let message):
+            AskAssistantDocument(message: message) { url in browser = InAppBrowserDestination(validating: url) }
+                .id(message.id)
+        case .replyActions(_, let messageID, let text):
+            AskReplyActions(messageID: messageID, text: text)
+        case .question(let model):
+            AskQuestionCard(model: model, store: store, briefChannelID: brief.channelID)
+        case .artifact(let artifact):
+            Button { Task { await store.preview(artifact) } } label: {
+                Label(artifact.name, systemImage: "doc.text")
+                    .font(typography.body(15)).padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5)
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isDownloading)
+            .accessibilityIdentifier("ask-file-\(artifact.id)")
+        case .note(_, let key):
+            Text(L10n.string(key, locale: locale))
+                .font(typography.label(12)).foregroundStyle(Palette.failedForeground)
+        case .status(let status):
+            AskLiveStatusLine(status: status)
+        case .pending(let item):
+            AskPendingBubble(item: item, sending: store.sendingIDs.contains(item.id)) {
+                Task { await store.retry(item) }
+            }
+        case .loadEarlier:
+            Button(L10n.string("ask.loadEarlier", locale: locale)) {
+                let anchor = store.messages.suffix(visibleMessageCount).first?.id
+                visibleMessageCount += 80
+                if let anchor {
+                    Task { @MainActor in
+                        await Task.yield()
+                        proxy.scrollTo(anchor, anchor: .top)
                     }
                 }
             }
-
-            if store.lastAnswerWasDeterministic {
-                Text(L10n.string("ask.cited.deterministic", locale: locale))
-                    .font(TypeFace.body(10.5))
-                    .foregroundStyle(Palette.inkTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
-            }
+            .font(typography.label(12))
         }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .accessibilityIdentifier("ask-cited-card")
-    }
-
-    /// A、B、C… 序号，与稿子一致。
-    private static func indexLabel(_ index: Int) -> String {
-        guard let scalar = UnicodeScalar(65 + index % 26) else { return "A" }
-        return String(Character(scalar))
-    }
-
-    // MARK: 输入栏
-
-    private var composer: some View {
-        VStack(spacing: Space.s) {
-            if let failureKey = store.sendFailureMessage {
-                InlineNotice(
-                    text: L10n.string(failureKey, locale: locale),
-                    kind: .error
-                )
-                .padding(.horizontal, Space.m)
-            }
-
-            HStack(spacing: Space.s) {
-                Button {
-                    // 稿子里的「+」：暂未定义动作，保持位置。
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(width: 36, height: 36)
-                        .background(Palette.askSurface, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(String(localized: "ask.composer.add")))
-                .accessibilityIdentifier("ask-composer-add")
-
-                @Bindable var store = store
-                TextField(String(localized: "ask.composer.placeholder"), text: $store.draft, axis: .vertical)
-                    .font(TypeFace.body(13))
-                    .lineLimit(1...4)
-                    .focused($isComposerFocused)
-                    .padding(.horizontal, Space.l)
-                    .padding(.vertical, 10)
-                    .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .accessibilityIdentifier("ask-composer-field")
-
-                Button {
-                    Task { await store.send() }
-                } label: {
-                    Image(systemName: store.isSending ? "ellipsis" : "arrow.up")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(store.canSend ? Palette.canvas : Palette.inkTertiary)
-                        .frame(width: 36, height: 36)
-                        .background(store.canSend ? Palette.ink : Palette.askSurface, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!store.canSend)
-                .accessibilityLabel(Text(String(localized: "ask.composer.send")))
-                .accessibilityIdentifier("ask-composer-send")
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, Space.m)
-            .padding(.bottom, Space.xxs)
-        }
-        .background(Palette.askBackground)
-    }
-}
-
-// MARK: - 气泡
-
-struct AskBubble: View {
-    let turn: AskTurn
-    var isLast: Bool
-
-    var body: some View {
-        HStack {
-            if turn.role == .user { Spacer(minLength: 40) }
-
-            Text(turn.message)
-                .font(TypeFace.body(13.5))
-                .foregroundStyle(turn.role == .user ? Palette.askUserText : Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Space.l)
-                .padding(.vertical, 13)
-                .background(
-                    turn.role == .user ? Palette.askUser : Palette.askBubble,
-                    in: UnevenRoundedRectangle(
-                        topLeadingRadius: 19,
-                        bottomLeadingRadius: turn.role == .user ? 19 : 6,
-                        bottomTrailingRadius: turn.role == .user ? 6 : 19,
-                        topTrailingRadius: 19,
-                        style: .continuous
-                    )
-                )
-                .accessibilityIdentifier("ask-bubble-\(turn.role.rawValue)")
-
-            if turn.role == .assistant { Spacer(minLength: 40) }
-        }
-        .padding(.bottom, turn.role == .user ? Space.l : 10)
-        .accessibilityElement(children: .combine)
     }
 }
