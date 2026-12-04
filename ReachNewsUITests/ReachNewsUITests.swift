@@ -730,7 +730,8 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["分享"].exists)
         screenshot("agent-message-long-press-actions")
         app.buttons["复制回复"].tap()
-        XCTAssertFalse(app.buttons["分享"].exists)
+        let menuDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["分享"])
+        XCTAssertEqual(XCTWaiter.wait(for: [menuDismissed], timeout: 5), .completed, "The native long-press menu must finish dismissing before opening the next bubble")
         let user = element("ask-bubble-user", in: app)
         if !user.isHittable { app.swipeDown() }
         user.press(forDuration: 1)
