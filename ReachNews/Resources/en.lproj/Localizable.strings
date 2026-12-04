@@ -514,3 +514,5 @@
 "agent.suggestion.1" = "Help me organize my thoughts";
 "agent.suggestion.2" = "I would like to discuss a question";
 "agent.suggestion.3" = "Explore leads I can follow up on";
+"agent.discardPending" = "Remove local pending item";
+"agent.discardPending.confirm" = "Remove this local pending item only. This does not retract a message or action the server may already have received.";

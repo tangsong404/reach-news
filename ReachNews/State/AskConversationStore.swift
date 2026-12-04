@@ -262,6 +262,13 @@ final class AskConversationStore {
         if draftAttachments.isEmpty { draftAttachmentRequestID = nil }
     }
 
+    func discardLocalPending(_ item: AskPendingMessage) {
+        guard checkIdentity(), !sendingIDs.contains(item.id) else { return }
+        pending.removeAll { $0.id == item.id }
+        persistPending()
+        AskAttachmentProcessor.removeTempFiles(requestID: item.id)
+    }
+
     func retry(_ item: AskPendingMessage) async {
         guard !sendingIDs.contains(item.id), checkIdentity(), !inaccessible else { return }
         // Unknown transmission outcomes must be reconciled first, not posted under a new key.

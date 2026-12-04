@@ -514,3 +514,5 @@
 "agent.suggestion.1" = "帮我整理思路";
 "agent.suggestion.2" = "我想讨论一个问题";
 "agent.suggestion.3" = "查看我能跟进的线索";
+"agent.discardPending" = "移除本地待发项";
+"agent.discardPending.confirm" = "仅从本机移除此待发项，不会撤回服务端可能已接收的消息或操作。";

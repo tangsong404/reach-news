@@ -26,6 +26,7 @@ struct AskView: View {
     @State private var visibleMessageCount = 80
     @State private var activated = false
     @State private var sourceRemoved = false
+    @State private var discardingPending: AskPendingMessage?
     @AppTypography private var typography
 
     var body: some View {
@@ -71,6 +72,10 @@ struct AskView: View {
             AskFilePreview(store: store)
         }
         .fullScreenCover(item: $browser) { InAppBrowser(url: $0.url).ignoresSafeArea() }
+        .alert(L10n.string("agent.discardPending", locale: locale), isPresented: Binding(get: { discardingPending != nil }, set: { if !$0 { discardingPending = nil } }), presenting: discardingPending) { item in
+            Button(L10n.string("common.cancel", locale: locale), role: .cancel) {}
+            Button(L10n.string("agent.discardPending", locale: locale), role: .destructive) { store.discardLocalPending(item) }
+        } message: { _ in Text(L10n.string("agent.discardPending.confirm", locale: locale)) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-view")
     }
@@ -252,6 +257,11 @@ struct AskView: View {
         case .pending(let item):
             AskPendingBubble(item: item, sending: store.sendingIDs.contains(item.id)) {
                 Task { await store.retry(item) }
+            }
+            .contextMenu {
+                if store.isAgentContext && !store.sendingIDs.contains(item.id) {
+                    Button(L10n.string("agent.discardPending", locale: locale), role: .destructive) { discardingPending = item }
+                }
             }
         case .loadEarlier:
             Button(L10n.string("ask.loadEarlier", locale: locale)) {
