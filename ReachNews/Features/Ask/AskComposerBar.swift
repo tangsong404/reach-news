@@ -25,7 +25,7 @@ struct AskComposerBar: View {
     @State private var contextChipRemoved = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             if let contextRef, !contextChipRemoved {
                 AskContextChip(ref: contextRef) { contextChipRemoved = true }
                     .padding(.horizontal, 16)
@@ -44,7 +44,10 @@ struct AskComposerBar: View {
             }
             capsule
         }
-        .padding(.bottom, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ask-composer-region")
         .onChange(of: selectedItems) { _, items in
             guard !items.isEmpty else { return }
             selectedItems = []

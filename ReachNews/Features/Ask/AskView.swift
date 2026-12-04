@@ -31,14 +31,16 @@ struct AskView: View {
                                  message: nil, kind: .empty)
                 Button(L10n.string("common.retry", locale: locale)) { Task { await store.refreshSafeReceipts() } }
             } else {
+                topBar
                 conversation
             }
         }
-        .safeAreaBar(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if !store.inaccessible {
                 AskComposerBar(store: store, contextRef: AskContextRef(id: brief.id, kind: .brief, title: brief.title))
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
+                    .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -106,18 +108,10 @@ struct AskView: View {
 
     private var topBar: some View {
         AskHeader()
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 12)
             .padding(.top, 4)
-            .frame(height: 104, alignment: .top)
-            .background(
-                LinearGradient(
-                    colors: [
-                        Theme.canvas(for: env.appearance.style, mode: env.appearance.mode),
-                        Theme.canvas(for: env.appearance.style, mode: env.appearance.mode).opacity(0),
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
-            )
+            .padding(.bottom, 4)
+            .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var conversation: some View {
@@ -152,7 +146,7 @@ struct AskView: View {
                         Color.clear.frame(height: 1).id("ask-bottom")
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 104)
+                    .padding(.top, 8)
                     .padding(.bottom, 8)
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
@@ -181,9 +175,6 @@ struct AskView: View {
                         else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
                     } else { hasNewMessages = true }
                 }
-
-                topBar
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                 if hasNewMessages {
                     Button {
