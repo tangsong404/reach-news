@@ -17,6 +17,7 @@ struct AskAgentHomeView: View {
     @State private var confirmAction: String?
     @State private var archiveName = ""
     @State private var initialHandled = false
+    @State private var showingActivationResult = false
 
     var body: some View {
         Group {
@@ -27,11 +28,11 @@ struct AskAgentHomeView: View {
             } else {
                 VStack(spacing: 16) {
                     AskAgentAvatar(size: 64)
-                    if agentStore.loading { ProgressView() }
+                    if agentStore.loading || !showingActivationResult { ProgressView() }
                     else {
                         Text(L10n.string(agentStore.restricted ? "agent.restricted" : agentStore.errorKey ?? "agent.unavailable", locale: locale))
                             .multilineTextAlignment(.center)
-                        Button(L10n.string("common.retry", locale: locale)) { Task { await agentStore.activate() } }
+                        Button(L10n.string("common.retry", locale: locale)) { Task { await activateAgent() } }
                         if agentStore.restricted {
                             Button(L10n.string("agent.clear", locale: locale)) { confirmAction = "clear" }
                                 .disabled(!agentStore.canManage)
@@ -47,14 +48,14 @@ struct AskAgentHomeView: View {
         // exposing a replacement button or identity-block action this round.
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            if let key = agentStore.errorKey, agentStore.available {
+            if let key = agentStore.errorKey, agentStore.available, showingActivationResult, !agentStore.loading {
                 Text(L10n.string(key, locale: locale)).font(.footnote).foregroundStyle(Palette.failedForeground).padding(8)
             }
         }
-        .task { await agentStore.activate() }
-        .onDisappear { agentStore.suspend() }
+        .task { await activateAgent() }
+        .onDisappear { showingActivationResult = false; agentStore.suspend() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await agentStore.activate() } } else { agentStore.suspend() }
+            if phase == .active { Task { await activateAgent() } } else { agentStore.suspend() }
         }
         .navigationDestination(item: $managementDestination) { destination in
             switch destination {
@@ -74,6 +75,12 @@ struct AskAgentHomeView: View {
             Text(L10n.string("agent." + action + ".confirm", locale: locale))
         }
 
+    }
+
+    private func activateAgent() async {
+        showingActivationResult = false
+        await agentStore.activate()
+        if !Task.isCancelled { showingActivationResult = true }
     }
 }
 

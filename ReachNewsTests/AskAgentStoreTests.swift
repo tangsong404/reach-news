@@ -212,6 +212,24 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertTrue(h.store.chat === chat)
     }
 
+    func testLifecycleCancellationDoesNotBecomeOfflineButRealFailureStillDoes() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let original = h.store.state
+        h.api.bootstrapHandler = { throw CancellationError() }
+        await h.store.activate()
+        XCTAssertNil(h.store.errorKey, "A page/task cancellation is not a network failure")
+        XCTAssertEqual(h.store.state, original)
+        XCTAssertFalse(h.store.loading)
+        h.api.stateHandler = { throw CancellationError() }
+        await h.store.refreshState()
+        XCTAssertNil(h.store.errorKey, "Stopping status observation must not leave a cached No network banner")
+        h.api.bootstrapHandler = { throw AskClientError.transport }
+        await h.store.activate()
+        XCTAssertEqual(h.store.errorKey, "error.offline", "A genuine completed transport failure must still be visible")
+        XCTAssertFalse(h.store.loading)
+    }
+
     func testDelayedBootstrapPreservesNewerPromptWithTheSameStatusRevision() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
@@ -515,15 +533,15 @@ private final class ControlledAgentAPI: AskAgentServing {
     var identityOverride: String?
     var identity: String? { identityOverride ?? base.identity }
     var bootstrapOverride: AskAgentBootstrap?
-    var bootstrapHandler: (() async -> AskAgentBootstrap)?
+    var bootstrapHandler: (() async throws -> AskAgentBootstrap)?
     var stateOverride: AskAgentState?
-    var stateHandler: (() async -> AskAgentState)?
+    var stateHandler: (() async throws -> AskAgentState)?
     var saveOverride: AskSaveReceipt?
     var saveFailure: AskClientError?
     var saveHandler: (() async -> AskSaveReceipt)?
     init(_ base: AskAgentAPIClient) { self.base = base }
     func bootstrap() async throws -> AskAgentBootstrap {
-        if let bootstrapHandler { return await bootstrapHandler() }
+        if let bootstrapHandler { return try await bootstrapHandler() }
         if let bootstrapOverride { return bootstrapOverride }
         return try await base.bootstrap()
     }
@@ -532,7 +550,7 @@ private final class ControlledAgentAPI: AskAgentServing {
     func agent() async throws -> AskAgent { try await base.agent() }
     func updatePrompt(prompt: String, expectedVersion: Int) async throws -> AskAgent { try await base.updatePrompt(prompt: prompt, expectedVersion: expectedVersion) }
     func state() async throws -> AskAgentState {
-        if let stateHandler { return await stateHandler() }
+        if let stateHandler { return try await stateHandler() }
         if let stateOverride { return stateOverride }
         return try await base.state()
     }

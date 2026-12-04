@@ -483,7 +483,7 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(header.exists)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "ask-header").count, 1)
         let assistant = element("ask-assistant-ui-assistant-1", in: app)
-        XCTAssertGreaterThanOrEqual(assistant.frame.minY, header.frame.maxY - 1, "Header must occupy layout space, never cover the reply")
+        XCTAssertGreaterThanOrEqual(assistant.frame.minY, header.frame.maxY - 1, "The initial content inset must clear the floating identity")
         XCTAssertTrue(element("ask-composer-region", in: app).exists)
         let agentName = element("ask-agent-name", in: app)
         XCTAssertTrue(agentName.exists)
@@ -696,6 +696,7 @@ final class ReachNewsUITests: XCTestCase {
         let header = element("ask-header", in: app)
         XCTAssertTrue(header.exists)
         XCTAssertGreaterThan(header.frame.width, header.frame.height)
+        XCTAssertLessThanOrEqual(app.scrollViews.firstMatch.frame.minY, header.frame.minY + 1, "The conversation viewport must extend behind the block instead of beginning below a fixed header row")
         let avatar = element("ask-agent-avatar", in: app)
         let name = element("ask-agent-name", in: app)
         XCTAssertTrue(avatar.exists && name.exists)
@@ -713,6 +714,30 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(assistant.waitForExistence(timeout: 20))
         XCTAssertLessThanOrEqual(assistant.frame.maxX, app.frame.maxX - 48)
         screenshot("agent-ui-native-input-flat-header-bubble-gutters")
+    }
+
+    func testMessageActionsAppearOnlyAfterLongPress() throws {
+        let app = launch()
+        app.tabBars.buttons["可及"].tap()
+        let composer = app.searchFields["ask-composer-field"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 20))
+        composer.tap(); composer.typeText("长按操作测试\n")
+        let assistant = element("ask-assistant-ui-assistant-1", in: app)
+        XCTAssertTrue(assistant.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["复制回复"].exists)
+        XCTAssertFalse(app.buttons["分享"].exists)
+        assistant.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["复制回复"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["分享"].exists)
+        screenshot("agent-message-long-press-actions")
+        app.buttons["复制回复"].tap()
+        XCTAssertFalse(app.buttons["分享"].exists)
+        let user = element("ask-bubble-user", in: app)
+        if !user.isHittable { app.swipeDown() }
+        user.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["复制回复"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["分享"].exists)
+        screenshot("agent-user-long-press-actions")
     }
 
     func testGroupedSettingsDarkScreenshots() throws {

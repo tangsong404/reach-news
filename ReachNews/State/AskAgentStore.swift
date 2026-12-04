@@ -60,7 +60,7 @@ final class AskAgentStore {
             guard valid(scope) else { return }
             beginObservation()
         } catch {
-            guard valid(scope) else { return }
+            guard valid(scope), !Task.isCancelled, !(error is CancellationError) else { return }
             errorKey = key(error)
             if error as? AskClientError == .protocolMismatch { available = false }
         }
@@ -138,7 +138,9 @@ final class AskAgentStore {
             guard valid(scope) else { return }
             if incoming.epoch != state?.epoch { await activate() }
             else { acceptState(incoming) }
-        } catch { if valid(scope) { errorKey = key(error) } }
+        } catch {
+            if valid(scope), !Task.isCancelled, !(error is CancellationError) { errorKey = key(error) }
+        }
     }
     func suspend() { observing?.cancel(); observing = nil; chat?.suspendObservation(); chat?.closeFile() }
     private func beginObservation() {

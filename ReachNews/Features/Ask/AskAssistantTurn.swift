@@ -24,7 +24,8 @@ struct AskAssistantDocument: View {
                         )
                 }
             }
-            .textSelection(.enabled)
+            .contentShape(Rectangle())
+            .contextMenu { AskReplyActions(messageID: message.id, text: message.text) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ask-assistant-\(message.id)")
             Spacer(minLength: 48)

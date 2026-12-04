@@ -25,6 +25,7 @@ struct AskView: View {
     @State private var hasNewMessages = false
     @State private var visibleMessageCount = 80
     @State private var activated = false
+    @State private var floatingHeaderHeight: CGFloat = 60
     @State private var sourceRemoved = false
     @State private var discardingPending: AskPendingMessage?
     @AppTypography private var typography
@@ -36,7 +37,6 @@ struct AskView: View {
                                  message: nil, kind: .empty)
                 Button(L10n.string("common.retry", locale: locale)) { Task { await store.refreshSafeReceipts() } }
             } else {
-                topBar
                 conversation
             }
         }
@@ -46,6 +46,15 @@ struct AskView: View {
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
                     .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+            }
+        }
+        .overlay(alignment: .top) {
+            if !store.inaccessible {
+                topBar
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        floatingHeaderHeight = height
+                    }
+                    .allowsHitTesting(false)
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -101,6 +110,7 @@ struct AskView: View {
             ),
             canDecide: { proposal, date in store.canDecide(proposal, at: date) }
         )
+        items.removeAll { if case .replyActions = $0 { return true }; return false }
         if let state = agentState {
             items.removeAll { if case .status = $0 { return true }; return false }
             if ["queued", "running", "tool_running", "cancelling"].contains(state.phase) {
@@ -133,7 +143,7 @@ struct AskView: View {
             .padding(.horizontal, 12)
             .padding(.top, 4)
             .padding(.bottom, 4)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .fixedSize(horizontal: true, vertical: true)
     }
 
     private var conversation: some View {
@@ -168,14 +178,14 @@ struct AskView: View {
                         Color.clear.frame(height: 1).id("ask-bottom")
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    .padding(.top, floatingHeaderHeight + 8)
                     .padding(.bottom, 8)
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: timelineSignature)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .scrollEdgeEffectStyle(.soft, for: .all)
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     Self.isNearBottom(visibleMaxY: geometry.visibleRect.maxY, contentHeight: geometry.contentSize.height)
                 } action: { _, nearBottom in
@@ -225,13 +235,13 @@ struct AskView: View {
     private func timelineRow(for item: AskTimelineItem, proxy: ScrollViewProxy) -> some View {
         switch item {
         case .user(let message):
-            AskUserBubble(text: message.text)
+            AskUserBubble(text: message.text, messageID: message.id)
                 .id(message.id)
         case .assistant(let message):
             AskAssistantDocument(message: message, usesMessageIdentity: store.isAgentContext) { url in browser = InAppBrowserDestination(validating: url) }
                 .id(message.id)
-        case .replyActions(_, let messageID, let text):
-            AskReplyActions(messageID: messageID, text: text)
+        case .replyActions:
+            EmptyView()
         case .question(let model):
             AskQuestionCard(model: model, store: store, briefChannelID: brief?.channelID ?? "")
         case .artifact(let artifact):

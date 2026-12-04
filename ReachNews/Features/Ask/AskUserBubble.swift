@@ -11,6 +11,7 @@ struct AskUserBubble: View {
     @AppTypography private var typography
 
     let text: String
+    var messageID: String? = nil
 
     var body: some View {
         HStack {
@@ -26,7 +27,8 @@ struct AskUserBubble: View {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .fill(env.appearance.accent)
                 )
-                .textSelection(.enabled)
+                .contentShape(Rectangle())
+                .contextMenu { AskReplyActions(messageID: messageID ?? "user-message", text: text) }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("ask-bubble-user")
         }

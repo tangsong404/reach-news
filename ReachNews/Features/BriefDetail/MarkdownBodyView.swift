@@ -361,15 +361,14 @@ enum MarkdownBlockBuilder {
             )
 
         case .paragraph:
-            return AnyView(
-                linkText(block)
-                    .font(typography.body(16))
-                    .lineSpacing(density == .chat ? 5 : 7)
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            )
+            let content = linkText(block)
+                .font(typography.body(16))
+                .lineSpacing(density == .chat ? 5 : 7)
+                .foregroundStyle(Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if density == .chat { return AnyView(content.textSelection(.disabled)) }
+            return AnyView(content.textSelection(.enabled))
         }
     }
 }
@@ -389,7 +388,7 @@ private struct ChatCodeBlockView: View {
             Text(text)
                 .font(.system(size: typography.scaledSize(13.5), design: .monospaced))
                 .foregroundStyle(Palette.ink)
-                .textSelection(.enabled)
+                .textSelection(.disabled)
                 .padding(Space.m)
                 .padding(.trailing, 28)
         }
