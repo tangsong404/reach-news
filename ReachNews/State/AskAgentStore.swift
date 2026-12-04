@@ -47,7 +47,8 @@ final class AskAgentStore {
         defer { if generation == scope { loading = false } }
         do {
             let bootstrap = try await api.bootstrap()
-            guard valid(scope), bootstrap.protocolVersion == 3, bootstrap.supported else { throw AskClientError.protocolMismatch }
+            guard valid(scope), !Task.isCancelled else { return }
+            guard bootstrap.protocolVersion == 3, bootstrap.supported else { throw AskClientError.protocolMismatch }
             guard accept(bootstrap.agent, state: bootstrap.state) else { return }
             available = true; errorKey = nil
             restricted = bootstrap.context == nil || bootstrap.agent.contextStatus == "restricted"

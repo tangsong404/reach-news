@@ -230,6 +230,27 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertFalse(h.store.loading)
     }
 
+    func testCancelledEntryIgnoresLateSuccessfulBootstrapWithoutStartingObservation() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        let bootstrap = try await h.api.base.bootstrap()
+        var response: CheckedContinuation<AskAgentBootstrap, Never>?
+        let started = expectation(description: "entry bootstrap held")
+        h.api.bootstrapHandler = {
+            await withCheckedContinuation { continuation in response = continuation; started.fulfill() }
+        }
+        let entering = Task { await h.store.activate() }
+        await fulfillment(of: [started], timeout: 2)
+        entering.cancel()
+        response?.resume(returning: bootstrap)
+        await entering.value
+        XCTAssertNil(h.store.agent)
+        XCTAssertNil(h.store.state)
+        XCTAssertNil(h.store.chat)
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertFalse(h.store.loading)
+        XCTAssertFalse(h.store.available)
+    }
+
     func testDelayedBootstrapPreservesNewerPromptWithTheSameStatusRevision() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
