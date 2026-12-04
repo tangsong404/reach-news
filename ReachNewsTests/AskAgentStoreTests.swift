@@ -233,6 +233,43 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertEqual(chat.messages.first?.text, "Initial sourced question")
     }
 
+    func testUnacceptedPendingMessageCannotBeReplayedIntoClearedContext() async throws {
+        let fixture = AskAgentUITestFixture()
+        var messagePosts = 0
+        let transport = StubTransport { request in
+            if request.url?.path == "/api/v1/ask/messages" && request.httpMethod == "POST" {
+                messagePosts += 1
+                throw URLError(.networkConnectionLost)
+            }
+            let (data, response) = try fixture.response(request)
+            return (response.statusCode, data)
+        }
+        let credentials = InMemoryCredentials(token: "synthetic-cross-context-pending")
+        let url = URL(string: "https://ui-fixture.invalid")!
+        let api = AskAgentAPIClient(baseURL: url, credentials: credentials, transport: transport)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("agent-old-pending-\(UUID().uuidString)")
+        let store = AskAgentStore(api: api, legacy: AskAPIClient(baseURL: url, credentials: credentials, transport: transport), stream: nil,
+                                  journal: AskPendingJournal(directory: root.appendingPathComponent("journal")), operationDirectory: root.appendingPathComponent("operations"))
+        defer { store.suspend() }
+        await activate(store)
+        let old = try XCTUnwrap(store.agent?.activeConversationId)
+        let chat = try XCTUnwrap(store.chat)
+        chat.draft = "Do not replay after clear"
+        await chat.send(sourceBriefID: "ui-fixture-brief")
+        XCTAssertEqual(chat.pending.count, 1)
+        _ = try await api.clear(requestID: "another-device-cleared", expectedConversationID: old)
+        await activate(store)
+        let current = try XCTUnwrap(store.chat)
+        XCTAssertNotEqual(current.conversation?.id, old)
+        let pending = try XCTUnwrap(current.pending.first)
+        XCTAssertEqual(pending.expectedConversationId, old)
+        await current.retry(pending)
+        XCTAssertEqual(messagePosts, 1, "A retry must never first-send an old context message into a new one")
+        XCTAssertEqual(current.errorKey, "agent.contextChanged")
+        current.discardLocalPending(pending)
+        XCTAssertTrue(current.pending.isEmpty)
+    }
+
     func testEachMessageFreezesItsExplicitSourceWithoutInheritingPreviousBrief() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
