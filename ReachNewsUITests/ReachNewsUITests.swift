@@ -473,15 +473,11 @@ final class ReachNewsUITests: XCTestCase {
         field.typeText("请结合本篇日报分析长期影响，并说明现有归档资料能够支持哪些结论、哪些问题仍然没有证据。\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(element("ask-assistant-ui-assistant-1", in: app).waitForExistence(timeout: 10))
-        let composer = element("ask-composer-field", in: app)
+        let composer = app.searchFields["ask-composer-field"]
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(composer.frame.height, 44)
-        let send = app.buttons["ask-composer-send"]
-        // The slot is send-only (no stop affordance anywhere in Ask):
-        // it exists from the start and enables once a send is possible.
-        XCTAssertTrue(send.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(send.frame.width, 44)
-        XCTAssertLessThanOrEqual(composer.frame.maxX, send.frame.minX)
+        XCTAssertGreaterThan(composer.frame.height, 0)
+        XCTAssertLessThanOrEqual(composer.frame.height, 60, "The real native field must not become the former giant multi-line capsule")
+        XCTAssertFalse(app.buttons["ask-composer-send"].exists)
         let header = element("ask-header", in: app)
         XCTAssertTrue(header.exists)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "ask-header").count, 1)
@@ -495,8 +491,8 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("ask-avatar-dark-accessibility")
         screenshot("private-ask-dark-accessibility-long-message")
         composer.tap()
-        composer.typeText("继续核对\n保留不同结论")
-        XCTAssertTrue(send.isEnabled)
+        composer.typeText("继续核对并保留不同结论")
+        XCTAssertTrue((composer.value as? String)?.contains("继续核对") == true)
         screenshot("private-ask-dark-accessibility-keyboard")
     }
 
@@ -561,9 +557,8 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("chat-assistant-multiple-bubbles")
         let composer = element("ask-composer-field", in: app)
         composer.tap()
-        composer.typeText("继续补充")
-        XCTAssertTrue(app.buttons["ask-composer-send"].isEnabled)
-        app.buttons["ask-composer-send"].tap()
+        composer.typeText("继续补充\n")
+        XCTAssertFalse(app.buttons["ask-composer-send"].exists)
         // A follow-up send starts a new execution: the animated dots
         // appear, and no stop control exists anywhere.
         XCTAssertTrue(element("ask-reply-dots", in: app).waitForExistence(timeout: 15))
@@ -664,8 +659,7 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 20))
         XCTAssertFalse(element("ask-context-chip", in: app).exists)
         let composer = element("ask-composer-field", in: app)
-        composer.tap(); composer.typeText("主智能体消息")
-        app.buttons["ask-composer-send"].tap()
+        composer.tap(); composer.typeText("主智能体消息\n")
         XCTAssertTrue(app.staticTexts["主智能体消息"].waitForExistence(timeout: 20))
         screenshot("agent-v3-root-tab")
         if app.keyboards.count > 0 {
@@ -687,25 +681,32 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("agent-v3-brief-source-shared-history")
     }
 
-    func testAgentManagementMenuAndPersonalPrompt() throws {
+    func testAgentFloatingIdentityNativeInputAndDeferredManagementEntry() throws {
         let app = launch()
         app.tabBars.buttons["可及"].tap()
-        let manage = app.buttons["agent-manage"]
-        XCTAssertTrue(manage.waitForExistence(timeout: 20))
-        manage.tap()
-        app.buttons["个人说明"].tap()
-        let prompt = element("agent-personal-prompt", in: app)
-        XCTAssertTrue(prompt.waitForExistence(timeout: 10))
-        prompt.tap(); prompt.typeText("请简洁回答")
-        screenshot("agent-v3-personal-instructions")
-        app.buttons["保存"].tap()
-        let promptDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: prompt)
-        XCTAssertEqual(XCTWaiter.wait(for: [promptDismissed], timeout: 15), .completed, "Saving must finish and dismiss the editor before opening another destination")
-        let managementReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: manage)
-        XCTAssertEqual(XCTWaiter.wait(for: [managementReady], timeout: 10), .completed)
-        manage.tap(); app.buttons["上下文存档"].tap()
-        XCTAssertTrue(app.navigationBars["上下文存档"].waitForExistence(timeout: 10))
-        screenshot("agent-v3-snapshot-list")
+        XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["agent-manage"].exists, "User deferred the replacement management entry")
+        XCTAssertEqual(app.navigationBars.count, 0, "The chat home has only the floating identity, not a top navigation bar")
+        let header = element("ask-header", in: app)
+        XCTAssertTrue(header.exists)
+        XCTAssertGreaterThan(header.frame.width, header.frame.height)
+        let avatar = element("ask-agent-avatar", in: app)
+        let name = element("ask-agent-name", in: app)
+        XCTAssertTrue(avatar.exists && name.exists)
+        XCTAssertLessThan(avatar.frame.maxX, name.frame.minX + 1)
+        XCTAssertEqual(avatar.frame.height, 44, accuracy: 1)
+        let field = app.searchFields["ask-composer-field"]
+        XCTAssertTrue(field.exists)
+        XCTAssertFalse(app.buttons["ask-composer-send"].exists)
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Native input must be above, not under, the system tab bar")
+        field.tap(); field.typeText("请帮我整理这个较长的问题，并保留需要后续核对的事实与线索。\n")
+        let user = element("ask-bubble-user", in: app)
+        XCTAssertTrue(user.waitForExistence(timeout: 20))
+        XCTAssertGreaterThanOrEqual(user.frame.minX, app.frame.minX + 48)
+        let assistant = element("ask-assistant-ui-assistant-1", in: app)
+        XCTAssertTrue(assistant.waitForExistence(timeout: 20))
+        XCTAssertLessThanOrEqual(assistant.frame.maxX, app.frame.maxX - 48)
+        screenshot("agent-ui-native-input-flat-header-bubble-gutters")
     }
 
     func testGroupedSettingsDarkScreenshots() throws {

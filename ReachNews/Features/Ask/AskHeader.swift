@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Floating header: the octopus avatar above, the robot name in a pill below.
+/// Compact floating identity: original 44pt octopus and name share one line.
 /// (User decision Q2: the vertical layout follows lowu's own identity
 /// display — circular avatar on top, name in a pill below — not the spec's
 /// horizontal capsule.)
@@ -17,7 +17,7 @@ struct AskHeader: View {
     @AppTypography private var typography
 
     var body: some View {
-        VStack(spacing: 6) {
+        HStack(spacing: 8) {
             AskAgentAvatar(size: 44)
                 .accessibilityHidden(true)
             Text(L10n.string("ask.agent.name", locale: locale))
@@ -26,14 +26,14 @@ struct AskHeader: View {
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 0)
+                .padding(.vertical, 0)
                 .accessibilityIdentifier("ask-agent-name")
                 .accessibilityAddTraits(.isHeader)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .glassEffect(.regular, in: Capsule())
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-header")

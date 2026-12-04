@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// The composer: one capsule holding the text field and a send-only slot.
+/// Uses the very same UISearchBar component as the brief detail question field.
 ///
 /// There is no stop affordance anywhere in the Ask UI (user decision,
 /// round 2 — this reverses Q4's "stop + send both"). Leaving the page
@@ -83,41 +83,17 @@ struct AskComposerBar: View {
     }
 
     private var capsule: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            if store.attachmentsEnabled {
-                plusMenu
-            }
-            ZStack(alignment: .topLeading) {
-                if store.draft.isEmpty {
-                    Text(L10n.string(placeholderKey, locale: locale))
-                        .font(typography.body(16))
-                        .foregroundStyle(Palette.inkTertiary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 10)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-                AskComposerTextView(
-                    text: $store.draft,
-                    placeholder: L10n.string(placeholderKey, locale: locale),
-                    fontSize: typography.scaledSize(16)
-                )
-                .accessibilityIdentifier("ask-composer-field")
-            }
-
-            slot
+        HStack(spacing: 0) {
+            if store.attachmentsEnabled { plusMenu }
+            NativeSearchField(
+                text: $store.draft,
+                placeholder: L10n.string(placeholderKey, locale: locale),
+                identifier: "ask-composer-field",
+                sendsQuestion: true,
+                onSubmit: sendQuestion
+            )
         }
-        .padding(.leading, 6)
-        .padding(.trailing, 6)
-        .padding(.vertical, 6)
-        // Native search-field chrome, like BriefDetailView's bottom input
-        // (NativeSearchField): a system fill, no custom stroke, shadow or
-        // glass. The send button keeps its accent circle.
-        .background {
-            Capsule()
-                .fill(Color(uiColor: .systemFill))
-        }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Space.s)
     }
 
     /// The plus button: Photos only — no camera, no files (user decisions
@@ -145,32 +121,13 @@ struct AskComposerBar: View {
         .accessibilityIdentifier("ask-composer-add")
     }
 
-    /// The slot is send-only: no stop button, no stop state. Disabled
-    /// while the draft cannot be sent.
-    private var slot: some View {
-        Button {
-            HapticManager.shared.play(.light)
-            Task {
-                if store.isAgentContext { await store.send(sourceBriefID: contextChipRemoved ? nil : sourceBriefID) }
-                else { await store.send() }
-            }
-        } label: {
-            Image(systemName: "arrow.up")
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .background(
-                    store.canSend ? env.appearance.accent : Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
-                    in: Circle()
-                )
-                .foregroundStyle(
-                    store.canSend
-                        ? env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme)
-                        : Palette.inkTertiary
-                )
+    private func sendQuestion() {
+        guard store.canSend else { return }
+        HapticManager.shared.play(.light)
+        let source = contextChipRemoved ? nil : sourceBriefID
+        Task {
+            if store.isAgentContext { await store.send(sourceBriefID: source) }
+            else { await store.send() }
         }
-        .buttonStyle(.plain)
-        .disabled(!store.canSend)
-        .accessibilityLabel(L10n.string("ask.composer.send", locale: locale))
-        .accessibilityIdentifier("ask-composer-send")
     }
 }

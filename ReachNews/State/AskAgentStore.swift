@@ -88,14 +88,39 @@ final class AskAgentStore {
         acceptState(incomingState)
         return true
     }
-    private func acceptState(_ incoming: AskAgentState) {
+    @discardableResult
+    private func acceptState(_ incoming: AskAgentState) -> Bool {
         guard let agent, incoming.agentId == agent.id,
               incoming.epoch == agent.id + ":" + String(agent.contextGeneration),
-              state == nil || incoming.revision >= state!.revision else { return }
+              state == nil || incoming.revision >= state!.revision else { return false }
         state = incoming
         if incoming.phase == "restricted" || incoming.lastError == "access_revoked" {
             restricted = true; chat?.invalidateActiveContext(); chat = nil
         }
+        return true
+    }
+
+    /// The same strict public DTO boundary applies to SSE and JSON polling.
+    /// Reject a bad frame before touching state or its independent replay cursor.
+    @discardableResult
+    func consumeStatusFrame(_ frame: AskStreamFrame) async throws -> Bool {
+        guard checkIdentity(), available else { return false }
+        guard frame.event == "agent.status" else { throw AskClientError.protocolMismatch }
+        try AskV3Wire.validate(frame.data, kind: "statusEvent")
+        let event = try JSONDecoder().decode(AskAgentStatusEvent.self, from: frame.data)
+        guard frame.id == String(event.id) else { throw AskClientError.protocolMismatch }
+        guard event.id > agentEventID, event.payload.agentId == agent?.id,
+              state == nil || event.payload.revision >= state!.revision else { return false }
+        let scope = generation
+        if event.payload.epoch != state?.epoch {
+            // Only bootstrap can establish a changed active pointer/generation.
+            // An event alone must never activate another context.
+            await activate()
+        }
+        guard valid(scope), event.payload.epoch == state?.epoch,
+              acceptState(event.payload) else { return false }
+        agentEventID = max(agentEventID, event.id)
+        return true
     }
 
     func refreshState() async {
@@ -118,11 +143,7 @@ final class AskAgentStore {
                     if let stream = self.stream {
                         for try await frame in stream.frames(for: try self.api.statusEventRequest(after: self.agentEventID)) {
                             guard !Task.isCancelled, self.valid(scope) else { return }
-                            if let event = try? JSONDecoder().decode(AskAgentStatusEvent.self, from: frame.data) {
-                                if event.payload.epoch != self.state?.epoch { await self.activate() }
-                                else { self.acceptState(event.payload) }
-                                if event.payload.epoch == self.state?.epoch { self.agentEventID = max(self.agentEventID, event.id) }
-                            }
+                            try await self.consumeStatusFrame(frame)
                         }
                     } else {
                         let page = try await self.api.statusEvents(after: self.agentEventID)
@@ -236,10 +257,19 @@ final class AskAgentStore {
             await activate() // Current pointer wins, never a historical receipt.conversation.
         } catch {
             guard valid(scope) else { return }
-            errorKey = key(error)
+            let failureKey = key(error)
+            errorKey = failureKey
             if let failure = error as? AskClientError, case .server(let code) = failure,
                ["context_busy", "context_changed", "invalid_snapshot_input", "snapshot_integrity_failed", "source_access_revoked"].contains(code) {
                 operation = nil; try? persistOperation()
+                if code == "context_changed" {
+                    // The server definitively rejected the old pointer. Refresh the
+                    // current owner/context before another explicit user decision;
+                    // never silently issue a new mutation or change the original key.
+                    await activate()
+                    guard valid(scope) else { return }
+                    errorKey = failureKey
+                }
             }
         }
     }

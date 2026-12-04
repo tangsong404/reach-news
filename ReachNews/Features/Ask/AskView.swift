@@ -52,6 +52,7 @@ struct AskView: View {
         .dismissKeyboardOnBackgroundTap()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
         .toolbar(isRootAgent ? .visible : .hidden, for: .tabBar)
         .task {
             guard !activated else { return }

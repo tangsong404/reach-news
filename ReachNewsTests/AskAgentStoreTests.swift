@@ -322,6 +322,113 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertFalse(chat.contextWriteLocked)
     }
 
+    func testAgentStatusFramesUseStrictWireGateBeforeChangingStateOrCursor() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let baseline = try XCTUnwrap(h.store.state)
+        let event = AskAgentStatusEvent(id: 701, type: "agent.status", payload: state(baseline, revision: baseline.revision + 1, phase: "running"), createdAt: "2026-12-04T00:00:00.000Z")
+        let encoded = try JSONEncoder().encode(event)
+        let original = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        let mutations: [(String, ([String: Any]) -> [String: Any])] = [
+            ("wrong event type", { value in var copy = value; copy["type"] = "message.created"; return copy }),
+            ("missing required nullable", { value in
+                var copy = value; var payload = copy["payload"] as! [String: Any]
+                payload.removeValue(forKey: "waitingRequestId"); copy["payload"] = payload; return copy
+            }),
+            ("invented state timestamp", { value in
+                var copy = value; var payload = copy["payload"] as! [String: Any]
+                payload["timestamp"] = "2026-12-04T00:00:00.000Z"; copy["payload"] = payload; return copy
+            }),
+            ("boolean revision", { value in
+                var copy = value; var payload = copy["payload"] as! [String: Any]
+                payload["revision"] = true; copy["payload"] = payload; return copy
+            }),
+            ("boolean queue count", { value in
+                var copy = value; var payload = copy["payload"] as! [String: Any]
+                payload["queueCount"] = false; copy["payload"] = payload; return copy
+            })
+        ]
+        for (label, mutation) in mutations {
+            let frame = AskStreamFrame(id: "701", event: "agent.status", data: try JSONSerialization.data(withJSONObject: mutation(original)))
+            do {
+                _ = try await h.store.consumeStatusFrame(frame)
+                XCTFail("Must reject \(label)")
+            } catch { XCTAssertEqual(error as? AskClientError, .protocolMismatch, label) }
+            XCTAssertEqual(h.store.state, baseline, label)
+            XCTAssertEqual(h.store.agentEventID, 0, label)
+        }
+        let mismatchedHeader = AskStreamFrame(id: "702", event: "agent.status", data: encoded)
+        do {
+            _ = try await h.store.consumeStatusFrame(mismatchedHeader)
+            XCTFail("SSE ID must match its persistent envelope")
+        } catch { XCTAssertEqual(error as? AskClientError, .protocolMismatch) }
+        XCTAssertEqual(h.store.state, baseline)
+        XCTAssertEqual(h.store.agentEventID, 0)
+    }
+
+    func testOnlyCurrentAgentEpochAndRevisionCanAdvanceStatusCursor() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let initial = try XCTUnwrap(h.store.state)
+        let current = state(initial, revision: initial.revision + 2, phase: "running")
+        func frame(id: Int, payload: AskAgentState) throws -> AskStreamFrame {
+            let event = AskAgentStatusEvent(id: id, type: "agent.status", payload: payload, createdAt: "2026-12-04T00:00:00.000Z")
+            return AskStreamFrame(id: String(id), event: "agent.status", data: try JSONEncoder().encode(event))
+        }
+        let consumed = try await h.store.consumeStatusFrame(frame(id: 801, payload: current))
+        XCTAssertTrue(consumed)
+        XCTAssertEqual(h.store.state, current)
+        XCTAssertEqual(h.store.agentEventID, 801)
+        let stale = try await h.store.consumeStatusFrame(frame(id: 802, payload: state(initial, revision: initial.revision, phase: "queued")))
+        XCTAssertFalse(stale)
+        let foreign = AskAgentState(agentId: "another-owner-agent", conversationId: initial.conversationId,
+                                    epoch: initial.epoch, revision: current.revision + 1, phase: "idle", queueCount: 0,
+                                    activeExecutionId: nil, waitingRequestId: nil, runningActivity: nil)
+        let foreignConsumed = try await h.store.consumeStatusFrame(frame(id: 803, payload: foreign))
+        XCTAssertFalse(foreignConsumed)
+        let differentEpoch = try await h.store.consumeStatusFrame(frame(id: 804, payload: state(initial, revision: current.revision + 1, epoch: initial.agentId + ":999")))
+        XCTAssertFalse(differentEpoch)
+        XCTAssertEqual(h.store.state, current)
+        XCTAssertEqual(h.store.agentEventID, 801, "Rejected or stale state cannot consume another cursor position")
+    }
+
+    func testContextChangedRefreshesCurrentPointerButPreservesErrorUntilExplicitNewDecision() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let original = try XCTUnwrap(h.store.agent)
+        let switched = try await h.api.base.clear(requestID: "another-device-switch", expectedConversationID: original.activeConversationId)
+        await h.store.perform("save", name: "Review after remote switch")
+        h.store.suspend()
+        XCTAssertEqual(h.store.errorKey, "agent.contextChanged")
+        XCTAssertEqual(h.store.agent?.activeConversationId, switched.agent.activeConversationId)
+        XCTAssertEqual(h.store.chat?.conversation?.id, switched.agent.activeConversationId)
+        let firstSaves = h.transport.recorded.filter { $0.method == "POST" && $0.url.path == "/api/v1/ask/snapshots" }
+        XCTAssertEqual(firstSaves.count, 1, "Refreshing a changed context must not automatically reissue the mutation")
+        let firstBody = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(firstSaves.first?.body)) as? [String: Any])
+        XCTAssertEqual(firstBody["expectedConversationId"] as? String, original.activeConversationId)
+
+        await h.store.perform("save", name: "New explicit reviewed decision")
+        h.store.suspend()
+        XCTAssertNil(h.store.errorKey)
+        let saves = h.transport.recorded.filter { $0.method == "POST" && $0.url.path == "/api/v1/ask/snapshots" }
+        XCTAssertEqual(saves.count, 2)
+        let secondBody = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(saves.last?.body)) as? [String: Any])
+        XCTAssertEqual(secondBody["expectedConversationId"] as? String, switched.agent.activeConversationId)
+        XCTAssertNotEqual(secondBody["requestId"] as? String, firstBody["requestId"] as? String)
+    }
+
+    func testSourceRevocationIsNotTreatedAsContextChangedOrFollowedByPrivateRefresh() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let initialReads = h.transport.recorded.filter { $0.method == "GET" }.count
+        h.api.saveFailure = .server("source_access_revoked")
+        await h.store.perform("save", name: "Restricted write")
+        h.store.suspend()
+        XCTAssertEqual(h.store.errorKey, "agent.restricted")
+        XCTAssertEqual(h.transport.recorded.filter { $0.method == "GET" }.count, initialReads,
+                       "A source ACL rejection must not trigger a retry reading the private context")
+    }
+
     func testRevisionAndEpochCannotRegressAndLateIdentityResponseCannotRefillState() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
@@ -372,6 +479,7 @@ private final class ControlledAgentAPI: AskAgentServing {
     var stateOverride: AskAgentState?
     var stateHandler: (() async -> AskAgentState)?
     var saveOverride: AskSaveReceipt?
+    var saveFailure: AskClientError?
     var saveHandler: (() async -> AskSaveReceipt)?
     init(_ base: AskAgentAPIClient) { self.base = base }
     func bootstrap() async throws -> AskAgentBootstrap {
@@ -393,6 +501,7 @@ private final class ControlledAgentAPI: AskAgentServing {
     func archiveDetail(id: String) async throws -> AskContextArchiveDetail { try await base.archiveDetail(id: id) }
     func save(name: String, requestID: String, expectedConversationID: String) async throws -> AskSaveReceipt {
         if let saveHandler { return await saveHandler() }
+        if let saveFailure { throw saveFailure }
         if let saveOverride { return saveOverride }
         return try await base.save(name: name, requestID: requestID, expectedConversationID: expectedConversationID)
     }

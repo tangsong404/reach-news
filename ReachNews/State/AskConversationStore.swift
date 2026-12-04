@@ -91,7 +91,7 @@ final class AskConversationStore {
     deinit { observingTask?.cancel() }
 
     var canSend: Bool {
-        !contextWriteLocked && !inaccessible && conversation != nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        conversation?.kind != "brief" && !contextWriteLocked && !inaccessible && conversation != nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && draft.utf16.count <= 20_000
             && !pending.contains { $0.text == draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
@@ -101,7 +101,7 @@ final class AskConversationStore {
         guard let current = proposals.first(where: { $0.id == proposal.id }),
               current == proposal else { return false }
         let operations: Set<String> = ["channel.create", "channel.edit", "channel.delete", "channel.subscribe", "channel.unsubscribe", "follow.create", "follow.cancel"]
-        guard supportsApprovalV2, proposal.isV2, proposal.summary?.isEmpty == false,
+        guard conversation?.kind != "brief", supportsApprovalV2, proposal.isV2, proposal.summary?.isEmpty == false,
               proposal.actionable(at: date), !inaccessible, operations.contains(proposal.operation),
               let execution = executions.first(where: { $0.id == proposal.executionId }) else { return false }
         return proposal.actionStatus == "not_started" && proposal.decision == nil
@@ -596,10 +596,8 @@ final class AskConversationStore {
                         for try await frame in stream.frames(for: request) {
                             guard !Task.isCancelled, self.observationEpoch == epoch, self.valid(scope), !self.inaccessible else { break }
                             self.isConnected = true
-                            if frame.event == "access.revoked" { self.revoke(); return }
-                            if let event = try? JSONDecoder().decode(AskEvent.self, from: frame.data) {
-                                await self.apply(event, scope: scope)
-                            }
+                            try await self.consumeConversationFrame(frame)
+                            if self.inaccessible { return }
                         }
                         failures = 0
                     } catch {
@@ -617,6 +615,19 @@ final class AskConversationStore {
                 try? await Task.sleep(nanoseconds: UInt64(min(15, max(2, failures * 2))) * 1_000_000_000)
             }
         }
+    }
+
+    /// Both live v3 streams use the same strict public DTO gate as HTTP.
+    /// A malformed event never reaches the reducer or advances its cursor.
+    func consumeConversationFrame(_ frame: AskStreamFrame) async throws {
+        guard checkIdentity(), !inaccessible, conversation != nil else { return }
+        if frame.event == "access.revoked" {
+            if isAgentContext { try AskV3Wire.validate(frame.data, kind: "AccessRevoked") }
+            revoke(); return
+        }
+        if isAgentContext { try AskV3Wire.validate(frame.data, kind: "Event") }
+        let event = try JSONDecoder().decode(AskEvent.self, from: frame.data)
+        await apply(event, scope: generation)
     }
 
     private func apply(_ event: AskEvent, scope: UUID) async {

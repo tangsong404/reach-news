@@ -14,7 +14,7 @@ struct AskUserBubble: View {
 
     var body: some View {
         HStack {
-            Spacer(minLength: 32)
+            Spacer(minLength: 48)
             Text(text)
                 .font(typography.body(16))
                 .foregroundStyle(env.appearance.onAccent(for: env.appearance.tint, scheme: colorScheme))
@@ -27,10 +27,10 @@ struct AskUserBubble: View {
                         .fill(env.appearance.accent)
                 )
                 .textSelection(.enabled)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("ask-bubble-user")
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
-        .accessibilityIdentifier("ask-bubble-user")
-        .accessibilityElement(children: .combine)
     }
 }
 

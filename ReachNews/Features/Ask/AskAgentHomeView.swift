@@ -43,24 +43,9 @@ struct AskAgentHomeView: View {
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button(L10n.string("agent.personalPrompt", locale: locale)) { managementDestination = .prompt }
-                    Button(L10n.string("agent.snapshots", locale: locale)) { managementDestination = .snapshots }
-                    Divider()
-                    Button(L10n.string("agent.save", locale: locale)) { confirmAction = "save" }
-                        .disabled(!agentStore.canManage || agentStore.restricted)
-                    Button(L10n.string("agent.archive", locale: locale)) { confirmAction = "archive" }
-                        .disabled(!agentStore.canManage || agentStore.restricted)
-                    Button(L10n.string("agent.clear", locale: locale), role: .destructive) { confirmAction = "clear" }
-                        .disabled(!agentStore.canManage)
-                } label: { Image(systemName: "ellipsis.circle") }
-                .disabled(!agentStore.available)
-                .accessibilityLabel(L10n.string("agent.manage", locale: locale))
-                .accessibilityIdentifier("agent-manage")
-            }
-        }
+        // User deferred the management entry. Keep its pages/API without
+        // exposing a replacement button or identity-block action this round.
+        .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
             if let key = agentStore.errorKey, agentStore.available {
                 Text(L10n.string(key, locale: locale)).font(.footnote).foregroundStyle(Palette.failedForeground).padding(8)
