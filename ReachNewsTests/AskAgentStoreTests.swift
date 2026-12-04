@@ -49,6 +49,24 @@ final class AskAgentStoreTests: XCTestCase {
                       activeExecutionId: nil, waitingRequestId: nil, runningActivity: nil)
     }
 
+    private func statusFrame(id: Int, payload: AskAgentState) throws -> AskStreamFrame {
+        var state: [String: Any] = [
+            "agentId": payload.agentId,
+            "conversationId": payload.conversationId as Any? ?? NSNull(),
+            "epoch": payload.epoch, "revision": payload.revision, "phase": payload.phase,
+            "queueCount": payload.queueCount,
+            "activeExecutionId": payload.activeExecutionId as Any? ?? NSNull(),
+            "waitingRequestId": payload.waitingRequestId as Any? ?? NSNull(),
+            "runningActivity": NSNull()
+        ]
+        if let activity = payload.runningActivity {
+            state["runningActivity"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(activity))
+        }
+        if let lastError = payload.lastError { state["lastError"] = lastError }
+        let event: [String: Any] = ["id": id, "type": "agent.status", "payload": state, "createdAt": "2026-12-04T00:00:00.000Z"]
+        return AskStreamFrame(id: String(id), event: "agent.status", data: try JSONSerialization.data(withJSONObject: event))
+    }
+
     func testBootstrapAndSaveShareAgentWithoutSourceRootOrContextReplacement() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
@@ -326,8 +344,8 @@ final class AskAgentStoreTests: XCTestCase {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
         let baseline = try XCTUnwrap(h.store.state)
-        let event = AskAgentStatusEvent(id: 701, type: "agent.status", payload: state(baseline, revision: baseline.revision + 1, phase: "running"), createdAt: "2026-12-04T00:00:00.000Z")
-        let encoded = try JSONEncoder().encode(event)
+        let encoded = try statusFrame(id: 701, payload: state(baseline, revision: baseline.revision + 1, phase: "running")).data
+        XCTAssertNoThrow(try AskV3Wire.validate(encoded, kind: "statusEvent"))
         let original = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         let mutations: [(String, ([String: Any]) -> [String: Any])] = [
             ("wrong event type", { value in var copy = value; copy["type"] = "message.created"; return copy }),
@@ -372,8 +390,7 @@ final class AskAgentStoreTests: XCTestCase {
         let initial = try XCTUnwrap(h.store.state)
         let current = state(initial, revision: initial.revision + 2, phase: "running")
         func frame(id: Int, payload: AskAgentState) throws -> AskStreamFrame {
-            let event = AskAgentStatusEvent(id: id, type: "agent.status", payload: payload, createdAt: "2026-12-04T00:00:00.000Z")
-            return AskStreamFrame(id: String(id), event: "agent.status", data: try JSONEncoder().encode(event))
+            try statusFrame(id: id, payload: payload)
         }
         let consumed = try await h.store.consumeStatusFrame(frame(id: 801, payload: current))
         XCTAssertTrue(consumed)
