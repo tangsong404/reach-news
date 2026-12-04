@@ -18,7 +18,7 @@ final class AskAgentStore {
     private(set) var agentEventID = 0
     private var identity: String?
     private var generation = UUID()
-    private var observing: Task<Void, Never>?
+    @ObservationIgnored private var observing: Task<Void, Never>?
     private let api: AskAgentServing
     private let legacy: AskServing
     private let journal: AskPendingJournal
@@ -111,7 +111,7 @@ final class AskAgentStore {
             while let self, !Task.isCancelled, self.valid(scope) {
                 do {
                     if let stream = self.stream {
-                        for try await frame in stream.frames(for: self.api.statusEventRequest(after: self.agentEventID)) {
+                        for try await frame in stream.frames(for: try self.api.statusEventRequest(after: self.agentEventID)) {
                             guard !Task.isCancelled, self.valid(scope) else { return }
                             if let event = try? JSONDecoder().decode(AskAgentStatusEvent.self, from: frame.data) {
                                 if event.payload.epoch != self.state?.epoch { await self.activate() }

@@ -1,0 +1,291 @@
+import XCTest
+@testable import ReachNews
+
+/// Uses the real Store and API clients against a private, in-memory v3 server.
+/// The protocol decorator only controls delayed/stale responses, never Store internals.
+@MainActor
+final class AskAgentStoreTests: XCTestCase {
+    private struct Harness {
+        let store: AskAgentStore
+        let api: ControlledAgentAPI
+        let transport: StubTransport
+    }
+
+    private func harness(phase: String? = nil) -> Harness {
+        let fixture = AskAgentUITestFixture(phase: phase)
+        let transport = StubTransport { request in
+            let (data, response) = try fixture.response(request)
+            return (response.statusCode, data)
+        }
+        // Synthetic in-memory credentials only; no Keychain or external transport.
+        let credentials = InMemoryCredentials(token: "agent-store-synthetic")
+        let url = URL(string: "https://ui-fixture.invalid")!
+        let api = ControlledAgentAPI(AskAgentAPIClient(baseURL: url, credentials: credentials, transport: transport))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ask-agent-store-tests-\(UUID().uuidString)", isDirectory: true)
+        let store = AskAgentStore(api: api,
+                                  legacy: AskAPIClient(baseURL: url, credentials: credentials, transport: transport),
+                                  stream: nil,
+                                  journal: AskPendingJournal(directory: root.appendingPathComponent("journal")),
+                                  operationDirectory: root.appendingPathComponent("operations"))
+        addTeardownBlock {
+            // root is an exact per-test UUID child, never a shared application directory.
+            guard root.deletingLastPathComponent().standardizedFileURL == FileManager.default.temporaryDirectory.standardizedFileURL,
+                  root.lastPathComponent.hasPrefix("ask-agent-store-tests-") else { return }
+            if FileManager.default.fileExists(atPath: root.path) { try FileManager.default.removeItem(at: root) }
+        }
+        return Harness(store: store, api: api, transport: transport)
+    }
+
+    private func activate(_ store: AskAgentStore) async {
+        await store.activate()
+        // stream:nil starts polling too. Stop it after every activation/operation,
+        // in addition to each test's defer, so races are explicitly controlled.
+        store.suspend()
+    }
+
+    private func state(_ original: AskAgentState, revision: Int, epoch: String? = nil, phase: String = "idle") -> AskAgentState {
+        AskAgentState(agentId: original.agentId, conversationId: original.conversationId,
+                      epoch: epoch ?? original.epoch, revision: revision, phase: phase, queueCount: 0,
+                      activeExecutionId: nil, waitingRequestId: nil, runningActivity: nil)
+    }
+
+    func testBootstrapAndSaveShareAgentWithoutSourceRootOrContextReplacement() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        XCTAssertTrue(h.store.available)
+        XCTAssertFalse(h.store.restricted)
+        let agent = try XCTUnwrap(h.store.agent)
+        let chat = try XCTUnwrap(h.store.chat)
+        XCTAssertEqual(chat.conversation?.kind, "agent")
+        XCTAssertNil(chat.conversation?.briefId)
+
+        await h.store.perform("save", name: "Saved without switching")
+        h.store.suspend()
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertEqual(h.store.agent?.id, agent.id)
+        XCTAssertEqual(h.store.agent?.activeConversationId, agent.activeConversationId)
+        XCTAssertEqual(h.store.agent?.contextGeneration, agent.contextGeneration)
+        XCTAssertTrue(h.store.chat === chat)
+        await h.store.loadArchives(reset: true)
+        XCTAssertEqual(h.store.archives.map(\.name), ["Saved without switching"])
+        XCTAssertTrue(h.transport.recorded.allSatisfy { !$0.url.path.contains("/briefs/") })
+        let request = try XCTUnwrap(h.transport.recorded.first { $0.method == "POST" })
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: Any])
+        XCTAssertEqual(body["expectedConversationId"] as? String, agent.activeConversationId)
+        XCTAssertNil(body["sourceBriefId"])
+        XCTAssertNil(body["sourceRoot"])
+    }
+
+    func testClearReplacesContextButKeepsAgentAndPrompt() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        try await h.store.updatePrompt("Persistent personal instructions", expectedVersion: 1)
+        let before = try XCTUnwrap(h.store.agent)
+        let oldChat = try XCTUnwrap(h.store.chat)
+        oldChat.draft = "Unsaved old context draft"
+        await h.store.perform("clear")
+        h.store.suspend()
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertEqual(h.store.agent?.id, before.id)
+        XCTAssertEqual(h.store.agent?.userPrompt, before.userPrompt)
+        XCTAssertEqual(h.store.agent?.promptVersion, before.promptVersion)
+        XCTAssertEqual(h.store.agent?.contextGeneration, before.contextGeneration + 1)
+        XCTAssertNotEqual(h.store.agent?.activeConversationId, before.activeConversationId)
+        XCTAssertFalse(h.store.chat === oldChat)
+        XCTAssertEqual(h.store.chat?.draft, "")
+        XCTAssertTrue(h.store.chat?.messages.isEmpty == true)
+    }
+
+    func testArchiveAndRestoreCopyMaterialsIntoNewContextWithoutMutatingArchive() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let chat = try XCTUnwrap(h.store.chat)
+        chat.draft = "A fictional archived question"
+        await chat.send()
+        await activate(h.store) // Default fixture completes its canned reply on the next read.
+        XCTAssertFalse(h.store.busy)
+        let originalTexts = try XCTUnwrap(h.store.chat).messages.map(\.text)
+        XCTAssertFalse(originalTexts.isEmpty)
+        let originalID = h.store.agent?.activeConversationId
+        await h.store.perform("archive", name: "Read only materials")
+        h.store.suspend()
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertNotEqual(h.store.agent?.activeConversationId, originalID)
+        XCTAssertTrue(h.store.chat?.messages.isEmpty == true)
+        await h.store.loadArchives(reset: true)
+        let snapshot = try XCTUnwrap(h.store.archives.first)
+        let frozen = try await h.store.archiveDetail(snapshot.id)
+        XCTAssertTrue(frozen.readOnly)
+        XCTAssertEqual(frozen.messages.map(\.text), originalTexts)
+        let emptyContext = h.store.agent?.activeConversationId
+        await h.store.perform("restore", snapshotID: snapshot.id)
+        h.store.suspend()
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertNotEqual(h.store.agent?.activeConversationId, emptyContext)
+        XCTAssertNotEqual(h.store.agent?.activeConversationId, originalID)
+        XCTAssertEqual(h.store.chat?.messages.map(\.text), originalTexts)
+        let unchanged = try await h.store.archiveDetail(snapshot.id)
+        XCTAssertEqual(unchanged.messages, frozen.messages)
+        XCTAssertEqual(unchanged.eventHighWater, frozen.eventHighWater)
+        XCTAssertTrue(h.store.chat?.executions.isEmpty == true, "Restore copies text, not live execution leases")
+    }
+
+    func testRestrictedContextRejectsSaveArchiveRestoreButAllowsClearRecovery() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        let initial = try await h.api.base.bootstrap()
+        h.api.bootstrapOverride = AskAgentBootstrap(protocolVersion: initial.protocolVersion,
+                                                  capabilities: initial.capabilities, agent: initial.agent,
+                                                  state: initial.state, context: nil)
+        await activate(h.store)
+        XCTAssertTrue(h.store.restricted)
+        XCTAssertNil(h.store.chat)
+        XCTAssertTrue(h.store.canManage)
+        for action in ["save", "archive", "restore"] {
+            await h.store.perform(action, snapshotID: action == "restore" ? "snapshot-not-read" : nil)
+            XCTAssertEqual(h.store.errorKey, "agent.restricted")
+        }
+        XCTAssertTrue(h.transport.recorded.allSatisfy { $0.method != "POST" })
+        h.api.bootstrapOverride = nil
+        await h.store.perform("clear")
+        h.store.suspend()
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertFalse(h.store.restricted)
+        XCTAssertNotNil(h.store.chat)
+        XCTAssertEqual(h.store.agent?.contextGeneration, initial.agent.contextGeneration + 1)
+    }
+
+    func testBusyContextManagementNeverImplicitlyCancelsOrDecides() async throws {
+        let h = harness(phase: "chat"); defer { h.store.suspend() }
+        await activate(h.store)
+        let chat = try XCTUnwrap(h.store.chat)
+        chat.draft = "Fictional pending approval"
+        await chat.send()
+        await activate(h.store)
+        XCTAssertTrue(h.store.busy)
+        XCTAssertFalse(h.store.canManage)
+        let contextID = h.store.agent?.activeConversationId
+        let postCount = h.transport.recorded.filter { $0.method == "POST" }.count
+        for action in ["save", "clear", "archive", "restore"] {
+            await h.store.perform(action, snapshotID: action == "restore" ? "snapshot-not-read" : nil)
+        }
+        XCTAssertEqual(h.store.agent?.activeConversationId, contextID)
+        XCTAssertEqual(h.transport.recorded.filter { $0.method == "POST" }.count, postCount)
+        XCTAssertFalse(h.transport.recorded.contains { $0.url.path.hasSuffix("/cancel") || $0.url.path.hasSuffix("/decision") })
+        XCTAssertEqual(h.store.state?.phase, "waiting_approval")
+    }
+
+    func testPromptConflictThrowsAndRefreshesLatestAgentWithoutLosingLocalDraft() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let chat = try XCTUnwrap(h.store.chat)
+        chat.draft = "Keep local unsent question"
+        let localPrompt = "My unsaved editor text" // Owned by the editor, not the Store.
+        let latest = try await h.api.base.updatePrompt(prompt: "Concurrent remote edit", expectedVersion: 1)
+        do {
+            try await h.store.updatePrompt(localPrompt, expectedVersion: 1)
+            XCTFail("A stale prompt version must not silently overwrite the server")
+        } catch {
+            XCTAssertEqual(error as? AskClientError, .server("prompt_version_conflict"))
+        }
+        XCTAssertEqual(h.store.agent, latest)
+        // A rejected save is thrown back to the editor; the Store does not own or
+        // replace its prompt buffer. The Store-owned chat draft must also survive.
+        XCTAssertEqual(chat.draft, "Keep local unsent question")
+        XCTAssertTrue(h.store.chat === chat)
+    }
+
+    func testHistoricalReceiptCannotSwitchCurrentContextBack() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let oldAgent = try XCTUnwrap(h.store.agent)
+        let oldReceipt = try await h.api.base.save(name: "Historical", requestID: "historical-save", expectedConversationID: oldAgent.activeConversationId)
+        _ = try await h.api.base.clear(requestID: "remote-clear", expectedConversationID: oldAgent.activeConversationId)
+        await activate(h.store)
+        let current = try XCTUnwrap(h.store.agent)
+        let chat = try XCTUnwrap(h.store.chat)
+        h.api.saveOverride = oldReceipt
+        await h.store.perform("save", name: "Historical")
+        h.store.suspend()
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertEqual(h.store.agent, current)
+        XCTAssertEqual(h.store.state?.epoch, current.id + ":" + String(current.contextGeneration))
+        XCTAssertTrue(h.store.chat === chat)
+        XCTAssertNotEqual(h.store.chat?.conversation?.id, oldReceipt.conversation.id)
+    }
+
+    func testRevisionAndEpochCannotRegressAndLateIdentityResponseCannotRefillState() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let initial = try XCTUnwrap(h.store.state)
+        h.api.stateOverride = state(initial, revision: initial.revision + 10)
+        await h.store.refreshState()
+        XCTAssertEqual(h.store.state?.revision, initial.revision + 10)
+        h.api.stateOverride = state(initial, revision: initial.revision, phase: "running")
+        await h.store.refreshState()
+        XCTAssertEqual(h.store.state?.revision, initial.revision + 10)
+        XCTAssertFalse(h.store.busy)
+        h.api.stateOverride = state(initial, revision: initial.revision + 100, epoch: "another-agent:99", phase: "running")
+        await h.store.refreshState()
+        h.store.suspend()
+        XCTAssertEqual(h.store.state?.epoch, initial.epoch)
+        XCTAssertEqual(h.store.state?.revision, initial.revision + 10)
+
+        // A continuation is an explicit deterministic gate; no sleeps or timing assumptions.
+        var response: CheckedContinuation<AskAgentState, Never>?
+        let started = expectation(description: "state request is suspended")
+        h.api.stateHandler = {
+            await withCheckedContinuation { continuation in
+                response = continuation
+                started.fulfill()
+            }
+        }
+        let pending = Task { await h.store.refreshState() }
+        await fulfillment(of: [started], timeout: 2)
+        h.api.identityOverride = "different-synthetic-owner"
+        h.store.validateIdentity()
+        XCTAssertNil(h.store.agent)
+        XCTAssertNil(h.store.state)
+        response?.resume(returning: state(initial, revision: initial.revision + 200, phase: "running"))
+        await pending.value
+        XCTAssertNil(h.store.agent)
+        XCTAssertNil(h.store.state)
+        XCTAssertNil(h.store.chat)
+        XCTAssertFalse(h.store.available)
+    }
+}
+
+/// All ordinary requests still pass through the real wire validator and fixture transport.
+private final class ControlledAgentAPI: AskAgentServing {
+    let base: AskAgentAPIClient
+    var identityOverride: String?
+    var identity: String? { identityOverride ?? base.identity }
+    var bootstrapOverride: AskAgentBootstrap?
+    var stateOverride: AskAgentState?
+    var stateHandler: (() async -> AskAgentState)?
+    var saveOverride: AskSaveReceipt?
+    init(_ base: AskAgentAPIClient) { self.base = base }
+    func bootstrap() async throws -> AskAgentBootstrap {
+        if let bootstrapOverride { return bootstrapOverride }
+        return try await base.bootstrap()
+    }
+    func context(conversationID: String, cursors: AskCursors) async throws -> AskSnapshot { try await base.context(conversationID: conversationID, cursors: cursors) }
+    func enqueue(text: String, requestID: String, sourceBriefID: String?) async throws -> AskAgentMessageReceipt { try await base.enqueue(text: text, requestID: requestID, sourceBriefID: sourceBriefID) }
+    func agent() async throws -> AskAgent { try await base.agent() }
+    func updatePrompt(prompt: String, expectedVersion: Int) async throws -> AskAgent { try await base.updatePrompt(prompt: prompt, expectedVersion: expectedVersion) }
+    func state() async throws -> AskAgentState {
+        if let stateHandler { return await stateHandler() }
+        if let stateOverride { return stateOverride }
+        return try await base.state()
+    }
+    func statusEvents(after: Int) async throws -> AskAgentEventPage { try await base.statusEvents(after: after) }
+    func statusEventRequest(after: Int) throws -> URLRequest { try base.statusEventRequest(after: after) }
+    func archives(after: String?) async throws -> AskContextArchiveList { try await base.archives(after: after) }
+    func archiveDetail(id: String) async throws -> AskContextArchiveDetail { try await base.archiveDetail(id: id) }
+    func save(name: String, requestID: String, expectedConversationID: String) async throws -> AskSaveReceipt {
+        if let saveOverride { return saveOverride }
+        return try await base.save(name: name, requestID: requestID, expectedConversationID: expectedConversationID)
+    }
+    func clear(requestID: String, expectedConversationID: String) async throws -> AskClearReceipt { try await base.clear(requestID: requestID, expectedConversationID: expectedConversationID) }
+    func archive(name: String, requestID: String, expectedConversationID: String) async throws -> AskSaveReceipt { try await base.archive(name: name, requestID: requestID, expectedConversationID: expectedConversationID) }
+    func restore(snapshotID: String, requestID: String, expectedConversationID: String) async throws -> AskRestoreReceipt { try await base.restore(snapshotID: snapshotID, requestID: requestID, expectedConversationID: expectedConversationID) }
+}
