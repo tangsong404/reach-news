@@ -222,6 +222,12 @@ final class APIClient {
                      transport: usesLiveTransport ? AskHTTPTransport() : transport)
     }
 
+    @MainActor
+    func makeAgentAskClient() -> AskAgentAPIClient {
+        AskAgentAPIClient(baseURL: baseURL, credentials: credentials,
+                          transport: usesLiveTransport ? AskHTTPTransport() : transport)
+    }
+
     // MARK: 端点调用
 
     func health() async throws -> HealthDTO {

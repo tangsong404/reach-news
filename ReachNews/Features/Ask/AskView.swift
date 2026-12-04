@@ -9,10 +9,13 @@ import SwiftUI
 /// Q2) sits below it. Content scrolls underneath the header and fades out
 /// at the top edge.
 struct AskView: View {
-    let brief: Brief
+    var brief: Brief? = nil
     @State var store: AskConversationStore
     var initialQuestion: String?
     var initialRequestID: String? = nil
+    var agentState: AskAgentState? = nil
+    var isRootAgent = false
+    var onInitialQuestionHandled: () -> Void = {}
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -37,7 +40,7 @@ struct AskView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !store.inaccessible {
-                AskComposerBar(store: store, contextRef: AskContextRef(id: brief.id, kind: .brief, title: brief.title))
+                AskComposerBar(store: store, contextRef: brief.map { AskContextRef(id: $0.id, kind: .brief, title: $0.title) }, onContextRemoved: { store.sourceBriefID = nil })
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
                     .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -46,11 +49,13 @@ struct AskView: View {
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .toolbar(isRootAgent ? .visible : .hidden, for: .tabBar)
         .task {
             guard !activated else { return }
             activated = true
+            if store.isAgentContext { store.sourceBriefID = brief?.id }
             await store.activate(initialQuestion: initialQuestion, requestID: initialRequestID)
+            if initialQuestion != nil { onInitialQuestionHandled() }
         }
         .onDisappear { store.suspendObservation(); store.closeFile(); activated = false }
         .onChange(of: scenePhase) { _, phase in
@@ -71,7 +76,7 @@ struct AskView: View {
     }
 
     private var timelineItems: [AskTimelineItem] {
-        AskTimelineBuilder.build(
+        var items = AskTimelineBuilder.build(
             AskTimelineInput(
                 messages: store.messages,
                 executions: store.executions,
@@ -82,13 +87,23 @@ struct AskView: View {
                 transientRunningProposals: store.transientRunningProposals,
                 decidingIDs: store.decidingIDs,
                 supportsApprovalV2: store.supportsApprovalV2,
-                briefChannelID: brief.channelID,
+                briefChannelID: brief?.channelID,
                 visibleMessageCount: visibleMessageCount,
                 approveLabel: L10n.string("ask.v2.allow", locale: locale),
                 rejectLabel: L10n.string("ask.private.reject", locale: locale)
             ),
             canDecide: { proposal, date in store.canDecide(proposal, at: date) }
         )
+        if let state = agentState {
+            items.removeAll { if case .status = $0 { return true }; return false }
+            if ["queued", "running", "tool_running", "cancelling"].contains(state.phase) {
+                items.append(.status(AskLiveStatus(executionID: state.activeExecutionId ?? "agent-status", key: state.phase == "queued" ? "ask.private.queued" : "ask.chat.working", isTerminal: false)))
+            } else if state.phase == "error" {
+                items.append(.note(id: "agent-error", key: state.lastError == "interrupted" ? "ask.private.interrupted" : "ask.private.status.failed"))
+            }
+            for artifact in store.artifacts where artifact.executionId == nil { items.append(.artifact(artifact)) }
+        }
+        return items
     }
 
     /// Pure: whether the visible rect counts as "at the bottom" for the 80pt
@@ -206,12 +221,12 @@ struct AskView: View {
             AskUserBubble(text: message.text)
                 .id(message.id)
         case .assistant(let message):
-            AskAssistantDocument(message: message) { url in browser = InAppBrowserDestination(validating: url) }
+            AskAssistantDocument(message: message, usesMessageIdentity: store.isAgentContext) { url in browser = InAppBrowserDestination(validating: url) }
                 .id(message.id)
         case .replyActions(_, let messageID, let text):
             AskReplyActions(messageID: messageID, text: text)
         case .question(let model):
-            AskQuestionCard(model: model, store: store, briefChannelID: brief.channelID)
+            AskQuestionCard(model: model, store: store, briefChannelID: brief?.channelID ?? "")
         case .artifact(let artifact):
             Button { Task { await store.preview(artifact) } } label: {
                 Label(artifact.name, systemImage: "doc.text")

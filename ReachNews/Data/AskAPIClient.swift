@@ -9,6 +9,7 @@ protocol AskServing: AnyObject {
     /// The endpoint does not exist on the server yet (backend item 3); until
     /// it does, this is only reachable in the DEBUG fixture, where the plus
     /// button is gated on `capabilities.attachments`.
+    func enqueueSourced(briefID: String, text: String, requestID: String, attachmentIds: [String], sourceBriefID: String?) async throws -> AskAcceptedMessage
     func uploadAttachment(fileURL: URL, mimeType: String) async throws -> String
     func cancel(conversationID: String, executionID: String) async throws -> AskExecution
     func decide(conversationID: String, proposalID: String, decision: String, requestID: String, expectedVersion: Int) async throws -> AskDecisionReceipt
@@ -18,6 +19,9 @@ protocol AskServing: AnyObject {
 }
 
 extension AskServing {
+    func enqueueSourced(briefID: String, text: String, requestID: String, attachmentIds: [String], sourceBriefID: String?) async throws -> AskAcceptedMessage {
+        try await enqueue(briefID: briefID, text: text, requestID: requestID, attachmentIds: attachmentIds)
+    }
     /// Enqueues a text-only message (no attachments). Default arguments are
     /// not permitted on protocol requirements, so the convenience lives here.
     func enqueue(briefID: String, text: String, requestID: String) async throws -> AskAcceptedMessage {

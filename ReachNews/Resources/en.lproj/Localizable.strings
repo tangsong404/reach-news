@@ -485,3 +485,25 @@
 "ask.attachment.tooLarge" = "This image is too large";
 "ask.attachment.unsupportedType" = "This image type isn’t supported";
 "ask.context.remove" = "Remove reference";
+
+// Persistent Agent v3
+"agent.manage" = "Manage agent";
+"agent.personalPrompt" = "Personal instructions";
+"agent.snapshots" = "Context snapshots";
+"agent.save" = "Save context";
+"agent.archive" = "Archive and clear";
+"agent.clear" = "Clear context";
+"agent.restore" = "Restore to new context";
+"agent.snapshotName" = "Snapshot name (optional)";
+"agent.save.confirm" = "Save a read-only copy and continue this conversation.";
+"agent.archive.confirm" = "Save this context, then start a new empty context.";
+"agent.clear.confirm" = "Start an empty context without saving this one. Completed actions are not undone.";
+"agent.restore.confirm" = "Copy the snapshot to a new context. A nonempty current context is saved first; old approvals and tools are not replayed.";
+"agent.restricted" = "A source in this context is no longer accessible";
+"agent.unavailable" = "This server does not support persistent agents yet. Try again later.";
+"agent.contextBusy" = "Finish the active task before changing context";
+"agent.contextChanged" = "The context changed. Refresh and review before continuing.";
+"agent.promptConflict" = "Instructions changed elsewhere. Your draft is preserved; review the current version.";
+"agent.useCurrent" = "Use current version";
+"agent.noSnapshots" = "No snapshots yet";
+"agent.operationUnknown" = "The previous operation is unconfirmed. Reconcile it before starting another.";

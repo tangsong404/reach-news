@@ -485,3 +485,25 @@
 "ask.attachment.tooLarge" = "图片过大";
 "ask.attachment.unsupportedType" = "不支持的图片类型";
 "ask.context.remove" = "移除引用";
+
+// Persistent Agent v3
+"agent.manage" = "管理智能体";
+"agent.personalPrompt" = "个人说明";
+"agent.snapshots" = "上下文存档";
+"agent.save" = "保存上下文";
+"agent.archive" = "归档并清空";
+"agent.clear" = "清空上下文";
+"agent.restore" = "还原到新上下文";
+"agent.snapshotName" = "存档名称（可选）";
+"agent.save.confirm" = "保存当前上下文的只读副本，继续当前对话。";
+"agent.archive.confirm" = "保存当前上下文，然后开始全新的空上下文。";
+"agent.clear.confirm" = "不保存当前上下文，开始新的空上下文。已完成的业务操作不会撤销。";
+"agent.restore.confirm" = "复制存档到新上下文。当前非空上下文会先保存安全副本，不会重新执行旧审批或工具。";
+"agent.restricted" = "当前上下文的来源已不可访问";
+"agent.unavailable" = "服务器尚未支持长期智能体，请稍后重试";
+"agent.contextBusy" = "当前任务尚未结束，暂不能切换上下文";
+"agent.contextChanged" = "上下文已改变，请刷新后重新核对";
+"agent.promptConflict" = "个人说明已被更新，本地内容已保留，请核对最新版本";
+"agent.useCurrent" = "使用最新版本";
+"agent.noSnapshots" = "暂无存档";
+"agent.operationUnknown" = "上次操作结果待核对，请勿重新发起另一项操作";

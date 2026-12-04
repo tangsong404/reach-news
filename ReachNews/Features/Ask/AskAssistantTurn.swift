@@ -11,11 +11,12 @@ struct AskAssistantDocument: View {
     @Environment(AppEnvironment.self) private var env
 
     let message: AskMessage
+    var usesMessageIdentity = false
     var onOpenURL: (URL) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(AskMessageBlocks.parts(message.text), id: \.self) { part in
+            ForEach((usesMessageIdentity || message.segmentSeq != nil || message.isFinal != nil ? [message.text] : AskMessageBlocks.parts(message.text)), id: \.self) { part in
                 MarkdownBodyView(markdown: part, onOpenURL: onOpenURL, density: .chat)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)

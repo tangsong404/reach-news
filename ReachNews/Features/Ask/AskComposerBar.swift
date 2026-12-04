@@ -19,6 +19,7 @@ struct AskComposerBar: View {
     /// The brief reference carried in from the brief detail page. Phase 1
     /// is display-only; nil hides the chip.
     var contextRef: AskContextRef? = nil
+    var onContextRemoved: () -> Void = {}
 
     @State private var selectedItems: [PhotosPickerItem] = []
     @State private var attachmentErrorKey: String?
@@ -27,7 +28,7 @@ struct AskComposerBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let contextRef, !contextChipRemoved {
-                AskContextChip(ref: contextRef) { contextChipRemoved = true }
+                AskContextChip(ref: contextRef) { contextChipRemoved = true; onContextRemoved() }
                     .padding(.horizontal, 16)
             }
             if let attachmentErrorKey {

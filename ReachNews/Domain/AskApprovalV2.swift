@@ -10,6 +10,9 @@ struct AskCapabilities: Codable, Equatable {
     /// and cannot be assigned by a hand-written init either, so the
     /// default lives on the inits' parameters instead.
     let attachments: AskAttachmentCapability?
+    var persistentAgent: Bool? = nil
+    var contextSnapshots: Bool? = nil
+    var messageSegments: Bool? = nil
 
     init(approvalContinuation: Bool, askPromptEditable: Bool, attachments: AskAttachmentCapability? = nil) {
         self.approvalContinuation = approvalContinuation
@@ -28,6 +31,9 @@ struct AskCapabilities: Codable, Equatable {
         approvalContinuation = try container.decode(Bool.self, forKey: .approvalContinuation)
         askPromptEditable = try container.decode(Bool.self, forKey: .askPromptEditable)
         attachments = try container.decodeIfPresent(AskAttachmentCapability.self, forKey: .attachments)
+        persistentAgent = try container.decodeIfPresent(Bool.self, forKey: .persistentAgent)
+        contextSnapshots = try container.decodeIfPresent(Bool.self, forKey: .contextSnapshots)
+        messageSegments = try container.decodeIfPresent(Bool.self, forKey: .messageSegments)
     }
 }
 

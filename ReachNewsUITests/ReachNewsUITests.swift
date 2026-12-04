@@ -646,22 +646,55 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("ask-keyboard-send")
     }
 
-    func testAskComposerAddAppearsWhenAttachmentsCapabilityIsOn() throws {
+    func testAgentV3DoesNotInventUndocumentedAttachmentCapability() throws {
         let app = launch(askAttachments: true)
         element("feed-row-ui-fixture-brief", in: app).tap()
         let field = app.searchFields["brief-ask-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap(); field.typeText("带图提问\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
-        // The plus is gated on the snapshot's attachments capability, so
-        // wait for the question card first: its presence proves the
-        // snapshot (and the capability) has landed.
         XCTAssertTrue(element("ask-question-ui-proposal", in: app).waitForExistence(timeout: 20))
-        let add = app.buttons["ask-composer-add"]
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
-        add.tap()
-        XCTAssertTrue(app.buttons["照片"].waitForExistence(timeout: 5))
-        screenshot("ask-composer-add-attachments-on")
+        XCTAssertFalse(app.buttons["ask-composer-add"].exists, "The formal v3 contract does not advertise attachments")
+        screenshot("agent-v3-no-undocumented-attachments")
+    }
+
+    func testAgentTabAndBriefBottomShareTheSameConversation() throws {
+        let app = launch()
+        app.tabBars.buttons["可及"].tap()
+        XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 20))
+        XCTAssertFalse(element("ask-context-chip", in: app).exists)
+        let composer = element("ask-composer-field", in: app)
+        composer.tap(); composer.typeText("主智能体消息")
+        app.buttons["ask-composer-send"].tap()
+        XCTAssertTrue(app.staticTexts["主智能体消息"].waitForExistence(timeout: 20))
+        screenshot("agent-v3-root-tab")
+        app.tabBars.buttons["日报"].tap()
+        element("feed-row-ui-fixture-brief", in: app).tap()
+        XCTAssertFalse(element("ask-pill", in: app).exists)
+        let field = app.searchFields["brief-ask-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap(); field.typeText("附带本篇来源\n")
+        XCTAssertTrue(element("ask-context-chip", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["主智能体消息"].exists, "Entering from a brief must reuse the main Agent")
+        screenshot("agent-v3-brief-source-shared-history")
+    }
+
+    func testAgentManagementMenuAndPersonalPrompt() throws {
+        let app = launch()
+        app.tabBars.buttons["可及"].tap()
+        let manage = app.buttons["agent-manage"]
+        XCTAssertTrue(manage.waitForExistence(timeout: 20))
+        manage.tap()
+        app.buttons["个人说明"].tap()
+        let prompt = element("agent-personal-prompt", in: app)
+        XCTAssertTrue(prompt.waitForExistence(timeout: 10))
+        prompt.tap(); prompt.typeText("请简洁回答")
+        screenshot("agent-v3-personal-instructions")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(manage.waitForExistence(timeout: 10))
+        manage.tap(); app.buttons["上下文存档"].tap()
+        XCTAssertTrue(app.navigationBars["上下文存档"].waitForExistence(timeout: 10))
+        screenshot("agent-v3-snapshot-list")
     }
 
     func testGroupedSettingsDarkScreenshots() throws {

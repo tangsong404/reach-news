@@ -5,6 +5,8 @@ import Observation
 @Observable
 final class AskConversationStore {
     let briefID: String
+    let isAgentContext: Bool
+    var sourceBriefID: String? = nil
     private(set) var conversation: AskConversation?
     private(set) var supportsApprovalV2 = false
     private(set) var decisionOutbox: [AskPendingDecision] = []
@@ -62,8 +64,9 @@ final class AskConversationStore {
     @ObservationIgnored private var refreshSerial = 0
 
     init(briefID: String, api: AskServing, stream: AskEventStreaming? = AskURLSessionEventStream(),
-         journal: AskPendingJournal = AskPendingJournal(), onUnauthorized: @escaping () -> Void = {}) {
+         journal: AskPendingJournal = AskPendingJournal(), isAgentContext: Bool = false, onUnauthorized: @escaping () -> Void = {}) {
         self.briefID = briefID
+        self.isAgentContext = isAgentContext
         self.api = api
         self.stream = stream
         self.onUnauthorized = onUnauthorized
@@ -115,7 +118,7 @@ final class AskConversationStore {
         guard conversation != nil, !inaccessible, checkIdentity() else { return }
         if let text = initialQuestionText, let id = initialQuestionID,
            !executions.contains(where: { $0.requestId == id }), !pending.contains(where: { $0.id == id }) {
-            await submit(AskPendingMessage(id: id, text: text), clearDraft: false)
+            await submit(AskPendingMessage(id: id, text: text, sourceBriefId: sourceBriefID, expectedConversationId: conversation?.id), clearDraft: false)
         }
         for item in decisionOutbox { await retryDecision(item) }
         beginObservation()
@@ -149,7 +152,7 @@ final class AskConversationStore {
             var pages: [AskSnapshot] = []
             for _ in 0..<10_000 {
                 let page = try await api.snapshot(briefID: briefID, conversationID: conversation?.id, cursors: cursors)
-                guard valid(scope), page.conversation.briefId == briefID,
+                guard valid(scope), (isAgentContext ? page.conversation.kind == "agent" : page.conversation.briefId == briefID),
                       conversation == nil || page.conversation == conversation || page.conversation.id == conversation?.id else {
                     if valid(scope) { revoke() }; return
                 }
@@ -171,7 +174,7 @@ final class AskConversationStore {
             // The first page is the entity watermark. Replay every event read on later pages
             // over the assembled records before advancing the event cursor.
             let baseline = first.events.map(\.id).max() ?? 0
-            if let version = first.protocolVersion, version != 1 && version != 2 { throw AskClientError.protocolMismatch }
+            if let version = first.protocolVersion, version != 1 && version != 2 && !(isAgentContext && version == 3) { throw AskClientError.protocolMismatch }
             supportsApprovalV2 = first.supportsApprovalV2
             attachmentCapability = first.capabilities?.attachments
             conversation = first.conversation
@@ -213,7 +216,7 @@ final class AskConversationStore {
         // The draft's request id already names the temp folder its images
         // live in, so the pending message reuses it and no file moves.
         let requestID = draftAttachmentRequestID ?? UUID().uuidString
-        let item = AskPendingMessage(id: requestID, text: text, attachments: draftAttachments)
+        let item = AskPendingMessage(id: requestID, text: text, sourceBriefId: sourceBriefID, expectedConversationId: conversation?.id, attachments: draftAttachments)
         draftAttachments = []
         draftAttachmentRequestID = nil
         await submit(item, clearDraft: true)
@@ -299,17 +302,27 @@ final class AskConversationStore {
                     pending[index] = working; persistPending()
                 }
                 let serverID = try await api.uploadAttachment(fileURL: attachment.fileURL, mimeType: attachment.mimeType)
+                guard valid(scope), !inaccessible else { return }
                 working = working.updatingAttachment(attachment.id, status: .uploaded, serverID: serverID)
                 attachmentIDs.append(serverID)
                 if let index = pending.firstIndex(where: { $0.id == working.id }) {
                     pending[index] = working; persistPending()
                 }
             }
-            let accepted = try await api.enqueue(briefID: briefID, text: item.text, requestID: item.id, attachmentIds: attachmentIDs)
+            guard valid(scope), !inaccessible else { return }
+            let accepted = try await api.enqueueSourced(briefID: briefID, text: item.text, requestID: item.id, attachmentIds: attachmentIDs, sourceBriefID: item.sourceBriefId)
             guard valid(scope) else { return }
+            if isAgentContext && accepted.conversation.id != conversation?.id {
+                // A replay may refer to a pre-CLEAR execution. Acknowledge it without
+                // switching the active UI or copying its old private messages.
+                guard accepted.execution.requestId == item.id, accepted.message.text == item.text else { throw AskClientError.protocolMismatch }
+                pending.removeAll { $0.id == item.id }; persistPending()
+                await refresh()
+                return
+            }
             guard accepted.conversation.id == conversation?.id,
                   accepted.conversation.userId == conversation?.userId,
-                  accepted.conversation.briefId == briefID,
+                  (isAgentContext ? accepted.conversation.kind == "agent" : accepted.conversation.briefId == briefID),
                   accepted.message.conversationId == conversation?.id,
                   accepted.execution.conversationId == conversation?.id,
                   accepted.execution.requestId == item.id,
@@ -320,6 +333,7 @@ final class AskConversationStore {
             messages.sort { $0.seq < $1.seq }
             merge(accepted.execution, into: &executions)
             pending.removeAll { $0.id == item.id }
+            if isAgentContext { initialQuestionText = nil; initialQuestionID = nil }
             persistPending()
             AskAttachmentProcessor.removeTempFiles(requestID: item.id)
             if clearDraft && draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text { draft = "" }
@@ -531,6 +545,15 @@ final class AskConversationStore {
         observingTask?.cancel(); observingTask = nil; isConnected = false
     }
     func validateIdentity() { _ = checkIdentity() }
+    func invalidateActiveContext() { revoke() }
+    func retireForContextChange() {
+        // Preserve the identity-bound outbox for explicit reconciliation, but
+        // invalidate every in-flight response/write chain on the old context.
+        generation = UUID(); revision += 1; suspendObservation(); closeFile()
+        inaccessible = true; conversation = nil; messages = []; executions = []
+        proposals = []; activities = []; artifacts = []; draft = ""
+        sourceBriefID = nil
+    }
 
     private func beginObservation() {
         guard observingTask == nil, conversation != nil, !inaccessible else { return }
@@ -676,7 +699,7 @@ final class AskConversationStore {
         guard valid(scope), !Task.isCancelled else { return }
         let error = error as? AskClientError ?? .transport
         if error == .unauthorized { revoke(); onUnauthorized() }
-        else if error == .inaccessible { revoke() }
+        else if error == .inaccessible || error == .server("source_access_revoked") { revoke() }
         else { errorKey = error.messageKey }
     }
     private func reconcilePending() {

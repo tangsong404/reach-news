@@ -44,7 +44,8 @@ indirect enum AskValue: Codable, Equatable, Hashable {
 struct AskConversation: Codable, Equatable, Identifiable {
     let id: String
     let userId: String
-    let briefId: String
+    let briefId: String?
+    var kind: String? = nil
     let createdAt: String?
     let updatedAt: String?
 }
@@ -62,6 +63,8 @@ struct AskMessage: Codable, Equatable, Identifiable {
     var decision: String? = nil
     /// Server-side attachments on a historical message. The server does not
     /// send these yet; rendering comes when the data exists.
+    var segmentSeq: Int? = nil
+    var isFinal: Int? = nil
     var attachments: [AskMessageAttachment]? = nil
 }
 
@@ -85,6 +88,9 @@ struct AskExecution: Codable, Equatable, Identifiable {
     var leaseUntil: String? = nil
     var waitingRequestId: String? = nil
     var resumeReason: String? = nil
+    var contextGeneration: Int? = nil
+    var sourceBriefId: String? = nil
+    var personalPromptVersion: Int? = nil
     var active: Bool { ["running", "queued", "waiting_approval"].contains(status) }
     var working: Bool { status == "running" || status == "queued" }
 }
@@ -136,7 +142,7 @@ struct AskProposal: Codable, Equatable, Hashable, Identifiable {
 struct AskArtifact: Codable, Equatable, Identifiable {
     let id: String
     let conversationId: String
-    let executionId: String
+    let executionId: String?
     let name: String
     let mime: String
     let bytes: Int
@@ -193,7 +199,8 @@ struct AskSnapshot: Decodable {
     let nextProposalCursor: Int
     let nextArtifactCursor: Int
     let hasMore: AskPageFlags
-    var supportsApprovalV2: Bool { protocolVersion == 2 && capabilities?.approvalContinuation == true }
+    var state: AskAgentState? = nil
+    var supportsApprovalV2: Bool { [2, 3].contains(protocolVersion ?? 0) && capabilities?.approvalContinuation == true }
     var cursors: AskCursors {
         AskCursors(after: nextEventId, messageAfter: nextMessageSeq, executionAfter: nextExecutionCursor,
                    activityAfter: nextActivityCursor, proposalAfter: nextProposalCursor, artifactAfter: nextArtifactCursor)
@@ -208,6 +215,8 @@ struct AskAcceptedMessage: Decodable {
 struct AskPendingMessage: Identifiable, Codable, Equatable {
     let id: String // Stable requestId; retry always uses this ID and this exact text.
     let text: String
+    var sourceBriefId: String? = nil
+    var expectedConversationId: String? = nil
     var unknown = false
     /// Images processed for this message. Old journal entries have no key
     /// and decode as an empty array.
@@ -236,6 +245,8 @@ extension AskPendingMessage {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         text = try container.decode(String.self, forKey: .text)
+        sourceBriefId = try container.decodeIfPresent(String.self, forKey: .sourceBriefId)
+        expectedConversationId = try container.decodeIfPresent(String.self, forKey: .expectedConversationId)
         unknown = try container.decodeIfPresent(Bool.self, forKey: .unknown) ?? false
         attachments = try container.decodeIfPresent([AskPendingAttachment].self, forKey: .attachments) ?? []
     }

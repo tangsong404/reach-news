@@ -56,22 +56,6 @@ struct BriefDetailView: View {
             ToolbarItem(placement: .principal) {
                 NavTitle(text: L10n.string("brief.detail.title", locale: locale))
             }
-            // 追问入口放工具栏：HIG 没有浮动按钮（FAB）这种模式，
-            // 而且自绘胶囊会压住正文右下角。
-            if env.session.capabilities.ask {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        pendingQuestion = nil
-                        pendingQuestionID = nil
-                        showsAsk = true
-                    } label: {
-                        Image(systemName: "bubble.left.and.text.bubble.right")
-                            .font(.system(size: 16, weight: .regular))
-                    }
-                    .accessibilityLabel(Text(String(localized: "ask.pill")))
-                    .accessibilityIdentifier("ask-pill")
-                }
-            }
             // 收藏入口：详情页是唯一能收藏日报的地方，收藏后从「我的 → 收藏」进入。
             // 图标跟随主题色；点击先确认，确认后才切换。
             ToolbarItem(placement: .topBarTrailing) {
@@ -88,16 +72,16 @@ struct BriefDetailView: View {
                 .accessibilityIdentifier("brief-save")
             }
         }
-        // 底栏是直接提问入口；右上角工具栏入口仍然保留。
+        // 日报来源仅由底部输入框显式带入主 Agent。
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if env.session.capabilities.ask {
                 askBar
             }
         }
         .navigationDestination(isPresented: $showsAsk) {
-            AskView(
-                brief: brief,
-                store: env.makeAskStore(briefID: brief.id),
+            AskAgentHomeView(
+                agentStore: env.makeAgentStore(),
+                sourceBrief: brief,
                 initialQuestion: pendingQuestion,
                 initialRequestID: pendingQuestionID
             )

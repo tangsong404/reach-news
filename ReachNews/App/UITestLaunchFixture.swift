@@ -66,7 +66,7 @@ private final class UITestChannelColors: ChannelColorStoring {
 /// Fail closed for an unhandled endpoint: this class has no network fallback.
 private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
     private let lock = NSLock()
-    private let ask = AskUITestFixture(phase: ProcessInfo.processInfo.environment["UI_TEST_ASK_PHASE"])
+    private let ask = AskAgentUITestFixture(phase: ProcessInfo.processInfo.environment["UI_TEST_ASK_PHASE"])
     private var isPublicSubscribed = false
     private var ownEnabled = true
     private var ownChannel: [String: Any] {
@@ -113,7 +113,7 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url?.path ?? ""
-        if path == "/api/v1/briefs/ui-fixture-brief/ask" || path.hasPrefix("/api/v1/ask/conversations/") {
+        if path == "/api/v1/briefs/ui-fixture-brief/ask" || path == "/api/v1/ask" || path.hasPrefix("/api/v1/ask/") {
             return try ask.response(request)
         }
         let payload: [String: Any]

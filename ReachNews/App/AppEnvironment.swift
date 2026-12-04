@@ -23,6 +23,7 @@ final class AppEnvironment {
     @ObservationIgnored private let client: APIClient
     @ObservationIgnored private var askStores: [String: AskConversationStore] = [:]
     @ObservationIgnored private var askIdentity: String?
+    @ObservationIgnored private var agentStore: AskAgentStore?
 
     init(
         client: APIClient,
@@ -76,7 +77,17 @@ final class AppEnvironment {
         guard askIdentity != current else { return }
         for store in askStores.values { store.validateIdentity(); store.suspendObservation() }
         askStores.removeAll()
+        agentStore?.validateIdentity(); agentStore?.suspend(); agentStore = nil
         askIdentity = current
+    }
+
+    func makeAgentStore() -> AskAgentStore {
+        validateAskIdentity()
+        if let agentStore { return agentStore }
+        let store = AskAgentStore(api: client.makeAgentAskClient(), legacy: client.makePrivateAskClient(),
+                                  stream: client.usesLiveTransport ? AskURLSessionEventStream() : nil)
+        agentStore = store
+        return store
     }
 
     func makeAskStore(briefID: String) -> AskConversationStore {

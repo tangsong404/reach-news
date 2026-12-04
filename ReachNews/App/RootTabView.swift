@@ -13,6 +13,7 @@ struct RootTabView: View {
     enum Tab: Hashable {
         case briefs
         case channels
+        case agent
         case me
     }
 
@@ -67,6 +68,12 @@ struct RootTabView: View {
                     }
                 }
                 .tag(Tab.channels)
+
+            NavigationStack {
+                AskAgentHomeView(agentStore: env.makeAgentStore(), isRoot: true)
+            }
+            .tabItem { Label(L10n.string("ask.agent.name", locale: locale), systemImage: "bubble.left.and.bubble.right") }
+            .tag(Tab.agent)
 
             MeView()
                 .tabItem {
