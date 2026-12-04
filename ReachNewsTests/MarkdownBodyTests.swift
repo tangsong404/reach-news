@@ -226,4 +226,33 @@ final class MarkdownBodyTests: XCTestCase {
         // 只有正文被当作 Markdown。
         XCTAssertEqual(brief.body?.paragraphs.first?.segments.first?.displayText, "## 正文标题")
     }
+
+    // MARK: 聊天密度
+
+    /// The chat density is a rendering change only: it must not change how
+    /// the markdown is split into blocks.
+    func testChatDensityKeepsBlockStructure() {
+        let markdown = """
+        # 标题
+
+        一段文字。
+
+        - 列表项一
+        - 列表项二
+
+        ```swift
+        let x = 1
+        ```
+
+        > 引用的一段话
+        """
+        let article = MarkdownBlockBuilder.parse(markdown)
+        let chat = MarkdownBlockBuilder.parse(markdown, density: .chat)
+        XCTAssertEqual(chat.map(\.kind), article.map(\.kind))
+        XCTAssertEqual(chat.map(\.plainText), article.map(\.plainText))
+        XCTAssertEqual(chat.count, 6)
+        XCTAssertTrue(chat.contains { if case .heading(1) = $0.kind { return true }; return false })
+        XCTAssertTrue(chat.contains { if case .codeBlock = $0.kind { return true }; return false })
+        XCTAssertTrue(chat.contains { if case .blockQuote = $0.kind { return true }; return false })
+    }
 }

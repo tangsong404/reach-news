@@ -1,0 +1,2682 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reach-news.example.invalid/schemas/ask-approval-v2.schema.json",
+  "title": "Reach News Ask approval v2 source-aligned wire contract",
+  "description": "Local implementation handoff, not a deployment claim. Root validates the synthetic fixture bundle. Use #/$defs/Snapshot, DecisionReceipt, MinimalReceipt, Event etc. directly for endpoint documents. HTTP header/body cross-validation and authorization are server invariants, not expressible solely by this schema. No workerToken/checkpoint or host artifact path is permitted in public DTOs.",
+  "$ref": "#/$defs/FixtureBundle",
+  "$defs": {
+    "JsonValue": {
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          }
+        }
+      ]
+    },
+    "Decision": {
+      "enum": [
+        "approve",
+        "reject"
+      ]
+    },
+    "NullableDecision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Decision"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Operation": {
+      "enum": [
+        "channel.create",
+        "channel.edit",
+        "channel.delete",
+        "channel.subscribe",
+        "channel.unsubscribe",
+        "follow.create",
+        "follow.cancel"
+      ]
+    },
+    "ProposalStatus": {
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "expired",
+        "invalidated"
+      ]
+    },
+    "ActionStatus": {
+      "enum": [
+        "not_started",
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "skipped"
+      ]
+    },
+    "ExecutionStatus": {
+      "enum": [
+        "queued",
+        "running",
+        "waiting_approval",
+        "completed",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "Schedule": {
+      "type": "object",
+      "properties": {
+        "mon": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "tue": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "wed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "thu": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "fri": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "sat": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "sun": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "maxItems": 24,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "Conversation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "briefId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "briefId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "Message": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "executionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant",
+            "system"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "approval_decision"
+          ]
+        },
+        "proposalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/NullableDecision"
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "executionId",
+        "seq",
+        "role",
+        "text",
+        "status",
+        "createdAt",
+        "kind",
+        "proposalId",
+        "decision"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "approval_decision"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "const": "user"
+              },
+              "proposalId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decision": {
+                "$ref": "#/$defs/Decision"
+              },
+              "text": {
+                "enum": [
+                  "同意",
+                  "拒绝"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "LegacyMessage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "executionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant",
+            "system"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "approval_decision"
+          ]
+        },
+        "proposalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/NullableDecision"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "executionId",
+        "seq",
+        "role",
+        "text",
+        "status",
+        "createdAt",
+        "kind",
+        "proposalId",
+        "decision",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "Execution": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "messageId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "$ref": "#/$defs/ExecutionStatus"
+        },
+        "cancelRequestedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "leaseUntil": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "waitingRequestId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resumeReason": {
+          "anyOf": [
+            {
+              "enum": [
+                "approval_decision",
+                "approval_expired",
+                "approval_invalidated"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "messageId",
+        "requestId",
+        "status",
+        "cancelRequestedAt",
+        "leaseUntil",
+        "error",
+        "createdAt",
+        "updatedAt",
+        "waitingRequestId",
+        "resumeReason"
+      ],
+      "additionalProperties": false
+    },
+    "Activity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "executionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "toolName": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "waiting_approval",
+            "completed",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          }
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "executionId",
+        "toolName",
+        "title",
+        "status",
+        "args",
+        "result",
+        "createdAt",
+        "finishedAt"
+      ],
+      "additionalProperties": false
+    },
+    "Artifact": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "executionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "executionId",
+        "name",
+        "mime",
+        "bytes",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "ArtifactPresentation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mime",
+        "bytes"
+      ],
+      "additionalProperties": false
+    },
+    "Target": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "channel",
+            "follow"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ChannelConfig": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "string"
+        },
+        "schedule": {
+          "$ref": "#/$defs/Schedule"
+        },
+        "collectorSkillIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "channel",
+            "follow"
+          ]
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "deleted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "prompt",
+        "tone",
+        "schedule",
+        "collectorSkillIds",
+        "enabled",
+        "kind",
+        "published",
+        "deleted"
+      ],
+      "additionalProperties": false
+    },
+    "SubscriptionConfig": {
+      "type": "object",
+      "properties": {
+        "subscribed": {
+          "type": "boolean"
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subscribed",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "PreviewState": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ChannelConfig"
+        },
+        {
+          "$ref": "#/$defs/SubscriptionConfig"
+        }
+      ]
+    },
+    "Preview": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PreviewState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "$ref": "#/$defs/PreviewState"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "before": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "after": {
+                "$ref": "#/$defs/JsonValue"
+              }
+            },
+            "required": [
+              "field",
+              "before",
+              "after"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schedule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Schedule"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "quota": {
+          "type": "object",
+          "properties": {
+            "ownedCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "limit": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "afterCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "ownedCount",
+            "limit",
+            "afterCount"
+          ],
+          "additionalProperties": false
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "operation",
+        "target",
+        "before",
+        "after",
+        "changes",
+        "sources",
+        "enabled",
+        "schedule",
+        "timeZone",
+        "quota",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "CreatePayload": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 160,
+          "minLength": 1
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "schedule": {
+          "$ref": "#/$defs/Schedule"
+        },
+        "collectorSkillIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "FollowPayload": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 160,
+          "minLength": 1
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "schedule": {
+          "$ref": "#/$defs/Schedule"
+        },
+        "collectorSkillIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "eventKey": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name",
+        "collectorSkillIds"
+      ],
+      "additionalProperties": false
+    },
+    "EditPayload": {
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160,
+          "minLength": 1
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "schedule": {
+          "$ref": "#/$defs/Schedule"
+        },
+        "collectorSkillIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "channelId"
+      ],
+      "additionalProperties": false,
+      "minProperties": 2
+    },
+    "ChannelPayload": {
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "channelId"
+      ],
+      "additionalProperties": false
+    },
+    "SubscribePayload": {
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "channelId"
+      ],
+      "additionalProperties": false
+    },
+    "ActionOutput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "channelId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "channelId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "channelId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reused": {
+              "const": true
+            }
+          },
+          "required": [
+            "channelId",
+            "reused"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "channelId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sourceBriefId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "channelId",
+            "sourceBriefId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "channelId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "enabled": {
+              "const": false
+            }
+          },
+          "required": [
+            "channelId",
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "channelId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "subscribed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "channelId",
+            "subscribed"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ActionResult": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/NullableDecision"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "skipped"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActionOutput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accessLost": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "decision",
+        "status",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "LegacyProposalResult": {
+      "description": "Retained old low-level proposals are not resumable v2 grants; historical rows may contain these results.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ActionOutput"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rejected": {
+              "const": true
+            }
+          },
+          "required": [
+            "rejected"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Proposal": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "executionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "toolCallId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "preview": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Preview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Target"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "$ref": "#/$defs/ProposalStatus"
+        },
+        "decision": {
+          "$ref": "#/$defs/NullableDecision"
+        },
+        "actionStatus": {
+          "$ref": "#/$defs/ActionStatus"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActionResult"
+            },
+            {
+              "$ref": "#/$defs/LegacyProposalResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decidedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appliedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "executionId",
+        "toolCallId",
+        "operation",
+        "payload",
+        "preview",
+        "summary",
+        "target",
+        "effects",
+        "warnings",
+        "version",
+        "status",
+        "decision",
+        "actionStatus",
+        "result",
+        "expiresAt",
+        "createdAt",
+        "decidedAt",
+        "appliedAt"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "channel.create"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/CreatePayload"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "follow.create"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FollowPayload"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "channel.edit"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/EditPayload"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "channel.subscribe"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/SubscribePayload"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "channel.delete"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/ChannelPayload"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "channel.unsubscribe"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/ChannelPayload"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "follow.cancel"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/ChannelPayload"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "MinimalResult": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/NullableDecision"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "skipped"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "channelId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "subscribed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accessLost": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "decision",
+        "status",
+        "reason",
+        "result",
+        "accessLost"
+      ],
+      "additionalProperties": false
+    },
+    "MinimalReceipt": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "executionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "$ref": "#/$defs/ProposalStatus"
+        },
+        "decision": {
+          "$ref": "#/$defs/NullableDecision"
+        },
+        "actionStatus": {
+          "$ref": "#/$defs/ActionStatus"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "appliedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MinimalResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "executionId",
+        "status",
+        "decision",
+        "actionStatus",
+        "version",
+        "appliedAt",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "DecisionRequest": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/Decision"
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "decision",
+        "expectedVersion"
+      ],
+      "additionalProperties": false
+    },
+    "MessageRequest": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "DecisionReceipt": {
+      "type": "object",
+      "properties": {
+        "proposal": {
+          "$ref": "#/$defs/Proposal"
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Execution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decisionMessage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Message"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reused": {
+          "type": "boolean"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal",
+        "execution",
+        "decisionMessage",
+        "reused"
+      ],
+      "additionalProperties": false
+    },
+    "MessageReceipt": {
+      "type": "object",
+      "properties": {
+        "conversation": {
+          "$ref": "#/$defs/Conversation"
+        },
+        "execution": {
+          "$ref": "#/$defs/Execution"
+        },
+        "message": {
+          "$ref": "#/$defs/Message"
+        },
+        "reused": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "conversation",
+        "execution",
+        "message",
+        "reused"
+      ],
+      "additionalProperties": false
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "AccessRevoked": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "const": "not_found"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "Snapshot": {
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "const": 2
+        },
+        "capabilities": {
+          "type": "object",
+          "properties": {
+            "approvalContinuation": {
+              "const": true
+            },
+            "askPromptEditable": {
+              "const": true
+            }
+          },
+          "required": [
+            "approvalContinuation",
+            "askPromptEditable"
+          ],
+          "additionalProperties": false
+        },
+        "conversation": {
+          "$ref": "#/$defs/Conversation"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Message"
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          }
+        },
+        "executions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Execution"
+          }
+        },
+        "activities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Activity"
+          }
+        },
+        "proposals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Proposal"
+          }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          }
+        },
+        "nextEventId": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nextMessageSeq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nextExecutionCursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nextActivityCursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nextProposalCursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nextArtifactCursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hasMore": {
+          "type": "object",
+          "properties": {
+            "messages": {
+              "type": "boolean"
+            },
+            "events": {
+              "type": "boolean"
+            },
+            "executions": {
+              "type": "boolean"
+            },
+            "activities": {
+              "type": "boolean"
+            },
+            "proposals": {
+              "type": "boolean"
+            },
+            "artifacts": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "messages",
+            "events",
+            "executions",
+            "activities",
+            "proposals",
+            "artifacts"
+          ],
+          "additionalProperties": false
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LegacyMessage"
+          }
+        }
+      },
+      "required": [
+        "protocolVersion",
+        "capabilities",
+        "conversation",
+        "messages",
+        "events",
+        "executions",
+        "activities",
+        "proposals",
+        "artifacts",
+        "nextEventId",
+        "nextMessageSeq",
+        "nextExecutionCursor",
+        "nextActivityCursor",
+        "nextProposalCursor",
+        "nextArtifactCursor",
+        "hasMore"
+      ],
+      "additionalProperties": false
+    },
+    "SnapshotQuery": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "messageAfter": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "executionAfter": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activityAfter": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "proposalAfter": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "artifactAfter": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Event": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "executionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "executionId",
+        "type",
+        "createdAt",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "execution.queued"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "execution": {
+                  "$ref": "#/$defs/Execution"
+                },
+                "message": {
+                  "$ref": "#/$defs/Message"
+                }
+              },
+              "required": [
+                "execution",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "execution.waiting_approval"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "execution": {
+                  "$ref": "#/$defs/Execution"
+                }
+              },
+              "required": [
+                "execution"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "execution.resumed"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "execution": {
+                  "$ref": "#/$defs/Execution"
+                },
+                "resumeReason": {
+                  "enum": [
+                    "approval_expired"
+                  ]
+                }
+              },
+              "required": [
+                "execution"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "execution.running"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "executionId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "const": "running"
+                }
+              },
+              "required": [
+                "executionId",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "execution.cancel_requested"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "executionId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "cancelRequestedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "executionId",
+                "cancelRequestedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "execution.completed"
+              ]
+            },
+            "payload": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "executionId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "status": {
+                      "const": "completed"
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "executionId",
+                    "status",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "executionId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "status": {
+                      "const": "completed"
+                    },
+                    "accessLost": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "executionId",
+                    "status",
+                    "accessLost"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "execution.failed",
+                "execution.cancelled"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "executionId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "enum": [
+                    "failed",
+                    "cancelled"
+                  ]
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "executionId",
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "approval.requested"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "proposal": {
+                  "$ref": "#/$defs/Proposal"
+                }
+              },
+              "required": [
+                "proposal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "approval.decided"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "proposal": {
+                  "$ref": "#/$defs/Proposal"
+                },
+                "requestId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "decisionMessage": {
+                  "$ref": "#/$defs/Message"
+                }
+              },
+              "required": [
+                "proposal",
+                "requestId",
+                "decisionMessage"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "approval.action_started"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "proposalId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "actionStatus": {
+                  "const": "running"
+                }
+              },
+              "required": [
+                "proposalId",
+                "actionStatus"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "approval.action_succeeded"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "proposal": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/Proposal"
+                    },
+                    {
+                      "$ref": "#/$defs/MinimalReceipt"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "proposal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "approval.action_failed",
+                "approval.action_skipped"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "proposal": {
+                  "$ref": "#/$defs/Proposal"
+                }
+              },
+              "required": [
+                "proposal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "message.created"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "$ref": "#/$defs/Message"
+                }
+              },
+              "required": [
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "activity.started"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string"
+                },
+                "toolName": {
+                  "type": "string"
+                },
+                "status": {
+                  "const": "running"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "toolName",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "activity.finished"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "toolName": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "completed",
+                    "failed"
+                  ]
+                },
+                "code": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "artifact.created"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "artifact": {
+                  "$ref": "#/$defs/ArtifactPresentation"
+                }
+              },
+              "required": [
+                "artifact"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "proposal.invalidated"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "proposalId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "const": "invalidated"
+                },
+                "code": {
+                  "const": "execution_stopped"
+                }
+              },
+              "required": [
+                "proposalId",
+                "status",
+                "code"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "proposal.proposed",
+                "proposal.decided",
+                "proposal.succeeded",
+                "proposal.failed",
+                "proposal.skipped",
+                "proposal.approved",
+                "proposal.rejected",
+                "proposal.expired"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "proposalId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "operation": {
+                  "$ref": "#/$defs/Operation"
+                },
+                "status": {
+                  "$ref": "#/$defs/ProposalStatus"
+                },
+                "channelId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "code": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "proposalId",
+                "operation",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "payload"
+          ]
+        }
+      ]
+    },
+    "FixtureCase": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/DecisionRequest"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/Snapshot"
+        },
+        "decisionReceipt": {
+          "$ref": "#/$defs/DecisionReceipt"
+        },
+        "minimalReceipt": {
+          "$ref": "#/$defs/MinimalReceipt"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          }
+        },
+        "httpStatus": {
+          "enum": [
+            200,
+            202,
+            400,
+            404,
+            409
+          ]
+        },
+        "error": {
+          "$ref": "#/$defs/ErrorResponse"
+        },
+        "sseAccessRevoked": {
+          "$ref": "#/$defs/AccessRevoked"
+        }
+      },
+      "required": [
+        "id",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "FixtureBundle": {
+      "type": "object",
+      "properties": {
+        "fixtureVersion": {
+          "const": 1
+        },
+        "protocolVersion": {
+          "const": 2
+        },
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "normative-synthetic"
+            },
+            "productionObserved": {
+              "const": false
+            },
+            "realModelCalls": {
+              "const": false
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "productionObserved",
+            "realModelCalls",
+            "description"
+          ],
+          "additionalProperties": false
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FixtureCase"
+          }
+        }
+      },
+      "required": [
+        "fixtureVersion",
+        "protocolVersion",
+        "provenance",
+        "cases"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

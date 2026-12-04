@@ -1,0 +1,5178 @@
+{
+  "fixtureVersion": 1,
+  "protocolVersion": 2,
+  "provenance": {
+    "kind": "normative-synthetic",
+    "productionObserved": false,
+    "realModelCalls": false,
+    "description": "规范合成样例，依据当前本地source构造；固定虚构ID/文案/时间，独立case，不是生产观测、部署证明或真实模型输出。"
+  },
+  "cases": [
+    {
+      "id": "waiting",
+      "description": "完整waiting_approval快照；无助手最终回复，不占running槽。",
+      "snapshot": {
+        "protocolVersion": 2,
+        "capabilities": {
+          "approvalContinuation": true,
+          "askPromptEditable": true
+        },
+        "conversation": {
+          "id": "aconv_example_001",
+          "userId": "user_example_001",
+          "briefId": "brief_example_001",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:00:00.000Z"
+        },
+        "messages": [
+          {
+            "id": "amsg_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 1,
+            "role": "user",
+            "text": "创建一个停用的示例频道",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.queued",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null
+              },
+              "message": {
+                "id": "amsg_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 1,
+                "role": "user",
+                "text": "创建一个停用的示例频道",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 2,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 3,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.waiting_approval",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "waiting_approval",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": null
+              }
+            }
+          },
+          {
+            "id": 4,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.requested",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 1,
+                "status": "pending",
+                "decision": null,
+                "actionStatus": "not_started",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          }
+        ],
+        "executions": [
+          {
+            "id": "aexec_example_001",
+            "conversationId": "aconv_example_001",
+            "messageId": "amsg_example_001",
+            "requestId": "message-example-001",
+            "status": "waiting_approval",
+            "cancelRequestedAt": null,
+            "leaseUntil": null,
+            "error": null,
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "updatedAt": "2026-12-03T01:00:00.000Z",
+            "waitingRequestId": "aprop_example_001",
+            "resumeReason": null
+          }
+        ],
+        "activities": [],
+        "proposals": [
+          {
+            "id": "aprop_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "toolCallId": "call_example_001",
+            "operation": "channel.create",
+            "payload": {
+              "name": "示例频道",
+              "enabled": false
+            },
+            "preview": {
+              "operation": "channel.create",
+              "target": {
+                "id": null,
+                "name": "示例频道",
+                "kind": "channel"
+              },
+              "before": null,
+              "after": {
+                "name": "示例频道",
+                "prompt": "",
+                "tone": "",
+                "schedule": {},
+                "collectorSkillIds": [],
+                "enabled": false,
+                "kind": "channel",
+                "published": false,
+                "deleted": false
+              },
+              "changes": [
+                {
+                  "field": "name",
+                  "before": null,
+                  "after": "示例频道"
+                },
+                {
+                  "field": "prompt",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "tone",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "schedule",
+                  "before": null,
+                  "after": {}
+                },
+                {
+                  "field": "collectorSkillIds",
+                  "before": null,
+                  "after": []
+                },
+                {
+                  "field": "enabled",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "kind",
+                  "before": null,
+                  "after": "channel"
+                },
+                {
+                  "field": "published",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "deleted",
+                  "before": null,
+                  "after": false
+                }
+              ],
+              "sources": [],
+              "enabled": false,
+              "schedule": {},
+              "timeZone": "Asia/Shanghai",
+              "quota": {
+                "ownedCount": 1,
+                "limit": 8,
+                "afterCount": 2
+              },
+              "warnings": [
+                "创建后占用自建频道/事件配额；确认时重新校验"
+              ]
+            },
+            "summary": "创建频道「示例频道」，可以吗？",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "effects": [
+              "名称：示例频道",
+              "采集要求：清空（使用默认）",
+              "写作风格：清空（使用默认）",
+              "采集时间（Asia/Shanghai）：不定时采集",
+              "采集来源：无",
+              "停止自动采集",
+              "类型：channel",
+              "公开状态：否",
+              "删除状态：否"
+            ],
+            "warnings": [
+              {
+                "code": "operation_notice_1",
+                "message": "创建后占用自建频道/事件配额；确认时重新校验"
+              }
+            ],
+            "version": 1,
+            "status": "pending",
+            "decision": null,
+            "actionStatus": "not_started",
+            "result": null,
+            "expiresAt": "2026-12-03T01:15:00.000Z",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "decidedAt": null,
+            "appliedAt": null
+          }
+        ],
+        "artifacts": [],
+        "nextEventId": 4,
+        "nextMessageSeq": 1,
+        "nextExecutionCursor": 1,
+        "nextActivityCursor": 0,
+        "nextProposalCursor": 1,
+        "nextArtifactCursor": 0,
+        "hasMore": {
+          "messages": false,
+          "events": false,
+          "executions": false,
+          "activities": false,
+          "proposals": false,
+          "artifacts": false
+        }
+      }
+    },
+    {
+      "id": "approve_queued",
+      "description": "202完整回执；批准已记录但业务尚未执行。",
+      "request": {
+        "decision": "approve",
+        "requestId": "decision-example-001",
+        "expectedVersion": 1
+      },
+      "httpStatus": 202,
+      "decisionReceipt": {
+        "proposal": {
+          "id": "aprop_example_001",
+          "conversationId": "aconv_example_001",
+          "executionId": "aexec_example_001",
+          "toolCallId": "call_example_001",
+          "operation": "channel.create",
+          "payload": {
+            "name": "示例频道",
+            "enabled": false
+          },
+          "preview": {
+            "operation": "channel.create",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "before": null,
+            "after": {
+              "name": "示例频道",
+              "prompt": "",
+              "tone": "",
+              "schedule": {},
+              "collectorSkillIds": [],
+              "enabled": false,
+              "kind": "channel",
+              "published": false,
+              "deleted": false
+            },
+            "changes": [
+              {
+                "field": "name",
+                "before": null,
+                "after": "示例频道"
+              },
+              {
+                "field": "prompt",
+                "before": null,
+                "after": ""
+              },
+              {
+                "field": "tone",
+                "before": null,
+                "after": ""
+              },
+              {
+                "field": "schedule",
+                "before": null,
+                "after": {}
+              },
+              {
+                "field": "collectorSkillIds",
+                "before": null,
+                "after": []
+              },
+              {
+                "field": "enabled",
+                "before": null,
+                "after": false
+              },
+              {
+                "field": "kind",
+                "before": null,
+                "after": "channel"
+              },
+              {
+                "field": "published",
+                "before": null,
+                "after": false
+              },
+              {
+                "field": "deleted",
+                "before": null,
+                "after": false
+              }
+            ],
+            "sources": [],
+            "enabled": false,
+            "schedule": {},
+            "timeZone": "Asia/Shanghai",
+            "quota": {
+              "ownedCount": 1,
+              "limit": 8,
+              "afterCount": 2
+            },
+            "warnings": [
+              "创建后占用自建频道/事件配额；确认时重新校验"
+            ]
+          },
+          "summary": "创建频道「示例频道」，可以吗？",
+          "target": {
+            "id": null,
+            "name": "示例频道",
+            "kind": "channel"
+          },
+          "effects": [
+            "名称：示例频道",
+            "采集要求：清空（使用默认）",
+            "写作风格：清空（使用默认）",
+            "采集时间（Asia/Shanghai）：不定时采集",
+            "采集来源：无",
+            "停止自动采集",
+            "类型：channel",
+            "公开状态：否",
+            "删除状态：否"
+          ],
+          "warnings": [
+            {
+              "code": "operation_notice_1",
+              "message": "创建后占用自建频道/事件配额；确认时重新校验"
+            }
+          ],
+          "version": 2,
+          "status": "approved",
+          "decision": "approve",
+          "actionStatus": "queued",
+          "result": null,
+          "expiresAt": "2026-12-03T01:15:00.000Z",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "decidedAt": "2026-12-03T01:01:00.000Z",
+          "appliedAt": null
+        },
+        "execution": {
+          "id": "aexec_example_001",
+          "conversationId": "aconv_example_001",
+          "messageId": "amsg_example_001",
+          "requestId": "message-example-001",
+          "status": "queued",
+          "cancelRequestedAt": null,
+          "leaseUntil": null,
+          "error": null,
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:01:00.000Z",
+          "waitingRequestId": "aprop_example_001",
+          "resumeReason": "approval_decision"
+        },
+        "decisionMessage": {
+          "id": "amsg_example_002",
+          "conversationId": "aconv_example_001",
+          "executionId": "aexec_example_001",
+          "seq": 2,
+          "role": "user",
+          "text": "同意",
+          "status": "completed",
+          "createdAt": "2026-12-03T01:01:00.000Z",
+          "kind": "approval_decision",
+          "proposalId": "aprop_example_001",
+          "decision": "approve"
+        },
+        "reused": false
+      },
+      "snapshot": {
+        "protocolVersion": 2,
+        "capabilities": {
+          "approvalContinuation": true,
+          "askPromptEditable": true
+        },
+        "conversation": {
+          "id": "aconv_example_001",
+          "userId": "user_example_001",
+          "briefId": "brief_example_001",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:01:00.000Z"
+        },
+        "messages": [
+          {
+            "id": "amsg_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 1,
+            "role": "user",
+            "text": "创建一个停用的示例频道",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          },
+          {
+            "id": "amsg_example_002",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 2,
+            "role": "user",
+            "text": "同意",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "kind": "approval_decision",
+            "proposalId": "aprop_example_001",
+            "decision": "approve"
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.queued",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null
+              },
+              "message": {
+                "id": "amsg_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 1,
+                "role": "user",
+                "text": "创建一个停用的示例频道",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 2,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 3,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.waiting_approval",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "waiting_approval",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": null
+              }
+            }
+          },
+          {
+            "id": 4,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.requested",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 1,
+                "status": "pending",
+                "decision": null,
+                "actionStatus": "not_started",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          },
+          {
+            "id": 5,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.decided",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 2,
+                "status": "approved",
+                "decision": "approve",
+                "actionStatus": "queued",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": "2026-12-03T01:01:00.000Z",
+                "appliedAt": null
+              },
+              "requestId": "decision-example-001",
+              "decisionMessage": {
+                "id": "amsg_example_002",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 2,
+                "role": "user",
+                "text": "同意",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:01:00.000Z",
+                "kind": "approval_decision",
+                "proposalId": "aprop_example_001",
+                "decision": "approve"
+              }
+            }
+          },
+          {
+            "id": 6,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "message.created",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "message": {
+                "id": "amsg_example_002",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 2,
+                "role": "user",
+                "text": "同意",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:01:00.000Z",
+                "kind": "approval_decision",
+                "proposalId": "aprop_example_001",
+                "decision": "approve"
+              }
+            }
+          },
+          {
+            "id": 7,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.resumed",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:01:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": "approval_decision"
+              }
+            }
+          }
+        ],
+        "executions": [
+          {
+            "id": "aexec_example_001",
+            "conversationId": "aconv_example_001",
+            "messageId": "amsg_example_001",
+            "requestId": "message-example-001",
+            "status": "queued",
+            "cancelRequestedAt": null,
+            "leaseUntil": null,
+            "error": null,
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "updatedAt": "2026-12-03T01:01:00.000Z",
+            "waitingRequestId": "aprop_example_001",
+            "resumeReason": "approval_decision"
+          }
+        ],
+        "activities": [],
+        "proposals": [
+          {
+            "id": "aprop_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "toolCallId": "call_example_001",
+            "operation": "channel.create",
+            "payload": {
+              "name": "示例频道",
+              "enabled": false
+            },
+            "preview": {
+              "operation": "channel.create",
+              "target": {
+                "id": null,
+                "name": "示例频道",
+                "kind": "channel"
+              },
+              "before": null,
+              "after": {
+                "name": "示例频道",
+                "prompt": "",
+                "tone": "",
+                "schedule": {},
+                "collectorSkillIds": [],
+                "enabled": false,
+                "kind": "channel",
+                "published": false,
+                "deleted": false
+              },
+              "changes": [
+                {
+                  "field": "name",
+                  "before": null,
+                  "after": "示例频道"
+                },
+                {
+                  "field": "prompt",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "tone",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "schedule",
+                  "before": null,
+                  "after": {}
+                },
+                {
+                  "field": "collectorSkillIds",
+                  "before": null,
+                  "after": []
+                },
+                {
+                  "field": "enabled",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "kind",
+                  "before": null,
+                  "after": "channel"
+                },
+                {
+                  "field": "published",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "deleted",
+                  "before": null,
+                  "after": false
+                }
+              ],
+              "sources": [],
+              "enabled": false,
+              "schedule": {},
+              "timeZone": "Asia/Shanghai",
+              "quota": {
+                "ownedCount": 1,
+                "limit": 8,
+                "afterCount": 2
+              },
+              "warnings": [
+                "创建后占用自建频道/事件配额；确认时重新校验"
+              ]
+            },
+            "summary": "创建频道「示例频道」，可以吗？",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "effects": [
+              "名称：示例频道",
+              "采集要求：清空（使用默认）",
+              "写作风格：清空（使用默认）",
+              "采集时间（Asia/Shanghai）：不定时采集",
+              "采集来源：无",
+              "停止自动采集",
+              "类型：channel",
+              "公开状态：否",
+              "删除状态：否"
+            ],
+            "warnings": [
+              {
+                "code": "operation_notice_1",
+                "message": "创建后占用自建频道/事件配额；确认时重新校验"
+              }
+            ],
+            "version": 2,
+            "status": "approved",
+            "decision": "approve",
+            "actionStatus": "queued",
+            "result": null,
+            "expiresAt": "2026-12-03T01:15:00.000Z",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "decidedAt": "2026-12-03T01:01:00.000Z",
+            "appliedAt": null
+          }
+        ],
+        "artifacts": [],
+        "nextEventId": 7,
+        "nextMessageSeq": 2,
+        "nextExecutionCursor": 1,
+        "nextActivityCursor": 0,
+        "nextProposalCursor": 1,
+        "nextArtifactCursor": 0,
+        "hasMore": {
+          "messages": false,
+          "events": false,
+          "executions": false,
+          "activities": false,
+          "proposals": false,
+          "artifacts": false
+        }
+      }
+    },
+    {
+      "id": "action_success_message_completed",
+      "description": "真实动作成功与助手completed消息分开；approved本身不代表成功。",
+      "snapshot": {
+        "protocolVersion": 2,
+        "capabilities": {
+          "approvalContinuation": true,
+          "askPromptEditable": true
+        },
+        "conversation": {
+          "id": "aconv_example_001",
+          "userId": "user_example_001",
+          "briefId": "brief_example_001",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:02:00.000Z"
+        },
+        "messages": [
+          {
+            "id": "amsg_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 1,
+            "role": "user",
+            "text": "创建一个停用的示例频道",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          },
+          {
+            "id": "amsg_example_002",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 2,
+            "role": "user",
+            "text": "同意",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "kind": "approval_decision",
+            "proposalId": "aprop_example_001",
+            "decision": "approve"
+          },
+          {
+            "id": "amsg_example_003",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 3,
+            "role": "assistant",
+            "text": "已创建示例频道，当前保持停用。",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.queued",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null
+              },
+              "message": {
+                "id": "amsg_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 1,
+                "role": "user",
+                "text": "创建一个停用的示例频道",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 2,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 3,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.waiting_approval",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "waiting_approval",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": null
+              }
+            }
+          },
+          {
+            "id": 4,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.requested",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 1,
+                "status": "pending",
+                "decision": null,
+                "actionStatus": "not_started",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          },
+          {
+            "id": 5,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.decided",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 2,
+                "status": "approved",
+                "decision": "approve",
+                "actionStatus": "queued",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": "2026-12-03T01:01:00.000Z",
+                "appliedAt": null
+              },
+              "requestId": "decision-example-001",
+              "decisionMessage": {
+                "id": "amsg_example_002",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 2,
+                "role": "user",
+                "text": "同意",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:01:00.000Z",
+                "kind": "approval_decision",
+                "proposalId": "aprop_example_001",
+                "decision": "approve"
+              }
+            }
+          },
+          {
+            "id": 6,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "message.created",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "message": {
+                "id": "amsg_example_002",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 2,
+                "role": "user",
+                "text": "同意",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:01:00.000Z",
+                "kind": "approval_decision",
+                "proposalId": "aprop_example_001",
+                "decision": "approve"
+              }
+            }
+          },
+          {
+            "id": 7,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.resumed",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:01:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": "approval_decision"
+              }
+            }
+          },
+          {
+            "id": 8,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 9,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.action_started",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposalId": "aprop_example_001",
+              "actionStatus": "running"
+            }
+          },
+          {
+            "id": 10,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.action_succeeded",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 3,
+                "status": "approved",
+                "decision": "approve",
+                "actionStatus": "succeeded",
+                "result": {
+                  "decision": "approve",
+                  "status": "succeeded",
+                  "result": {
+                    "channelId": "channel_example_created_001"
+                  }
+                },
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": "2026-12-03T01:01:00.000Z",
+                "appliedAt": "2026-12-03T01:02:00.000Z"
+              }
+            }
+          },
+          {
+            "id": 11,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "message.created",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "message": {
+                "id": "amsg_example_003",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 3,
+                "role": "assistant",
+                "text": "已创建示例频道，当前保持停用。",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:02:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 12,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.completed",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "completed",
+              "error": null
+            }
+          }
+        ],
+        "executions": [
+          {
+            "id": "aexec_example_001",
+            "conversationId": "aconv_example_001",
+            "messageId": "amsg_example_001",
+            "requestId": "message-example-001",
+            "status": "completed",
+            "cancelRequestedAt": null,
+            "leaseUntil": null,
+            "error": null,
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "updatedAt": "2026-12-03T01:02:00.000Z",
+            "waitingRequestId": "aprop_example_001",
+            "resumeReason": "approval_decision"
+          }
+        ],
+        "activities": [],
+        "proposals": [
+          {
+            "id": "aprop_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "toolCallId": "call_example_001",
+            "operation": "channel.create",
+            "payload": {
+              "name": "示例频道",
+              "enabled": false
+            },
+            "preview": {
+              "operation": "channel.create",
+              "target": {
+                "id": null,
+                "name": "示例频道",
+                "kind": "channel"
+              },
+              "before": null,
+              "after": {
+                "name": "示例频道",
+                "prompt": "",
+                "tone": "",
+                "schedule": {},
+                "collectorSkillIds": [],
+                "enabled": false,
+                "kind": "channel",
+                "published": false,
+                "deleted": false
+              },
+              "changes": [
+                {
+                  "field": "name",
+                  "before": null,
+                  "after": "示例频道"
+                },
+                {
+                  "field": "prompt",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "tone",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "schedule",
+                  "before": null,
+                  "after": {}
+                },
+                {
+                  "field": "collectorSkillIds",
+                  "before": null,
+                  "after": []
+                },
+                {
+                  "field": "enabled",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "kind",
+                  "before": null,
+                  "after": "channel"
+                },
+                {
+                  "field": "published",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "deleted",
+                  "before": null,
+                  "after": false
+                }
+              ],
+              "sources": [],
+              "enabled": false,
+              "schedule": {},
+              "timeZone": "Asia/Shanghai",
+              "quota": {
+                "ownedCount": 1,
+                "limit": 8,
+                "afterCount": 2
+              },
+              "warnings": [
+                "创建后占用自建频道/事件配额；确认时重新校验"
+              ]
+            },
+            "summary": "创建频道「示例频道」，可以吗？",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "effects": [
+              "名称：示例频道",
+              "采集要求：清空（使用默认）",
+              "写作风格：清空（使用默认）",
+              "采集时间（Asia/Shanghai）：不定时采集",
+              "采集来源：无",
+              "停止自动采集",
+              "类型：channel",
+              "公开状态：否",
+              "删除状态：否"
+            ],
+            "warnings": [
+              {
+                "code": "operation_notice_1",
+                "message": "创建后占用自建频道/事件配额；确认时重新校验"
+              }
+            ],
+            "version": 3,
+            "status": "approved",
+            "decision": "approve",
+            "actionStatus": "succeeded",
+            "result": {
+              "decision": "approve",
+              "status": "succeeded",
+              "result": {
+                "channelId": "channel_example_created_001"
+              }
+            },
+            "expiresAt": "2026-12-03T01:15:00.000Z",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "decidedAt": "2026-12-03T01:01:00.000Z",
+            "appliedAt": "2026-12-03T01:02:00.000Z"
+          }
+        ],
+        "artifacts": [],
+        "nextEventId": 12,
+        "nextMessageSeq": 3,
+        "nextExecutionCursor": 1,
+        "nextActivityCursor": 0,
+        "nextProposalCursor": 1,
+        "nextArtifactCursor": 0,
+        "hasMore": {
+          "messages": false,
+          "events": false,
+          "executions": false,
+          "activities": false,
+          "proposals": false,
+          "artifacts": false
+        }
+      }
+    },
+    {
+      "id": "reject_skip",
+      "description": "拒绝后同一执行恢复，工具结果user_denied，无原业务效果。",
+      "request": {
+        "decision": "reject",
+        "requestId": "decision-example-reject",
+        "expectedVersion": 1
+      },
+      "decisionReceipt": {
+        "proposal": {
+          "id": "aprop_example_001",
+          "conversationId": "aconv_example_001",
+          "executionId": "aexec_example_001",
+          "toolCallId": "call_example_001",
+          "operation": "channel.create",
+          "payload": {
+            "name": "示例频道",
+            "enabled": false
+          },
+          "preview": {
+            "operation": "channel.create",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "before": null,
+            "after": {
+              "name": "示例频道",
+              "prompt": "",
+              "tone": "",
+              "schedule": {},
+              "collectorSkillIds": [],
+              "enabled": false,
+              "kind": "channel",
+              "published": false,
+              "deleted": false
+            },
+            "changes": [
+              {
+                "field": "name",
+                "before": null,
+                "after": "示例频道"
+              },
+              {
+                "field": "prompt",
+                "before": null,
+                "after": ""
+              },
+              {
+                "field": "tone",
+                "before": null,
+                "after": ""
+              },
+              {
+                "field": "schedule",
+                "before": null,
+                "after": {}
+              },
+              {
+                "field": "collectorSkillIds",
+                "before": null,
+                "after": []
+              },
+              {
+                "field": "enabled",
+                "before": null,
+                "after": false
+              },
+              {
+                "field": "kind",
+                "before": null,
+                "after": "channel"
+              },
+              {
+                "field": "published",
+                "before": null,
+                "after": false
+              },
+              {
+                "field": "deleted",
+                "before": null,
+                "after": false
+              }
+            ],
+            "sources": [],
+            "enabled": false,
+            "schedule": {},
+            "timeZone": "Asia/Shanghai",
+            "quota": {
+              "ownedCount": 1,
+              "limit": 8,
+              "afterCount": 2
+            },
+            "warnings": [
+              "创建后占用自建频道/事件配额；确认时重新校验"
+            ]
+          },
+          "summary": "创建频道「示例频道」，可以吗？",
+          "target": {
+            "id": null,
+            "name": "示例频道",
+            "kind": "channel"
+          },
+          "effects": [
+            "名称：示例频道",
+            "采集要求：清空（使用默认）",
+            "写作风格：清空（使用默认）",
+            "采集时间（Asia/Shanghai）：不定时采集",
+            "采集来源：无",
+            "停止自动采集",
+            "类型：channel",
+            "公开状态：否",
+            "删除状态：否"
+          ],
+          "warnings": [
+            {
+              "code": "operation_notice_1",
+              "message": "创建后占用自建频道/事件配额；确认时重新校验"
+            }
+          ],
+          "version": 2,
+          "status": "rejected",
+          "decision": "reject",
+          "actionStatus": "queued",
+          "result": null,
+          "expiresAt": "2026-12-03T01:15:00.000Z",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "decidedAt": "2026-12-03T01:01:00.000Z",
+          "appliedAt": null
+        },
+        "execution": {
+          "id": "aexec_example_001",
+          "conversationId": "aconv_example_001",
+          "messageId": "amsg_example_001",
+          "requestId": "message-example-001",
+          "status": "queued",
+          "cancelRequestedAt": null,
+          "leaseUntil": null,
+          "error": null,
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:01:00.000Z",
+          "waitingRequestId": "aprop_example_001",
+          "resumeReason": "approval_decision"
+        },
+        "decisionMessage": {
+          "id": "amsg_example_002",
+          "conversationId": "aconv_example_001",
+          "executionId": "aexec_example_001",
+          "seq": 2,
+          "role": "user",
+          "text": "拒绝",
+          "status": "completed",
+          "createdAt": "2026-12-03T01:01:00.000Z",
+          "kind": "approval_decision",
+          "proposalId": "aprop_example_001",
+          "decision": "reject"
+        },
+        "reused": false
+      },
+      "snapshot": {
+        "protocolVersion": 2,
+        "capabilities": {
+          "approvalContinuation": true,
+          "askPromptEditable": true
+        },
+        "conversation": {
+          "id": "aconv_example_001",
+          "userId": "user_example_001",
+          "briefId": "brief_example_001",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:02:00.000Z"
+        },
+        "messages": [
+          {
+            "id": "amsg_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 1,
+            "role": "user",
+            "text": "创建一个停用的示例频道",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          },
+          {
+            "id": "amsg_example_002",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 2,
+            "role": "user",
+            "text": "拒绝",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "kind": "approval_decision",
+            "proposalId": "aprop_example_001",
+            "decision": "reject"
+          },
+          {
+            "id": "amsg_example_003",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 3,
+            "role": "assistant",
+            "text": "已跳过，不会创建该频道。",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.queued",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null
+              },
+              "message": {
+                "id": "amsg_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 1,
+                "role": "user",
+                "text": "创建一个停用的示例频道",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 2,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 3,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.waiting_approval",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "waiting_approval",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": null
+              }
+            }
+          },
+          {
+            "id": 4,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.requested",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 1,
+                "status": "pending",
+                "decision": null,
+                "actionStatus": "not_started",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          },
+          {
+            "id": 5,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.decided",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 2,
+                "status": "rejected",
+                "decision": "reject",
+                "actionStatus": "queued",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": "2026-12-03T01:01:00.000Z",
+                "appliedAt": null
+              },
+              "requestId": "decision-example-reject",
+              "decisionMessage": {
+                "id": "amsg_example_002",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 2,
+                "role": "user",
+                "text": "拒绝",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:01:00.000Z",
+                "kind": "approval_decision",
+                "proposalId": "aprop_example_001",
+                "decision": "reject"
+              }
+            }
+          },
+          {
+            "id": 6,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "message.created",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "message": {
+                "id": "amsg_example_002",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 2,
+                "role": "user",
+                "text": "拒绝",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:01:00.000Z",
+                "kind": "approval_decision",
+                "proposalId": "aprop_example_001",
+                "decision": "reject"
+              }
+            }
+          },
+          {
+            "id": 7,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.resumed",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:01:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": "approval_decision"
+              }
+            }
+          },
+          {
+            "id": 8,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 9,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.action_skipped",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 3,
+                "status": "rejected",
+                "decision": "reject",
+                "actionStatus": "skipped",
+                "result": {
+                  "decision": "reject",
+                  "status": "skipped",
+                  "reason": "user_denied",
+                  "result": null
+                },
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": "2026-12-03T01:01:00.000Z",
+                "appliedAt": "2026-12-03T01:02:00.000Z"
+              }
+            }
+          },
+          {
+            "id": 10,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "message.created",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "message": {
+                "id": "amsg_example_003",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 3,
+                "role": "assistant",
+                "text": "已跳过，不会创建该频道。",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:02:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 11,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.completed",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "completed",
+              "error": null
+            }
+          }
+        ],
+        "executions": [
+          {
+            "id": "aexec_example_001",
+            "conversationId": "aconv_example_001",
+            "messageId": "amsg_example_001",
+            "requestId": "message-example-001",
+            "status": "completed",
+            "cancelRequestedAt": null,
+            "leaseUntil": null,
+            "error": null,
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "updatedAt": "2026-12-03T01:02:00.000Z",
+            "waitingRequestId": "aprop_example_001",
+            "resumeReason": "approval_decision"
+          }
+        ],
+        "activities": [],
+        "proposals": [
+          {
+            "id": "aprop_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "toolCallId": "call_example_001",
+            "operation": "channel.create",
+            "payload": {
+              "name": "示例频道",
+              "enabled": false
+            },
+            "preview": {
+              "operation": "channel.create",
+              "target": {
+                "id": null,
+                "name": "示例频道",
+                "kind": "channel"
+              },
+              "before": null,
+              "after": {
+                "name": "示例频道",
+                "prompt": "",
+                "tone": "",
+                "schedule": {},
+                "collectorSkillIds": [],
+                "enabled": false,
+                "kind": "channel",
+                "published": false,
+                "deleted": false
+              },
+              "changes": [
+                {
+                  "field": "name",
+                  "before": null,
+                  "after": "示例频道"
+                },
+                {
+                  "field": "prompt",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "tone",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "schedule",
+                  "before": null,
+                  "after": {}
+                },
+                {
+                  "field": "collectorSkillIds",
+                  "before": null,
+                  "after": []
+                },
+                {
+                  "field": "enabled",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "kind",
+                  "before": null,
+                  "after": "channel"
+                },
+                {
+                  "field": "published",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "deleted",
+                  "before": null,
+                  "after": false
+                }
+              ],
+              "sources": [],
+              "enabled": false,
+              "schedule": {},
+              "timeZone": "Asia/Shanghai",
+              "quota": {
+                "ownedCount": 1,
+                "limit": 8,
+                "afterCount": 2
+              },
+              "warnings": [
+                "创建后占用自建频道/事件配额；确认时重新校验"
+              ]
+            },
+            "summary": "创建频道「示例频道」，可以吗？",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "effects": [
+              "名称：示例频道",
+              "采集要求：清空（使用默认）",
+              "写作风格：清空（使用默认）",
+              "采集时间（Asia/Shanghai）：不定时采集",
+              "采集来源：无",
+              "停止自动采集",
+              "类型：channel",
+              "公开状态：否",
+              "删除状态：否"
+            ],
+            "warnings": [
+              {
+                "code": "operation_notice_1",
+                "message": "创建后占用自建频道/事件配额；确认时重新校验"
+              }
+            ],
+            "version": 3,
+            "status": "rejected",
+            "decision": "reject",
+            "actionStatus": "skipped",
+            "result": {
+              "decision": "reject",
+              "status": "skipped",
+              "reason": "user_denied",
+              "result": null
+            },
+            "expiresAt": "2026-12-03T01:15:00.000Z",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "decidedAt": "2026-12-03T01:01:00.000Z",
+            "appliedAt": "2026-12-03T01:02:00.000Z"
+          }
+        ],
+        "artifacts": [],
+        "nextEventId": 11,
+        "nextMessageSeq": 3,
+        "nextExecutionCursor": 1,
+        "nextActivityCursor": 0,
+        "nextProposalCursor": 1,
+        "nextArtifactCursor": 0,
+        "hasMore": {
+          "messages": false,
+          "events": false,
+          "executions": false,
+          "activities": false,
+          "proposals": false,
+          "artifacts": false
+        }
+      }
+    },
+    {
+      "id": "expire",
+      "description": "过期由worker扫描持久化并恢复原执行；无用户决定消息，不执行旧动作。",
+      "snapshot": {
+        "protocolVersion": 2,
+        "capabilities": {
+          "approvalContinuation": true,
+          "askPromptEditable": true
+        },
+        "conversation": {
+          "id": "aconv_example_001",
+          "userId": "user_example_001",
+          "briefId": "brief_example_001",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:00:00.000Z"
+        },
+        "messages": [
+          {
+            "id": "amsg_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 1,
+            "role": "user",
+            "text": "创建一个停用的示例频道",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.queued",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null
+              },
+              "message": {
+                "id": "amsg_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 1,
+                "role": "user",
+                "text": "创建一个停用的示例频道",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 2,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 3,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.waiting_approval",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "waiting_approval",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": null
+              }
+            }
+          },
+          {
+            "id": 4,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.requested",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 1,
+                "status": "pending",
+                "decision": null,
+                "actionStatus": "not_started",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          },
+          {
+            "id": 5,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.action_skipped",
+            "createdAt": "2026-12-03T01:16:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 2,
+                "status": "expired",
+                "decision": null,
+                "actionStatus": "skipped",
+                "result": {
+                  "decision": null,
+                  "status": "skipped",
+                  "reason": "proposal_expired",
+                  "result": null
+                },
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          },
+          {
+            "id": 6,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.resumed",
+            "createdAt": "2026-12-03T01:16:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:16:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": "approval_expired"
+              },
+              "resumeReason": "approval_expired"
+            }
+          }
+        ],
+        "executions": [
+          {
+            "id": "aexec_example_001",
+            "conversationId": "aconv_example_001",
+            "messageId": "amsg_example_001",
+            "requestId": "message-example-001",
+            "status": "queued",
+            "cancelRequestedAt": null,
+            "leaseUntil": null,
+            "error": null,
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "updatedAt": "2026-12-03T01:16:00.000Z",
+            "waitingRequestId": "aprop_example_001",
+            "resumeReason": "approval_expired"
+          }
+        ],
+        "activities": [],
+        "proposals": [
+          {
+            "id": "aprop_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "toolCallId": "call_example_001",
+            "operation": "channel.create",
+            "payload": {
+              "name": "示例频道",
+              "enabled": false
+            },
+            "preview": {
+              "operation": "channel.create",
+              "target": {
+                "id": null,
+                "name": "示例频道",
+                "kind": "channel"
+              },
+              "before": null,
+              "after": {
+                "name": "示例频道",
+                "prompt": "",
+                "tone": "",
+                "schedule": {},
+                "collectorSkillIds": [],
+                "enabled": false,
+                "kind": "channel",
+                "published": false,
+                "deleted": false
+              },
+              "changes": [
+                {
+                  "field": "name",
+                  "before": null,
+                  "after": "示例频道"
+                },
+                {
+                  "field": "prompt",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "tone",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "schedule",
+                  "before": null,
+                  "after": {}
+                },
+                {
+                  "field": "collectorSkillIds",
+                  "before": null,
+                  "after": []
+                },
+                {
+                  "field": "enabled",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "kind",
+                  "before": null,
+                  "after": "channel"
+                },
+                {
+                  "field": "published",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "deleted",
+                  "before": null,
+                  "after": false
+                }
+              ],
+              "sources": [],
+              "enabled": false,
+              "schedule": {},
+              "timeZone": "Asia/Shanghai",
+              "quota": {
+                "ownedCount": 1,
+                "limit": 8,
+                "afterCount": 2
+              },
+              "warnings": [
+                "创建后占用自建频道/事件配额；确认时重新校验"
+              ]
+            },
+            "summary": "创建频道「示例频道」，可以吗？",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "effects": [
+              "名称：示例频道",
+              "采集要求：清空（使用默认）",
+              "写作风格：清空（使用默认）",
+              "采集时间（Asia/Shanghai）：不定时采集",
+              "采集来源：无",
+              "停止自动采集",
+              "类型：channel",
+              "公开状态：否",
+              "删除状态：否"
+            ],
+            "warnings": [
+              {
+                "code": "operation_notice_1",
+                "message": "创建后占用自建频道/事件配额；确认时重新校验"
+              }
+            ],
+            "version": 2,
+            "status": "expired",
+            "decision": null,
+            "actionStatus": "skipped",
+            "result": {
+              "decision": null,
+              "status": "skipped",
+              "reason": "proposal_expired",
+              "result": null
+            },
+            "expiresAt": "2026-12-03T01:15:00.000Z",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "decidedAt": null,
+            "appliedAt": null
+          }
+        ],
+        "artifacts": [],
+        "nextEventId": 6,
+        "nextMessageSeq": 1,
+        "nextExecutionCursor": 1,
+        "nextActivityCursor": 0,
+        "nextProposalCursor": 1,
+        "nextArtifactCursor": 0,
+        "hasMore": {
+          "messages": false,
+          "events": false,
+          "executions": false,
+          "activities": false,
+          "proposals": false,
+          "artifacts": false
+        }
+      }
+    },
+    {
+      "id": "stop",
+      "description": "等待时停止；pending失效，cancel响应是完整Execution。",
+      "snapshot": {
+        "protocolVersion": 2,
+        "capabilities": {
+          "approvalContinuation": true,
+          "askPromptEditable": true
+        },
+        "conversation": {
+          "id": "aconv_example_001",
+          "userId": "user_example_001",
+          "briefId": "brief_example_001",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:00:00.000Z"
+        },
+        "messages": [
+          {
+            "id": "amsg_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 1,
+            "role": "user",
+            "text": "创建一个停用的示例频道",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.queued",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null
+              },
+              "message": {
+                "id": "amsg_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 1,
+                "role": "user",
+                "text": "创建一个停用的示例频道",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 2,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 3,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.waiting_approval",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "waiting_approval",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": null
+              }
+            }
+          },
+          {
+            "id": 4,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.requested",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 1,
+                "status": "pending",
+                "decision": null,
+                "actionStatus": "not_started",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          },
+          {
+            "id": 5,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "proposal.invalidated",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposalId": "aprop_example_001",
+              "status": "invalidated",
+              "code": "execution_stopped"
+            }
+          },
+          {
+            "id": 6,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.cancelled",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "cancelled",
+              "error": null
+            }
+          }
+        ],
+        "executions": [
+          {
+            "id": "aexec_example_001",
+            "conversationId": "aconv_example_001",
+            "messageId": "amsg_example_001",
+            "requestId": "message-example-001",
+            "status": "cancelled",
+            "cancelRequestedAt": "2026-12-03T01:02:00.000Z",
+            "leaseUntil": null,
+            "error": null,
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "updatedAt": "2026-12-03T01:02:00.000Z",
+            "waitingRequestId": "aprop_example_001",
+            "resumeReason": null
+          }
+        ],
+        "activities": [],
+        "proposals": [
+          {
+            "id": "aprop_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "toolCallId": "call_example_001",
+            "operation": "channel.create",
+            "payload": {
+              "name": "示例频道",
+              "enabled": false
+            },
+            "preview": {
+              "operation": "channel.create",
+              "target": {
+                "id": null,
+                "name": "示例频道",
+                "kind": "channel"
+              },
+              "before": null,
+              "after": {
+                "name": "示例频道",
+                "prompt": "",
+                "tone": "",
+                "schedule": {},
+                "collectorSkillIds": [],
+                "enabled": false,
+                "kind": "channel",
+                "published": false,
+                "deleted": false
+              },
+              "changes": [
+                {
+                  "field": "name",
+                  "before": null,
+                  "after": "示例频道"
+                },
+                {
+                  "field": "prompt",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "tone",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "schedule",
+                  "before": null,
+                  "after": {}
+                },
+                {
+                  "field": "collectorSkillIds",
+                  "before": null,
+                  "after": []
+                },
+                {
+                  "field": "enabled",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "kind",
+                  "before": null,
+                  "after": "channel"
+                },
+                {
+                  "field": "published",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "deleted",
+                  "before": null,
+                  "after": false
+                }
+              ],
+              "sources": [],
+              "enabled": false,
+              "schedule": {},
+              "timeZone": "Asia/Shanghai",
+              "quota": {
+                "ownedCount": 1,
+                "limit": 8,
+                "afterCount": 2
+              },
+              "warnings": [
+                "创建后占用自建频道/事件配额；确认时重新校验"
+              ]
+            },
+            "summary": "创建频道「示例频道」，可以吗？",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "effects": [
+              "名称：示例频道",
+              "采集要求：清空（使用默认）",
+              "写作风格：清空（使用默认）",
+              "采集时间（Asia/Shanghai）：不定时采集",
+              "采集来源：无",
+              "停止自动采集",
+              "类型：channel",
+              "公开状态：否",
+              "删除状态：否"
+            ],
+            "warnings": [
+              {
+                "code": "operation_notice_1",
+                "message": "创建后占用自建频道/事件配额；确认时重新校验"
+              }
+            ],
+            "version": 2,
+            "status": "invalidated",
+            "decision": null,
+            "actionStatus": "skipped",
+            "result": {
+              "decision": null,
+              "status": "skipped",
+              "reason": "execution_stopped",
+              "result": null
+            },
+            "expiresAt": "2026-12-03T01:15:00.000Z",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "decidedAt": "2026-12-03T01:02:00.000Z",
+            "appliedAt": null
+          }
+        ],
+        "artifacts": [],
+        "nextEventId": 6,
+        "nextMessageSeq": 1,
+        "nextExecutionCursor": 1,
+        "nextActivityCursor": 0,
+        "nextProposalCursor": 1,
+        "nextArtifactCursor": 0,
+        "hasMore": {
+          "messages": false,
+          "events": false,
+          "executions": false,
+          "activities": false,
+          "proposals": false,
+          "artifacts": false
+        }
+      }
+    },
+    {
+      "id": "revoke",
+      "description": "权限撤销后snapshot/events/decision 404，SSE发瞬时access.revoked后断开；只允许actor-owned最小receipt。",
+      "httpStatus": 404,
+      "error": {
+        "error": {
+          "code": "not_found",
+          "message": "对话或日报不可见"
+        }
+      },
+      "sseAccessRevoked": {
+        "code": "not_found"
+      },
+      "minimalReceipt": {
+        "id": "aprop_example_001",
+        "conversationId": "aconv_example_001",
+        "executionId": "aexec_example_001",
+        "status": "invalidated",
+        "decision": null,
+        "actionStatus": "skipped",
+        "version": 2,
+        "appliedAt": null,
+        "result": {
+          "decision": null,
+          "status": "skipped",
+          "reason": "execution_stopped",
+          "result": null,
+          "accessLost": false
+        }
+      }
+    },
+    {
+      "id": "source_unsubscribe_access_lost",
+      "description": "当前源撤订成功后只读最小receipt，不再读日报/历史/文件或调用模型；事件中的proposal也是最小receipt。events为已授权事务形状样例，不承诺失权后SSE仍可读取。",
+      "snapshot": {
+        "protocolVersion": 2,
+        "capabilities": {
+          "approvalContinuation": true,
+          "askPromptEditable": true
+        },
+        "conversation": {
+          "id": "aconv_example_001",
+          "userId": "user_example_001",
+          "briefId": "brief_example_001",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:00:00.000Z"
+        },
+        "messages": [
+          {
+            "id": "amsg_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 1,
+            "role": "user",
+            "text": "取消订阅本日报来源",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.waiting_approval",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "waiting_approval",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": null
+              }
+            }
+          },
+          {
+            "id": 2,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.requested",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.unsubscribe",
+                "payload": {
+                  "channelId": "channel_example_source_001"
+                },
+                "preview": {
+                  "operation": "channel.unsubscribe",
+                  "target": {
+                    "id": "channel_example_source_001",
+                    "name": "示例日报来源",
+                    "kind": "channel"
+                  },
+                  "before": {
+                    "subscribed": true,
+                    "color": "#446688"
+                  },
+                  "after": {
+                    "subscribed": false,
+                    "color": null
+                  },
+                  "changes": [
+                    {
+                      "field": "subscribed",
+                      "before": true,
+                      "after": false
+                    },
+                    {
+                      "field": "color",
+                      "before": "#446688",
+                      "after": null
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": null,
+                  "schedule": null,
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 1
+                  },
+                  "warnings": []
+                },
+                "summary": "取消订阅频道「示例日报来源」，可以吗？",
+                "target": {
+                  "id": "channel_example_source_001",
+                  "name": "示例日报来源",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "订阅状态：否",
+                  "订阅颜色：无"
+                ],
+                "warnings": [
+                  {
+                    "code": "brief_access_will_end",
+                    "message": "操作成功后将无法访问本日报及其私人对话"
+                  }
+                ],
+                "version": 1,
+                "status": "pending",
+                "decision": null,
+                "actionStatus": "not_started",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          }
+        ],
+        "executions": [
+          {
+            "id": "aexec_example_001",
+            "conversationId": "aconv_example_001",
+            "messageId": "amsg_example_001",
+            "requestId": "message-example-001",
+            "status": "waiting_approval",
+            "cancelRequestedAt": null,
+            "leaseUntil": null,
+            "error": null,
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "updatedAt": "2026-12-03T01:00:00.000Z",
+            "waitingRequestId": "aprop_example_001",
+            "resumeReason": null
+          }
+        ],
+        "activities": [],
+        "proposals": [
+          {
+            "id": "aprop_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "toolCallId": "call_example_001",
+            "operation": "channel.unsubscribe",
+            "payload": {
+              "channelId": "channel_example_source_001"
+            },
+            "preview": {
+              "operation": "channel.unsubscribe",
+              "target": {
+                "id": "channel_example_source_001",
+                "name": "示例日报来源",
+                "kind": "channel"
+              },
+              "before": {
+                "subscribed": true,
+                "color": "#446688"
+              },
+              "after": {
+                "subscribed": false,
+                "color": null
+              },
+              "changes": [
+                {
+                  "field": "subscribed",
+                  "before": true,
+                  "after": false
+                },
+                {
+                  "field": "color",
+                  "before": "#446688",
+                  "after": null
+                }
+              ],
+              "sources": [],
+              "enabled": null,
+              "schedule": null,
+              "timeZone": "Asia/Shanghai",
+              "quota": {
+                "ownedCount": 1,
+                "limit": 8,
+                "afterCount": 1
+              },
+              "warnings": []
+            },
+            "summary": "取消订阅频道「示例日报来源」，可以吗？",
+            "target": {
+              "id": "channel_example_source_001",
+              "name": "示例日报来源",
+              "kind": "channel"
+            },
+            "effects": [
+              "订阅状态：否",
+              "订阅颜色：无"
+            ],
+            "warnings": [
+              {
+                "code": "brief_access_will_end",
+                "message": "操作成功后将无法访问本日报及其私人对话"
+              }
+            ],
+            "version": 1,
+            "status": "pending",
+            "decision": null,
+            "actionStatus": "not_started",
+            "result": null,
+            "expiresAt": "2026-12-03T01:15:00.000Z",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "decidedAt": null,
+            "appliedAt": null
+          }
+        ],
+        "artifacts": [],
+        "nextEventId": 2,
+        "nextMessageSeq": 1,
+        "nextExecutionCursor": 1,
+        "nextActivityCursor": 0,
+        "nextProposalCursor": 1,
+        "nextArtifactCursor": 0,
+        "hasMore": {
+          "messages": false,
+          "events": false,
+          "executions": false,
+          "activities": false,
+          "proposals": false,
+          "artifacts": false
+        }
+      },
+      "minimalReceipt": {
+        "id": "aprop_example_001",
+        "conversationId": "aconv_example_001",
+        "executionId": "aexec_example_001",
+        "status": "approved",
+        "decision": "approve",
+        "actionStatus": "succeeded",
+        "version": 3,
+        "appliedAt": "2026-12-03T01:02:00.000Z",
+        "result": {
+          "decision": "approve",
+          "status": "succeeded",
+          "reason": null,
+          "result": {
+            "channelId": "channel_example_source_001",
+            "subscribed": false
+          },
+          "accessLost": true
+        }
+      },
+      "events": [
+        {
+          "id": 10,
+          "conversationId": "aconv_example_001",
+          "executionId": "aexec_example_001",
+          "type": "approval.action_succeeded",
+          "createdAt": "2026-12-03T01:02:00.000Z",
+          "payload": {
+            "proposal": {
+              "id": "aprop_example_001",
+              "conversationId": "aconv_example_001",
+              "executionId": "aexec_example_001",
+              "status": "approved",
+              "decision": "approve",
+              "actionStatus": "succeeded",
+              "version": 3,
+              "appliedAt": "2026-12-03T01:02:00.000Z",
+              "result": {
+                "decision": "approve",
+                "status": "succeeded",
+                "reason": null,
+                "result": {
+                  "channelId": "channel_example_source_001",
+                  "subscribed": false
+                },
+                "accessLost": true
+              }
+            }
+          }
+        },
+        {
+          "id": 11,
+          "conversationId": "aconv_example_001",
+          "executionId": "aexec_example_001",
+          "type": "execution.completed",
+          "createdAt": "2026-12-03T01:02:00.000Z",
+          "payload": {
+            "executionId": "aexec_example_001",
+            "status": "completed",
+            "accessLost": true
+          }
+        }
+      ],
+      "httpStatus": 200
+    },
+    {
+      "id": "same_request_reused",
+      "description": "同key同proposal/decision/expectedVersion返回原完整receipt，即使当前业务已完成，原receipt仍为queued。",
+      "decisionReceipt": {
+        "proposal": {
+          "id": "aprop_example_001",
+          "conversationId": "aconv_example_001",
+          "executionId": "aexec_example_001",
+          "toolCallId": "call_example_001",
+          "operation": "channel.create",
+          "payload": {
+            "name": "示例频道",
+            "enabled": false
+          },
+          "preview": {
+            "operation": "channel.create",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "before": null,
+            "after": {
+              "name": "示例频道",
+              "prompt": "",
+              "tone": "",
+              "schedule": {},
+              "collectorSkillIds": [],
+              "enabled": false,
+              "kind": "channel",
+              "published": false,
+              "deleted": false
+            },
+            "changes": [
+              {
+                "field": "name",
+                "before": null,
+                "after": "示例频道"
+              },
+              {
+                "field": "prompt",
+                "before": null,
+                "after": ""
+              },
+              {
+                "field": "tone",
+                "before": null,
+                "after": ""
+              },
+              {
+                "field": "schedule",
+                "before": null,
+                "after": {}
+              },
+              {
+                "field": "collectorSkillIds",
+                "before": null,
+                "after": []
+              },
+              {
+                "field": "enabled",
+                "before": null,
+                "after": false
+              },
+              {
+                "field": "kind",
+                "before": null,
+                "after": "channel"
+              },
+              {
+                "field": "published",
+                "before": null,
+                "after": false
+              },
+              {
+                "field": "deleted",
+                "before": null,
+                "after": false
+              }
+            ],
+            "sources": [],
+            "enabled": false,
+            "schedule": {},
+            "timeZone": "Asia/Shanghai",
+            "quota": {
+              "ownedCount": 1,
+              "limit": 8,
+              "afterCount": 2
+            },
+            "warnings": [
+              "创建后占用自建频道/事件配额；确认时重新校验"
+            ]
+          },
+          "summary": "创建频道「示例频道」，可以吗？",
+          "target": {
+            "id": null,
+            "name": "示例频道",
+            "kind": "channel"
+          },
+          "effects": [
+            "名称：示例频道",
+            "采集要求：清空（使用默认）",
+            "写作风格：清空（使用默认）",
+            "采集时间（Asia/Shanghai）：不定时采集",
+            "采集来源：无",
+            "停止自动采集",
+            "类型：channel",
+            "公开状态：否",
+            "删除状态：否"
+          ],
+          "warnings": [
+            {
+              "code": "operation_notice_1",
+              "message": "创建后占用自建频道/事件配额；确认时重新校验"
+            }
+          ],
+          "version": 2,
+          "status": "approved",
+          "decision": "approve",
+          "actionStatus": "queued",
+          "result": null,
+          "expiresAt": "2026-12-03T01:15:00.000Z",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "decidedAt": "2026-12-03T01:01:00.000Z",
+          "appliedAt": null
+        },
+        "execution": {
+          "id": "aexec_example_001",
+          "conversationId": "aconv_example_001",
+          "messageId": "amsg_example_001",
+          "requestId": "message-example-001",
+          "status": "queued",
+          "cancelRequestedAt": null,
+          "leaseUntil": null,
+          "error": null,
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:01:00.000Z",
+          "waitingRequestId": "aprop_example_001",
+          "resumeReason": "approval_decision"
+        },
+        "decisionMessage": {
+          "id": "amsg_example_002",
+          "conversationId": "aconv_example_001",
+          "executionId": "aexec_example_001",
+          "seq": 2,
+          "role": "user",
+          "text": "同意",
+          "status": "completed",
+          "createdAt": "2026-12-03T01:01:00.000Z",
+          "kind": "approval_decision",
+          "proposalId": "aprop_example_001",
+          "decision": "approve"
+        },
+        "reused": true
+      }
+    },
+    {
+      "id": "idempotency_conflict",
+      "description": "同key不同decision/proposal/expectedVersion，或header/body不同。",
+      "httpStatus": 409,
+      "error": {
+        "error": {
+          "code": "request_id_conflict",
+          "message": "Ask请求失败，请核对输入或当前权限"
+        }
+      }
+    },
+    {
+      "id": "version_conflict",
+      "description": "pending首次决定expectedVersion与当前version不匹配。",
+      "httpStatus": 409,
+      "error": {
+        "error": {
+          "code": "proposal_version_conflict",
+          "message": "Ask请求失败，请核对输入或当前权限"
+        }
+      }
+    },
+    {
+      "id": "stop_decided_queued",
+      "description": "已批准queued后停止：保留approved/decision，动作skipped且appliedAt持久化，不apply、不撤销其他已成功动作。",
+      "httpStatus": 200,
+      "snapshot": {
+        "protocolVersion": 2,
+        "capabilities": {
+          "approvalContinuation": true,
+          "askPromptEditable": true
+        },
+        "conversation": {
+          "id": "aconv_example_001",
+          "userId": "user_example_001",
+          "briefId": "brief_example_001",
+          "createdAt": "2026-12-03T01:00:00.000Z",
+          "updatedAt": "2026-12-03T01:01:00.000Z"
+        },
+        "messages": [
+          {
+            "id": "amsg_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 1,
+            "role": "user",
+            "text": "创建一个停用的示例频道",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "kind": "text",
+            "proposalId": null,
+            "decision": null
+          },
+          {
+            "id": "amsg_example_002",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "seq": 2,
+            "role": "user",
+            "text": "同意",
+            "status": "completed",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "kind": "approval_decision",
+            "proposalId": "aprop_example_001",
+            "decision": "approve"
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.queued",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null
+              },
+              "message": {
+                "id": "amsg_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 1,
+                "role": "user",
+                "text": "创建一个停用的示例频道",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null
+              }
+            }
+          },
+          {
+            "id": 2,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.running",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "running"
+            }
+          },
+          {
+            "id": 3,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.waiting_approval",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "waiting_approval",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:00:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": null
+              }
+            }
+          },
+          {
+            "id": 4,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.requested",
+            "createdAt": "2026-12-03T01:01:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 1,
+                "status": "pending",
+                "decision": null,
+                "actionStatus": "not_started",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": null,
+                "appliedAt": null
+              }
+            }
+          },
+          {
+            "id": 5,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.decided",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 2,
+                "status": "approved",
+                "decision": "approve",
+                "actionStatus": "queued",
+                "result": null,
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": "2026-12-03T01:01:00.000Z",
+                "appliedAt": null
+              },
+              "requestId": "decision-example-001",
+              "decisionMessage": {
+                "id": "amsg_example_002",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 2,
+                "role": "user",
+                "text": "同意",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:01:00.000Z",
+                "kind": "approval_decision",
+                "proposalId": "aprop_example_001",
+                "decision": "approve"
+              }
+            }
+          },
+          {
+            "id": 6,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "message.created",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "message": {
+                "id": "amsg_example_002",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "seq": 2,
+                "role": "user",
+                "text": "同意",
+                "status": "completed",
+                "createdAt": "2026-12-03T01:01:00.000Z",
+                "kind": "approval_decision",
+                "proposalId": "aprop_example_001",
+                "decision": "approve"
+              }
+            }
+          },
+          {
+            "id": 7,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.resumed",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "execution": {
+                "id": "aexec_example_001",
+                "conversationId": "aconv_example_001",
+                "messageId": "amsg_example_001",
+                "requestId": "message-example-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "updatedAt": "2026-12-03T01:01:00.000Z",
+                "waitingRequestId": "aprop_example_001",
+                "resumeReason": "approval_decision"
+              }
+            }
+          },
+          {
+            "id": 8,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "approval.action_skipped",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "proposal": {
+                "id": "aprop_example_001",
+                "conversationId": "aconv_example_001",
+                "executionId": "aexec_example_001",
+                "toolCallId": "call_example_001",
+                "operation": "channel.create",
+                "payload": {
+                  "name": "示例频道",
+                  "enabled": false
+                },
+                "preview": {
+                  "operation": "channel.create",
+                  "target": {
+                    "id": null,
+                    "name": "示例频道",
+                    "kind": "channel"
+                  },
+                  "before": null,
+                  "after": {
+                    "name": "示例频道",
+                    "prompt": "",
+                    "tone": "",
+                    "schedule": {},
+                    "collectorSkillIds": [],
+                    "enabled": false,
+                    "kind": "channel",
+                    "published": false,
+                    "deleted": false
+                  },
+                  "changes": [
+                    {
+                      "field": "name",
+                      "before": null,
+                      "after": "示例频道"
+                    },
+                    {
+                      "field": "prompt",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "tone",
+                      "before": null,
+                      "after": ""
+                    },
+                    {
+                      "field": "schedule",
+                      "before": null,
+                      "after": {}
+                    },
+                    {
+                      "field": "collectorSkillIds",
+                      "before": null,
+                      "after": []
+                    },
+                    {
+                      "field": "enabled",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "kind",
+                      "before": null,
+                      "after": "channel"
+                    },
+                    {
+                      "field": "published",
+                      "before": null,
+                      "after": false
+                    },
+                    {
+                      "field": "deleted",
+                      "before": null,
+                      "after": false
+                    }
+                  ],
+                  "sources": [],
+                  "enabled": false,
+                  "schedule": {},
+                  "timeZone": "Asia/Shanghai",
+                  "quota": {
+                    "ownedCount": 1,
+                    "limit": 8,
+                    "afterCount": 2
+                  },
+                  "warnings": [
+                    "创建后占用自建频道/事件配额；确认时重新校验"
+                  ]
+                },
+                "summary": "创建频道「示例频道」，可以吗？",
+                "target": {
+                  "id": null,
+                  "name": "示例频道",
+                  "kind": "channel"
+                },
+                "effects": [
+                  "名称：示例频道",
+                  "采集要求：清空（使用默认）",
+                  "写作风格：清空（使用默认）",
+                  "采集时间（Asia/Shanghai）：不定时采集",
+                  "采集来源：无",
+                  "停止自动采集",
+                  "类型：channel",
+                  "公开状态：否",
+                  "删除状态：否"
+                ],
+                "warnings": [
+                  {
+                    "code": "operation_notice_1",
+                    "message": "创建后占用自建频道/事件配额；确认时重新校验"
+                  }
+                ],
+                "version": 3,
+                "status": "approved",
+                "decision": "approve",
+                "actionStatus": "skipped",
+                "result": {
+                  "decision": "approve",
+                  "status": "skipped",
+                  "reason": "execution_stopped",
+                  "result": null
+                },
+                "expiresAt": "2026-12-03T01:15:00.000Z",
+                "createdAt": "2026-12-03T01:00:00.000Z",
+                "decidedAt": "2026-12-03T01:01:00.000Z",
+                "appliedAt": "2026-12-03T01:02:00.000Z"
+              }
+            }
+          },
+          {
+            "id": 9,
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "type": "execution.cancelled",
+            "createdAt": "2026-12-03T01:02:00.000Z",
+            "payload": {
+              "executionId": "aexec_example_001",
+              "status": "cancelled",
+              "error": null
+            }
+          }
+        ],
+        "executions": [
+          {
+            "id": "aexec_example_001",
+            "conversationId": "aconv_example_001",
+            "messageId": "amsg_example_001",
+            "requestId": "message-example-001",
+            "status": "cancelled",
+            "cancelRequestedAt": "2026-12-03T01:02:00.000Z",
+            "leaseUntil": null,
+            "error": null,
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "updatedAt": "2026-12-03T01:02:00.000Z",
+            "waitingRequestId": "aprop_example_001",
+            "resumeReason": "approval_decision"
+          }
+        ],
+        "activities": [],
+        "proposals": [
+          {
+            "id": "aprop_example_001",
+            "conversationId": "aconv_example_001",
+            "executionId": "aexec_example_001",
+            "toolCallId": "call_example_001",
+            "operation": "channel.create",
+            "payload": {
+              "name": "示例频道",
+              "enabled": false
+            },
+            "preview": {
+              "operation": "channel.create",
+              "target": {
+                "id": null,
+                "name": "示例频道",
+                "kind": "channel"
+              },
+              "before": null,
+              "after": {
+                "name": "示例频道",
+                "prompt": "",
+                "tone": "",
+                "schedule": {},
+                "collectorSkillIds": [],
+                "enabled": false,
+                "kind": "channel",
+                "published": false,
+                "deleted": false
+              },
+              "changes": [
+                {
+                  "field": "name",
+                  "before": null,
+                  "after": "示例频道"
+                },
+                {
+                  "field": "prompt",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "tone",
+                  "before": null,
+                  "after": ""
+                },
+                {
+                  "field": "schedule",
+                  "before": null,
+                  "after": {}
+                },
+                {
+                  "field": "collectorSkillIds",
+                  "before": null,
+                  "after": []
+                },
+                {
+                  "field": "enabled",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "kind",
+                  "before": null,
+                  "after": "channel"
+                },
+                {
+                  "field": "published",
+                  "before": null,
+                  "after": false
+                },
+                {
+                  "field": "deleted",
+                  "before": null,
+                  "after": false
+                }
+              ],
+              "sources": [],
+              "enabled": false,
+              "schedule": {},
+              "timeZone": "Asia/Shanghai",
+              "quota": {
+                "ownedCount": 1,
+                "limit": 8,
+                "afterCount": 2
+              },
+              "warnings": [
+                "创建后占用自建频道/事件配额；确认时重新校验"
+              ]
+            },
+            "summary": "创建频道「示例频道」，可以吗？",
+            "target": {
+              "id": null,
+              "name": "示例频道",
+              "kind": "channel"
+            },
+            "effects": [
+              "名称：示例频道",
+              "采集要求：清空（使用默认）",
+              "写作风格：清空（使用默认）",
+              "采集时间（Asia/Shanghai）：不定时采集",
+              "采集来源：无",
+              "停止自动采集",
+              "类型：channel",
+              "公开状态：否",
+              "删除状态：否"
+            ],
+            "warnings": [
+              {
+                "code": "operation_notice_1",
+                "message": "创建后占用自建频道/事件配额；确认时重新校验"
+              }
+            ],
+            "version": 3,
+            "status": "approved",
+            "decision": "approve",
+            "actionStatus": "skipped",
+            "result": {
+              "decision": "approve",
+              "status": "skipped",
+              "reason": "execution_stopped",
+              "result": null
+            },
+            "expiresAt": "2026-12-03T01:15:00.000Z",
+            "createdAt": "2026-12-03T01:00:00.000Z",
+            "decidedAt": "2026-12-03T01:01:00.000Z",
+            "appliedAt": "2026-12-03T01:02:00.000Z"
+          }
+        ],
+        "artifacts": [],
+        "nextEventId": 9,
+        "nextMessageSeq": 2,
+        "nextExecutionCursor": 1,
+        "nextActivityCursor": 0,
+        "nextProposalCursor": 1,
+        "nextArtifactCursor": 0,
+        "hasMore": {
+          "messages": false,
+          "events": false,
+          "executions": false,
+          "activities": false,
+          "proposals": false,
+          "artifacts": false
+        }
+      }
+    },
+    {
+      "id": "legacy_card_blocked",
+      "description": "历史无toolCallId卡不能走v2 decision，不fallback旧apply。",
+      "request": {
+        "decision": "approve",
+        "requestId": "decision-example-legacy",
+        "expectedVersion": 1
+      },
+      "httpStatus": 404,
+      "error": {
+        "error": {
+          "code": "not_found",
+          "message": "对话或日报不可见"
+        }
+      }
+    }
+  ]
+}
