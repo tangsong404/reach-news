@@ -25,6 +25,7 @@ struct AskView: View {
     @State private var hasNewMessages = false
     @State private var visibleMessageCount = 80
     @State private var activated = false
+    @State private var sourceRemoved = false
     @AppTypography private var typography
 
     var body: some View {
@@ -40,7 +41,7 @@ struct AskView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !store.inaccessible {
-                AskComposerBar(store: store, contextRef: brief.map { AskContextRef(id: $0.id, kind: .brief, title: $0.title) }, onContextRemoved: { store.sourceBriefID = nil })
+                AskComposerBar(store: store, contextRef: brief.map { AskContextRef(id: $0.id, kind: .brief, title: $0.title) }, onContextRemoved: { sourceRemoved = true }, sourceBriefID: brief?.id)
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
                     .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -53,8 +54,7 @@ struct AskView: View {
         .task {
             guard !activated else { return }
             activated = true
-            if store.isAgentContext { store.sourceBriefID = brief?.id }
-            await store.activate(initialQuestion: initialQuestion, requestID: initialRequestID)
+            await store.activate(initialQuestion: initialQuestion, requestID: initialRequestID, sourceBriefID: sourceRemoved ? nil : brief?.id)
             if initialQuestion != nil { onInitialQuestionHandled() }
         }
         .onDisappear { store.suspendObservation(); store.closeFile(); activated = false }
@@ -140,13 +140,13 @@ struct AskView: View {
                         }
                         if timelineItems.isEmpty && store.errorKey == nil {
                             if store.hasCompletedInitialRefresh {
-                                AskEmptyState { text in
+                                AskEmptyState(isGeneralAgent: store.isAgentContext && (brief == nil || sourceRemoved)) { text in
                                     // A non-empty draft is never overwritten:
                                     // the suggestion is appended to it and
                                     // left for the user to send.
                                     if store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                         store.draft = text
-                                        Task { await store.send() }
+                                        Task { await store.send(sourceBriefID: sourceRemoved ? nil : brief?.id) }
                                     } else {
                                         store.draft += "\n" + text
                                     }

@@ -77,7 +77,7 @@ struct AskAgentHomeView: View {
                isPresented: Binding(get: { confirmAction != nil }, set: { if !$0 { confirmAction = nil } }), presenting: confirmAction) { action in
             if action != "clear" { TextField(L10n.string("agent.snapshotName", locale: locale), text: $archiveName) }
             Button(L10n.string("common.cancel", locale: locale), role: .cancel) { confirmAction = nil }
-            Button(L10n.string("common.confirm", locale: locale), role: action == "clear" ? .destructive : nil) {
+            Button(L10n.string("agent.confirm", locale: locale), role: action == "clear" ? .destructive : nil) {
                 let name = archiveName; archiveName = ""
                 Task { await agentStore.perform(action, name: action == "clear" ? "" : name) }
             }
@@ -181,7 +181,7 @@ private struct AskArchiveDetailView: View {
         }
         .alert(L10n.string("agent.restore", locale: locale), isPresented: $confirm) {
             Button(L10n.string("common.cancel", locale: locale), role: .cancel) {}
-            Button(L10n.string("common.confirm", locale: locale)) { Task { await store.perform("restore", snapshotID: metadata.id) } }
+            Button(L10n.string("agent.confirm", locale: locale)) { Task { await store.perform("restore", snapshotID: metadata.id) } }
         } message: { Text(L10n.string("agent.restore.confirm", locale: locale)) }
     }
 }

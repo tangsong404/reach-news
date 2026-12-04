@@ -213,6 +213,58 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertNotEqual(h.store.chat?.conversation?.id, oldReceipt.conversation.id)
     }
 
+    func testEachMessageFreezesItsExplicitSourceWithoutInheritingPreviousBrief() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let chat = try XCTUnwrap(h.store.chat)
+        chat.draft = "With source"
+        await chat.send(sourceBriefID: "ui-fixture-brief")
+        chat.draft = "Without source"
+        await chat.send(sourceBriefID: nil)
+        let messages = h.transport.recorded.filter { $0.method == "POST" && $0.url.path == "/api/v1/ask/messages" }
+        XCTAssertEqual(messages.count, 2)
+        let first = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(messages.first?.body)) as? [String: Any])
+        let last = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(messages.last?.body)) as? [String: Any])
+        XCTAssertEqual(first["sourceBriefId"] as? String, "ui-fixture-brief")
+        XCTAssertTrue(last["sourceBriefId"] is NSNull)
+    }
+
+    func testLocallyInvalidSnapshotNameDoesNotPoisonFutureContextOperations() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let old = h.store.agent?.activeConversationId
+        await h.store.perform("save", name: String(repeating: "x", count: 241))
+        XCTAssertEqual(h.store.errorKey, "ask.private.invalidInput")
+        XCTAssertFalse(h.transport.recorded.contains { $0.method == "POST" })
+        await h.store.perform("clear")
+        h.store.suspend()
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertNotEqual(h.store.agent?.activeConversationId, old)
+    }
+
+    func testContextOperationLocksSharedComposerUntilReceiptIsReconciled() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let agent = try XCTUnwrap(h.store.agent)
+        let receipt = try await h.api.base.save(name: "Saved", requestID: "fixed", expectedConversationID: agent.activeConversationId)
+        let chat = try XCTUnwrap(h.store.chat)
+        var gate: CheckedContinuation<AskSaveReceipt, Never>?
+        let started = expectation(description: "context write suspended")
+        h.api.saveHandler = {
+            await withCheckedContinuation { continuation in gate = continuation; started.fulfill() }
+        }
+        let saving = Task { await h.store.perform("save", name: "Saved") }
+        await fulfillment(of: [started], timeout: 2)
+        chat.draft = "Must not enter a replacement context"
+        XCTAssertFalse(chat.canSend)
+        await chat.send(sourceBriefID: nil)
+        XCTAssertFalse(h.transport.recorded.contains { $0.url.path == "/api/v1/ask/messages" })
+        gate?.resume(returning: receipt)
+        await saving.value
+        h.store.suspend()
+        XCTAssertFalse(chat.contextWriteLocked)
+    }
+
     func testRevisionAndEpochCannotRegressAndLateIdentityResponseCannotRefillState() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
@@ -263,6 +315,7 @@ private final class ControlledAgentAPI: AskAgentServing {
     var stateOverride: AskAgentState?
     var stateHandler: (() async -> AskAgentState)?
     var saveOverride: AskSaveReceipt?
+    var saveHandler: (() async -> AskSaveReceipt)?
     init(_ base: AskAgentAPIClient) { self.base = base }
     func bootstrap() async throws -> AskAgentBootstrap {
         if let bootstrapOverride { return bootstrapOverride }
@@ -282,6 +335,7 @@ private final class ControlledAgentAPI: AskAgentServing {
     func archives(after: String?) async throws -> AskContextArchiveList { try await base.archives(after: after) }
     func archiveDetail(id: String) async throws -> AskContextArchiveDetail { try await base.archiveDetail(id: id) }
     func save(name: String, requestID: String, expectedConversationID: String) async throws -> AskSaveReceipt {
+        if let saveHandler { return await saveHandler() }
         if let saveOverride { return saveOverride }
         return try await base.save(name: name, requestID: requestID, expectedConversationID: expectedConversationID)
     }

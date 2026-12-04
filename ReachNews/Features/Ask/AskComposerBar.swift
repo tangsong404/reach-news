@@ -20,6 +20,7 @@ struct AskComposerBar: View {
     /// is display-only; nil hides the chip.
     var contextRef: AskContextRef? = nil
     var onContextRemoved: () -> Void = {}
+    var sourceBriefID: String? = nil
 
     @State private var selectedItems: [PhotosPickerItem] = []
     @State private var attachmentErrorKey: String?
@@ -76,6 +77,11 @@ struct AskComposerBar: View {
         }
     }
 
+    private var placeholderKey: String {
+        if store.hasWork { return "ask.private.composerWorking" }
+        return store.isAgentContext && (contextRef == nil || contextChipRemoved) ? "agent.composer" : "ask.private.composer"
+    }
+
     private var capsule: some View {
         HStack(alignment: .bottom, spacing: 8) {
             if store.attachmentsEnabled {
@@ -83,7 +89,7 @@ struct AskComposerBar: View {
             }
             ZStack(alignment: .topLeading) {
                 if store.draft.isEmpty {
-                    Text(L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale))
+                    Text(L10n.string(placeholderKey, locale: locale))
                         .font(typography.body(16))
                         .foregroundStyle(Palette.inkTertiary)
                         .padding(.horizontal, 10)
@@ -93,7 +99,7 @@ struct AskComposerBar: View {
                 }
                 AskComposerTextView(
                     text: $store.draft,
-                    placeholder: L10n.string(store.hasWork ? "ask.private.composerWorking" : "ask.private.composer", locale: locale),
+                    placeholder: L10n.string(placeholderKey, locale: locale),
                     fontSize: typography.scaledSize(16)
                 )
                 .accessibilityIdentifier("ask-composer-field")
@@ -144,7 +150,10 @@ struct AskComposerBar: View {
     private var slot: some View {
         Button {
             HapticManager.shared.play(.light)
-            Task { await store.send() }
+            Task {
+                if store.isAgentContext { await store.send(sourceBriefID: contextChipRemoved ? nil : sourceBriefID) }
+                else { await store.send() }
+            }
         } label: {
             Image(systemName: "arrow.up")
                 .font(.system(size: 17, weight: .semibold))

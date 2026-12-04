@@ -507,3 +507,10 @@
 "agent.useCurrent" = "Use current version";
 "agent.noSnapshots" = "No snapshots yet";
 "agent.operationUnknown" = "The previous operation is unconfirmed. Reconcile it before starting another.";
+"agent.confirm" = "Confirm";
+"agent.empty" = "What would you like to discuss?";
+"agent.emptySubtitle" = "Organize information, discuss questions, or follow up on leads.";
+"agent.composer" = "Message Reach…";
+"agent.suggestion.1" = "Help me organize my thoughts";
+"agent.suggestion.2" = "I would like to discuss a question";
+"agent.suggestion.3" = "Explore leads I can follow up on";

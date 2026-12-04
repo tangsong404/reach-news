@@ -8,17 +8,18 @@ struct AskEmptyState: View {
     @Environment(\.appLocale) private var locale
     @AppTypography private var typography
 
+    var isGeneralAgent = false
     var onSendSuggestion: (String) -> Void
 
     var body: some View {
         VStack(alignment: .center, spacing: 16) {
             AskAgentAvatar(size: 80, identifier: "ask-empty-mascot")
             VStack(alignment: .center, spacing: 6) {
-                Text(L10n.string("ask.private.empty", locale: locale))
+                Text(L10n.string(isGeneralAgent ? "agent.empty" : "ask.private.empty", locale: locale))
                     .font(typography.body(17))
                     .fontWeight(.semibold)
                     .foregroundStyle(Palette.ink)
-                Text(L10n.string("ask.empty.subtitle", locale: locale))
+                Text(L10n.string(isGeneralAgent ? "agent.emptySubtitle" : "ask.empty.subtitle", locale: locale))
                     .font(typography.body(14))
                     .foregroundStyle(Palette.inkSecondary)
             }
@@ -26,9 +27,9 @@ struct AskEmptyState: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(1...3, id: \.self) { index in
                     Button {
-                        onSendSuggestion(L10n.string("ask.empty.suggestion.\(index)", locale: locale))
+                        onSendSuggestion(L10n.string(isGeneralAgent ? "agent.suggestion.\(index)" : "ask.empty.suggestion.\(index)", locale: locale))
                     } label: {
-                        Text(L10n.string("ask.empty.suggestion.\(index)", locale: locale))
+                        Text(L10n.string(isGeneralAgent ? "agent.suggestion.\(index)" : "ask.empty.suggestion.\(index)", locale: locale))
                             .font(typography.body(14))
                             .foregroundStyle(Palette.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)

@@ -36,7 +36,10 @@ final class AskAgentStore {
     }
     deinit { observing?.cancel() }
     var busy: Bool { ["queued", "running", "tool_running", "waiting_approval", "cancelling"].contains(state?.phase ?? "") || chat?.hasWork == true }
-    var canManage: Bool { available && agent != nil && !busy && !operating }
+    var canManage: Bool {
+        available && agent != nil && !busy && !operating && !loading
+            && chat?.sendingIDs.isEmpty != false && chat?.pending.isEmpty != false
+    }
 
     func activate() async {
         guard checkIdentity(), !loading else { return }
@@ -45,7 +48,7 @@ final class AskAgentStore {
         do {
             let bootstrap = try await api.bootstrap()
             guard valid(scope), bootstrap.protocolVersion == 3, bootstrap.supported else { throw AskClientError.protocolMismatch }
-            accept(bootstrap.agent, state: bootstrap.state)
+            guard accept(bootstrap.agent, state: bootstrap.state) else { return }
             available = true; errorKey = nil
             restricted = bootstrap.context == nil || bootstrap.agent.contextStatus == "restricted"
             if restricted {
@@ -72,16 +75,18 @@ final class AskAgentStore {
         chat = AskConversationStore(briefID: "agent-v3:" + agent.id, api: bridge, stream: stream, journal: journal, isAgentContext: true)
     }
 
-    private func accept(_ incoming: AskAgent, state incomingState: AskAgentState) {
-        guard incoming.userId == agent?.userId || agent == nil else { return }
+    @discardableResult
+    private func accept(_ incoming: AskAgent, state incomingState: AskAgentState) -> Bool {
+        guard incoming.userId == agent?.userId || agent == nil else { return false }
         guard incomingState.agentId == incoming.id,
               incomingState.epoch == incoming.id + ":" + String(incoming.contextGeneration),
-              incomingState.conversationId == nil || incomingState.conversationId == incoming.activeConversationId else { return }
-        if let state, incomingState.revision < state.revision { return }
+              incomingState.conversationId == nil || incomingState.conversationId == incoming.activeConversationId else { return false }
+        if let state, incomingState.revision < state.revision { return false }
         let changed = agent?.activeConversationId != incoming.activeConversationId || agent?.contextGeneration != incoming.contextGeneration
         if changed { chat?.retireForContextChange(); chat = nil; agentEventID = 0 }
         agent = incoming
         acceptState(incomingState)
+        return true
     }
     private func acceptState(_ incoming: AskAgentState) {
         guard let agent, incoming.agentId == agent.id,
@@ -163,18 +168,31 @@ final class AskAgentStore {
         do {
             let updated = try await api.updatePrompt(prompt: prompt, expectedVersion: expectedVersion)
             guard valid(scope), updated.id == agent?.id else { throw AskClientError.unauthorized }
-            agent = updated
+            mergePersonalPrompt(updated)
         } catch {
             if error as? AskClientError == .server("prompt_version_conflict"), valid(scope) {
                 let current = try await api.agent()
-                if valid(scope), current.id == agent?.id { agent = current }
+                if valid(scope), current.id == agent?.id { mergePersonalPrompt(current) }
             }
             throw error
         }
     }
 
+    private func mergePersonalPrompt(_ incoming: AskAgent) {
+        guard let current = agent, incoming.id == current.id, incoming.userId == current.userId,
+              incoming.promptVersion >= current.promptVersion else { return }
+        agent = AskAgent(id: current.id, userId: current.userId, activeConversationId: current.activeConversationId,
+                         userPrompt: incoming.userPrompt, promptVersion: incoming.promptVersion,
+                         contextGeneration: current.contextGeneration, createdAt: current.createdAt,
+                         updatedAt: incoming.updatedAt, contextStatus: current.contextStatus)
+    }
+
     func perform(_ action: String, name: String = "", snapshotID: String? = nil) async {
         guard canManage, let agent, checkIdentity() else { return }
+        guard ["save", "archive", "clear", "restore"].contains(action), name.utf16.count <= 240,
+              name.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !CharacterSet.illegalCharacters.contains($0) }) else {
+            errorKey = "ask.private.invalidInput"; return
+        }
         if restricted && action != "clear" { errorKey = "agent.restricted"; return }
         let item: PendingContextOperation
         if let operation {
@@ -189,8 +207,13 @@ final class AskAgentStore {
             operation = item
             do { try persistOperation() } catch { errorKey = "ask.private.outboxUnavailable"; return }
         }
-        operating = true; let scope = generation
-        defer { if valid(scope) { operating = false } }
+        operating = true
+        let lockedChat = chat; lockedChat?.contextWriteLocked = true
+        let scope = generation
+        defer {
+            lockedChat?.contextWriteLocked = false
+            if valid(scope) { operating = false }
+        }
         do {
             switch item.action {
             case "save":

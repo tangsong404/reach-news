@@ -507,3 +507,10 @@
 "agent.useCurrent" = "使用最新版本";
 "agent.noSnapshots" = "暂无存档";
 "agent.operationUnknown" = "上次操作结果待核对，请勿重新发起另一项操作";
+"agent.confirm" = "确认";
+"agent.empty" = "想聊些什么？";
+"agent.emptySubtitle" = "可以整理资料、讨论问题或跟进线索";
+"agent.composer" = "和可及聊聊…";
+"agent.suggestion.1" = "帮我整理思路";
+"agent.suggestion.2" = "我想讨论一个问题";
+"agent.suggestion.3" = "查看我能跟进的线索";

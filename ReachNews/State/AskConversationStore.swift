@@ -7,6 +7,7 @@ final class AskConversationStore {
     let briefID: String
     let isAgentContext: Bool
     var sourceBriefID: String? = nil
+    var contextWriteLocked = false
     private(set) var conversation: AskConversation?
     private(set) var supportsApprovalV2 = false
     private(set) var decisionOutbox: [AskPendingDecision] = []
@@ -84,7 +85,7 @@ final class AskConversationStore {
     deinit { observingTask?.cancel() }
 
     var canSend: Bool {
-        !inaccessible && conversation != nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !contextWriteLocked && !inaccessible && conversation != nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && draft.utf16.count <= 20_000
             && !pending.contains { $0.text == draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
@@ -104,7 +105,7 @@ final class AskConversationStore {
     var activeExecutions: [AskExecution] { executions.filter(\.active) }
     var hasWork: Bool { !activeExecutions.isEmpty }
 
-    func activate(initialQuestion: String? = nil, requestID: String? = nil) async {
+    func activate(initialQuestion: String? = nil, requestID: String? = nil, sourceBriefID: String? = nil) async {
         guard checkIdentity() else { return }
         if inaccessible { await refreshSafeReceipts(); return }
         if let initialQuestion, !initialQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -210,7 +211,9 @@ final class AskConversationStore {
         } catch { handle(error, scope: scope) }
     }
 
-    func send() async {
+    func send() async { await send(sourceBriefID: sourceBriefID) }
+
+    func send(sourceBriefID: String?) async {
         guard canSend else { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         // The draft's request id already names the temp folder its images
@@ -266,11 +269,15 @@ final class AskConversationStore {
         guard !inaccessible, checkIdentity() else { return }
         if executions.contains(where: { $0.requestId == item.id }) { reconcilePending(); return }
         guard pending.contains(where: { $0.id == item.id }) else { return }
+        if isAgentContext, item.expectedConversationId != conversation?.id {
+            errorKey = "agent.contextChanged"; return
+        }
         await submit(item, clearDraft: draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text)
     }
 
     private func submit(_ item: AskPendingMessage, clearDraft: Bool) async {
-        guard !sendingIDs.contains(item.id), !inaccessible, conversation != nil, checkIdentity() else { return }
+        guard !contextWriteLocked, !sendingIDs.contains(item.id), !inaccessible, conversation != nil, checkIdentity() else { return }
+        if isAgentContext, item.expectedConversationId != conversation?.id { errorKey = "agent.contextChanged"; return }
         if !pending.contains(where: { $0.id == item.id }) { pending.append(item) }
         guard persistPending() else { return }
         sendingIDs.insert(item.id)
