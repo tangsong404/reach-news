@@ -57,6 +57,8 @@ final class AskConversationStore {
     @ObservationIgnored private let journal: AskPendingJournal
     @ObservationIgnored private var initialQuestionID: String?
     @ObservationIgnored private var initialQuestionText: String?
+    @ObservationIgnored private var initialQuestionSource: String?
+    @ObservationIgnored private var initialQuestionContext: String?
     @ObservationIgnored private let onUnauthorized: () -> Void
     @ObservationIgnored private var exportedURL: URL?
     @ObservationIgnored private var fileEpoch = UUID()
@@ -80,6 +82,8 @@ final class AskConversationStore {
             self.receiptHandles = entry.receiptHandles ?? entry.decisions ?? []
             self.initialQuestionID = entry.initialID
             self.initialQuestionText = entry.initialText
+            self.initialQuestionSource = entry.initialSourceBriefId
+            self.initialQuestionContext = entry.initialConversationId
         }
     }
     deinit { observingTask?.cancel() }
@@ -112,6 +116,8 @@ final class AskConversationStore {
             if initialQuestionText != initialQuestion || (requestID != nil && initialQuestionID != requestID) {
                 initialQuestionText = initialQuestion
                 initialQuestionID = requestID ?? UUID().uuidString
+                initialQuestionSource = sourceBriefID
+                initialQuestionContext = conversation?.id
                 persistPending()
             }
         }
@@ -119,7 +125,11 @@ final class AskConversationStore {
         guard conversation != nil, !inaccessible, checkIdentity() else { return }
         if let text = initialQuestionText, let id = initialQuestionID,
            !executions.contains(where: { $0.requestId == id }), !pending.contains(where: { $0.id == id }) {
-            await submit(AskPendingMessage(id: id, text: text, sourceBriefId: sourceBriefID, expectedConversationId: conversation?.id), clearDraft: false)
+            if isAgentContext && initialQuestionContext != conversation?.id {
+                errorKey = "agent.contextChanged"
+            } else {
+                await submit(AskPendingMessage(id: id, text: text, sourceBriefId: isAgentContext ? initialQuestionSource : sourceBriefID, expectedConversationId: conversation?.id), clearDraft: false)
+            }
         }
         for item in decisionOutbox { await retryDecision(item) }
         beginObservation()
@@ -347,7 +357,7 @@ final class AskConversationStore {
             messages.sort { $0.seq < $1.seq }
             merge(accepted.execution, into: &executions)
             pending.removeAll { $0.id == item.id }
-            if isAgentContext { initialQuestionText = nil; initialQuestionID = nil }
+            if isAgentContext { initialQuestionText = nil; initialQuestionID = nil; initialQuestionSource = nil; initialQuestionContext = nil }
             persistPending()
             AskAttachmentProcessor.removeTempFiles(requestID: item.id)
             if clearDraft && draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text { draft = "" }
@@ -691,7 +701,7 @@ final class AskConversationStore {
         generation = UUID(); revision += 1
         closeFile()
         conversation = nil; messages = []; executions = []; activities = []; proposals = []; artifacts = []; pending = []
-        draft = ""; initialQuestionText = nil; initialQuestionID = nil
+        draft = ""; initialQuestionText = nil; initialQuestionID = nil; initialQuestionSource = nil; initialQuestionContext = nil
         sendingIDs = []; decidingIDs = []; cancellingIDs = []
         inaccessible = true; isConnected = false; isLoading = false; isDownloading = false; synchronizing = false
         hasCompletedInitialRefresh = false
@@ -730,7 +740,7 @@ final class AskConversationStore {
     @discardableResult private func persistPending() -> Bool {
         guard let identity else { return false }
         do {
-            try journal.save(AskPendingJournal.Entry(pending: pending, initialText: initialQuestionText, initialID: initialQuestionID, decisions: decisionOutbox, receiptHandles: receiptHandles),
+            try journal.save(AskPendingJournal.Entry(pending: pending, initialText: initialQuestionText, initialID: initialQuestionID, decisions: decisionOutbox, receiptHandles: receiptHandles, initialSourceBriefId: initialQuestionSource, initialConversationId: initialQuestionContext),
                              identity: identity, briefID: briefID)
             return true
         } catch {

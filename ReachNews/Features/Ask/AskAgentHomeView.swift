@@ -84,6 +84,7 @@ struct AskAgentHomeView: View {
         } message: { action in
             Text(L10n.string("agent." + action + ".confirm", locale: locale))
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent-home")
     }
 }
