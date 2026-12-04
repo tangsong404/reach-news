@@ -43,7 +43,8 @@ final class AskAgentStore {
 
     func activate() async {
         guard checkIdentity(), !loading else { return }
-        loading = true; let scope = generation
+        loading = true; errorKey = nil
+        let scope = generation
         defer { if generation == scope { loading = false } }
         do {
             let bootstrap = try await api.bootstrap()

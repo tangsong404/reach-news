@@ -80,7 +80,11 @@ struct AskAgentHomeView: View {
     private func activateAgent() async {
         showingActivationResult = false
         await agentStore.activate()
-        if !Task.isCancelled { showingActivationResult = true }
+        if !Task.isCancelled {
+            // A cancellation has no result to present, including no guessed
+            // version/connection error when the first context is still unknown.
+            showingActivationResult = agentStore.available || agentStore.errorKey != nil
+        }
     }
 }
 
