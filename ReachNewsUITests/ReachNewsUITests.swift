@@ -469,6 +469,7 @@ final class ReachNewsUITests: XCTestCase {
         element("feed-row-ui-fixture-brief", in: app).tap()
         let field = app.searchFields["brief-ask-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let nativeReferenceHeight = field.frame.height
         field.tap()
         field.typeText("请结合本篇日报分析长期影响，并说明现有归档资料能够支持哪些结论、哪些问题仍然没有证据。\n")
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
@@ -476,7 +477,7 @@ final class ReachNewsUITests: XCTestCase {
         let composer = app.searchFields["ask-composer-field"]
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(composer.frame.height, 0)
-        XCTAssertLessThanOrEqual(composer.frame.height, 60, "The real native field must not become the former giant multi-line capsule")
+        XCTAssertEqual(composer.frame.height, nativeReferenceHeight, accuracy: 1, "Use the same system input as the brief page, including native Dynamic Type sizing")
         XCTAssertFalse(app.buttons["ask-composer-send"].exists)
         let header = element("ask-header", in: app)
         XCTAssertTrue(header.exists)
@@ -493,6 +494,8 @@ final class ReachNewsUITests: XCTestCase {
         composer.tap()
         composer.typeText("继续核对并保留不同结论")
         XCTAssertTrue((composer.value as? String)?.contains("继续核对") == true)
+        XCTAssertGreaterThanOrEqual(composer.frame.minY, header.frame.maxY)
+        XCTAssertLessThanOrEqual(composer.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "The native input must remain above the keyboard")
         screenshot("private-ask-dark-accessibility-keyboard")
     }
 
