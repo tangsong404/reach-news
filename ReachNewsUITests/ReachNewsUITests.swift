@@ -668,8 +668,13 @@ final class ReachNewsUITests: XCTestCase {
         app.buttons["ask-composer-send"].tap()
         XCTAssertTrue(app.staticTexts["主智能体消息"].waitForExistence(timeout: 20))
         screenshot("agent-v3-root-tab")
-        if app.keyboards.count > 0 { app.swipeDown() }
+        if app.keyboards.count > 0 {
+            element("ask-header", in: app).tap()
+            let keyboardDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: app.keyboards)
+            XCTAssertEqual(XCTWaiter.wait(for: [keyboardDismissed], timeout: 10), .completed, "A background tap must release the tab bar from the keyboard")
+        }
         app.tabBars.buttons["日报"].tap()
+        XCTAssertTrue(app.tabBars.buttons["日报"].isSelected)
         let feedRow = element("feed-row-ui-fixture-brief", in: app)
         XCTAssertTrue(feedRow.waitForExistence(timeout: 20), "Switching back must restore the real brief list")
         feedRow.tap()

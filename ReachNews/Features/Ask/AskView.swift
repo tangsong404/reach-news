@@ -49,6 +49,7 @@ struct AskView: View {
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+        .dismissKeyboardOnBackgroundTap()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(isRootAgent ? .visible : .hidden, for: .tabBar)
