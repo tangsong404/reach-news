@@ -212,6 +212,28 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertTrue(h.store.chat === chat)
     }
 
+    func testDelayedBootstrapPreservesNewerPromptWithTheSameStatusRevision() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let old = try await h.api.base.bootstrap()
+        var response: CheckedContinuation<AskAgentBootstrap, Never>?
+        let started = expectation(description: "old bootstrap delayed")
+        h.api.bootstrapHandler = {
+            await withCheckedContinuation { continuation in response = continuation; started.fulfill() }
+        }
+        let reading = Task { await h.store.activate() }
+        await fulfillment(of: [started], timeout: 2)
+        try await h.store.updatePrompt("Newer personal instructions", expectedVersion: old.agent.promptVersion)
+        XCTAssertEqual(h.store.agent?.promptVersion, old.agent.promptVersion + 1)
+        response?.resume(returning: old)
+        await reading.value
+        h.store.suspend()
+        XCTAssertEqual(h.store.agent?.userPrompt, "Newer personal instructions")
+        XCTAssertEqual(h.store.agent?.promptVersion, old.agent.promptVersion + 1)
+        XCTAssertEqual(h.store.agent?.activeConversationId, old.agent.activeConversationId)
+        XCTAssertEqual(h.store.state?.epoch, old.state.epoch)
+    }
+
     func testHistoricalReceiptCannotSwitchCurrentContextBack() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
@@ -493,6 +515,7 @@ private final class ControlledAgentAPI: AskAgentServing {
     var identityOverride: String?
     var identity: String? { identityOverride ?? base.identity }
     var bootstrapOverride: AskAgentBootstrap?
+    var bootstrapHandler: (() async -> AskAgentBootstrap)?
     var stateOverride: AskAgentState?
     var stateHandler: (() async -> AskAgentState)?
     var saveOverride: AskSaveReceipt?
@@ -500,6 +523,7 @@ private final class ControlledAgentAPI: AskAgentServing {
     var saveHandler: (() async -> AskSaveReceipt)?
     init(_ base: AskAgentAPIClient) { self.base = base }
     func bootstrap() async throws -> AskAgentBootstrap {
+        if let bootstrapHandler { return await bootstrapHandler() }
         if let bootstrapOverride { return bootstrapOverride }
         return try await base.bootstrap()
     }

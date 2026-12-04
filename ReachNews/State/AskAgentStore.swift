@@ -84,7 +84,14 @@ final class AskAgentStore {
         if let state, incomingState.revision < state.revision { return false }
         let changed = agent?.activeConversationId != incoming.activeConversationId || agent?.contextGeneration != incoming.contextGeneration
         if changed { chat?.retireForContextChange(); chat = nil; agentEventID = 0 }
-        agent = incoming
+        if let current = agent, current.id == incoming.id, current.promptVersion > incoming.promptVersion {
+            // Prompt versions are independent of the status revision. A delayed
+            // bootstrap can carry a current context but an older personal prompt.
+            agent = AskAgent(id: incoming.id, userId: incoming.userId, activeConversationId: incoming.activeConversationId,
+                             userPrompt: current.userPrompt, promptVersion: current.promptVersion,
+                             contextGeneration: incoming.contextGeneration, createdAt: incoming.createdAt,
+                             updatedAt: max(current.updatedAt, incoming.updatedAt), contextStatus: incoming.contextStatus)
+        } else { agent = incoming }
         acceptState(incomingState)
         return true
     }

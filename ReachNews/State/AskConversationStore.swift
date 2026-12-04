@@ -295,6 +295,7 @@ final class AskConversationStore {
     }
 
     private func submit(_ item: AskPendingMessage, clearDraft: Bool) async {
+        if conversation?.kind == "brief" { errorKey = "agent.legacyReadOnly"; return }
         guard !contextWriteLocked, !sendingIDs.contains(item.id), !inaccessible, conversation != nil, checkIdentity() else { return }
         if isAgentContext, item.expectedConversationId != conversation?.id { errorKey = "agent.contextChanged"; return }
         if !pending.contains(where: { $0.id == item.id }) { pending.append(item) }
@@ -414,6 +415,7 @@ final class AskConversationStore {
 
     func retryDecision(_ item: AskPendingDecision) async {
         guard checkIdentity(), !decidingIDs.contains(item.proposalId) else { return }
+        if conversation?.kind == "brief" { await reconcileReceipt(item); return }
         if inaccessible { await reconcileReceipt(item); return }
         let serial = refreshSerial
         await refresh()
@@ -426,7 +428,7 @@ final class AskConversationStore {
     }
 
     private func transmitDecision(_ item: AskPendingDecision) async {
-        guard !inaccessible, supportsApprovalV2, checkIdentity(), !decidingIDs.contains(item.proposalId) else { return }
+        guard conversation?.kind != "brief", !inaccessible, supportsApprovalV2, checkIdentity(), !decidingIDs.contains(item.proposalId) else { return }
         decidingIDs.insert(item.proposalId)
         let scope = generation
         let actor = identity

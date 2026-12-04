@@ -495,6 +495,9 @@ final class ReachNewsUITests: XCTestCase {
         composer.typeText("继续核对并保留不同结论")
         XCTAssertTrue((composer.value as? String)?.contains("继续核对") == true)
         XCTAssertGreaterThanOrEqual(composer.frame.minY, header.frame.maxY)
+        let sourceChip = element("ask-context-chip", in: app)
+        XCTAssertTrue(sourceChip.exists)
+        XCTAssertLessThanOrEqual(sourceChip.frame.maxY, composer.frame.minY + 1, "The native input's Dynamic Type height must not cover its source reference")
         XCTAssertLessThanOrEqual(composer.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "The native input must remain above the keyboard")
         screenshot("private-ask-dark-accessibility-keyboard")
     }

@@ -516,3 +516,4 @@
 "agent.suggestion.3" = "查看我能跟进的线索";
 "agent.discardPending" = "移除本地待发项";
 "agent.discardPending.confirm" = "仅从本机移除此待发项，不会撤回服务端可能已接收的消息或操作。";
+"agent.legacyReadOnly" = "历史日报会话仅供查看";

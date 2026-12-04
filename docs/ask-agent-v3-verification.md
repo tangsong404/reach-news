@@ -1,6 +1,18 @@
 # Ask Agent v3 客户端交付验证
 
-## 候选与边界
+## 当前：原生输入与扁悬浮身份（bb33173）
+
+- 用户新增四项UI要求并明确管理入口暂缓：主页无顶部整条导航/右角；44pt章鱼与名字横排胶囊；输入直接复用日报详情的NativeSearchField；两侧气泡对侧至少48pt空白，输入避让系统根Tab。没有新增替代管理入口，保留管理页面和API代码不宣称入口已交付。
+- 代码候选 `bb33173b2c1bb262f83a84766d334283dd103ceb`；[CI47348778607](https://github.com/tangsong404/reach-news/actions/runs/47348778607) attempt2五项全部success。首次只有Visual任务cancelled，无失败步骤；仅向官方job rerun端点申请补跑，保留[首次中断记录](</var/lib/dsh/reachnews-client/.worktrees/brief-heading-track/dist/session-resume/native-ui-preview-cancellation.json>)，不把cancelled写作通过。
+- 实际Xcode：453单元/32UI均0fail。[单元日志](</var/lib/dsh/reachnews-client/.worktrees/brief-heading-track/dist/session-resume/native-ui-final-unit.log>)与[UI日志](</var/lib/dsh/reachnews-client/.worktrees/brief-heading-track/dist/session-resume/native-ui-final-ui.log>)属于相同源候选。横排身份/原生输入/入口暂缓/对侧留白/Tab避让专项54.333秒通过，深色极大字号27.309秒通过。
+- 严格SSE gate、context_changed先bootstrap刷新保错误、旧kind=brief只读（cancel例外）及正式Delta/目标缺漏，均按独立失败结论回原Build修复，不覆盖旧失败。增加完整nullable SSE、未知type/越权字段拒绝、foreignAgent/过期revision/epoch不推进cursor、上下文冲突校正和legacy只读回归；新SSE测试显式null，未放宽生产schema。
+- 正式关联Delta现在有11个稳定Requirement，由Runtime生成当前目标；新Requirement明确覆盖旧legacy三Tab/同步Ask条款。U1–U4与入口暂缓同原Run已确认，非私改状态。
+- 原生动态字号测试对照同字号的日报NativeSearchField，而非假定系统SearchField的可访问性高度永远≤60pt；保留原生类型、与键盘的几何避让和普通字号Tab避让断言。管理入口UI测试由用户明确暂缓决定替代，API/Store能力测试保留。
+- [当前IPA](</var/lib/dsh/reachnews-client/dist/ReachNews-connectors-bb33173.ipa>)：2,483,626 bytes，SHA256 `e44cdfd584a440ae1ef42cdf406a5cb3f5f8a0c9e7880edc2074c7c5025d50e8`，Artifact15849994785，ZIP/Payload有效、unsigned `0.0.1(10008)`。用户要求先发包，已明确四项功能检查通过、预览当时取消需补跑，未把当时结果称五项全绿。
+- 同生产UI代码的[普通字号实际截图](</var/lib/dsh/reachnews-client/.worktrees/brief-heading-track/dist/session-resume/screenshots-47342262015/agent-ui-native-input-flat-header-bubble-gutters.png>)已实读：无顶部栏/右角、横排悬浮、原生输入、左右消息对侧留白、输入在系统Tab上方。该图来自5975d4e；之后69e4a2b/bb33173只改测试样例与原生尺寸断言，未改生产UI。最终bb33173全套截图仍在下载，不能冒称极大字号已人工视觉核对。
+- v3未部署/未生产或真实模型联调、无旧队列迁移或重放、无merge/归档的边界不变。下面528dfaf为历史交付证据，不是当前验收结论。
+
+## 历史候选与边界
 
 - 代码候选：528dfaf5e25519ebf6ba5dd822cb01b7005d59fb；[PR #9](https://github.com/tangsong404/reach-news/pull/9)。
 - [实际 CI 47322022717](https://github.com/tangsong404/reach-news/actions/runs/47322022717)：五项 success（Unit、Offline UI、Visual、Device IPA、Android）。

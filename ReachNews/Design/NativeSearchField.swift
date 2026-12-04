@@ -35,7 +35,23 @@ struct NativeSearchField: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISearchBar, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? 320, height: 56)
+        let width = proposal.width ?? 320
+        return CGSize(width: width, height: Self.fittingHeight(for: uiView, width: width))
+    }
+
+    /// Preserve native chrome and font sizing; allocate its real height instead
+    /// of forcing an accessibility-sized search field into a 56pt container.
+    static func fittingHeight(for bar: UISearchBar, width: CGFloat) -> CGFloat {
+        let field = bar.searchTextField
+        let fieldWidth = max(1, width - 16)
+        let measured = field.sizeThatFits(CGSize(width: fieldWidth, height: .greatestFiniteMagnitude)).height
+        let compressed = field.systemLayoutSizeFitting(
+            CGSize(width: fieldWidth, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+        let contentHeight = max(measured, compressed, field.intrinsicContentSize.height, (field.font?.lineHeight ?? 0) + 12)
+        return max(56, bar.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height, ceil(contentHeight + 16))
     }
 
     final class Coordinator: NSObject, UISearchBarDelegate {
