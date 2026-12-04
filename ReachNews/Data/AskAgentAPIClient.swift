@@ -210,7 +210,7 @@ final class AskAgentAPIClient: AskAgentServing {
         let response: HTTPURLResponse
         do { (data, response) = try await transport.send(request) }
         catch {
-            if Task.isCancelled || error is CancellationError { throw CancellationError() }
+            if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled { throw CancellationError() }
             throw AskClientError.transport
         }
         guard response.statusCode == status else {

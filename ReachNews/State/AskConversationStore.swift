@@ -735,7 +735,7 @@ final class AskConversationStore {
         }
     }
     private func handle(_ error: Error, scope: UUID) {
-        guard valid(scope), !Task.isCancelled else { return }
+        guard valid(scope), !Task.isCancelled, !(error is CancellationError) else { return }
         let error = error as? AskClientError ?? .transport
         if error == .unauthorized { revoke(); onUnauthorized() }
         else if error == .inaccessible || error == .server("source_access_revoked") { revoke() }

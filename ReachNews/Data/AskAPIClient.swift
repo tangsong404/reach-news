@@ -155,7 +155,10 @@ final class AskAPIClient: AskServing {
     }
     private func response(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         do { return try await transport.send(request) }
-        catch { if Task.isCancelled { throw CancellationError() }; throw AskClientError.transport }
+        catch {
+            if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled { throw CancellationError() }
+            throw AskClientError.transport
+        }
     }
     private func json<T: Decodable>(_ request: URLRequest, status: Int, wireKind: String? = nil) async throws -> T {
         let (data, response) = try await response(request)
