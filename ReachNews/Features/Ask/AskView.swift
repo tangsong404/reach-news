@@ -100,7 +100,7 @@ struct AskView: View {
             if initialQuestion != nil { onInitialQuestionHandled() }
         }
         .onAppear { visible = true }
-        .onDisappear { visible = false; store.suspendObservation(); store.closeFile(); activated = false; readTask?.cancel(); exportFile?.remove(); exportFile = nil }
+        .onDisappear { visible = false; store.suspendObservation(); store.closeFile(); activated = false; readTask?.cancel() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active && visible { Task { await store.activate() } }
             else if phase != .active { store.suspendObservation(); if exportFile == nil { readTask?.cancel() } }

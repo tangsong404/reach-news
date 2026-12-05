@@ -96,7 +96,9 @@ struct AskAgentManagementView: View {
             if phase == .active { Task { await reload() } }
             else if file == nil { exportTask?.cancel() }
         }
-        .onDisappear { store.setVisible(false, owner: ownerID); exportTask?.cancel(); file?.remove(); file = nil }
+        // A native share controller may cover this presenter. Its completion/
+        // dismissal owns the finished file; only cancel unfinished reads here.
+        .onDisappear { store.setVisible(false, owner: ownerID); exportTask?.cancel() }
         .onChange(of: store.agent?.id) { _, _ in exportTask?.cancel(); file?.remove(); file = nil }
         .onChange(of: store.agent?.activeConversationId) { _, _ in exportTask?.cancel(); file?.remove(); file = nil }
         .onChange(of: store.restricted) { _, restricted in if restricted { exportTask?.cancel(); file?.remove(); file = nil } }
