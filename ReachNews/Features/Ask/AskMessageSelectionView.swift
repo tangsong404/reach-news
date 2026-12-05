@@ -47,6 +47,7 @@ private struct SelectableMessageText: UIViewRepresentable {
         view.adjustsFontForContentSizeCategory = true
         view.font = .preferredFont(forTextStyle: .body)
         view.backgroundColor = .systemBackground
+        view.textColor = .label
         view.textContainerInset = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         view.accessibilityIdentifier = "ask-selectable-message"
         view.delegate = context.coordinator

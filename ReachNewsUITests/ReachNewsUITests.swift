@@ -748,7 +748,8 @@ final class ReachNewsUITests: XCTestCase {
         app.buttons["选择文本"].tap()
         let text = app.textViews["ask-selectable-message"]
         XCTAssertTrue(text.waitForExistence(timeout: 10))
-        text.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.03)).press(forDuration: 1)
+        let topInset = max(0, app.navigationBars.firstMatch.frame.maxY - text.frame.minY)
+        text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: topInset + 20)).press(forDuration: 1)
         screenshot("agent-native-text-selection")
         let reply = app.navigationBars.buttons["回复"]
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: reply)
@@ -757,7 +758,8 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(element("ask-quote-preview", in: app).waitForExistence(timeout: 10))
         composer.tap(); composer.typeText("追问引用内容\n")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "追问引用内容")).firstMatch.waitForExistence(timeout: 15))
-        XCTAssertFalse(element("ask-quote-preview", in: app).exists)
+        let quoteRemoved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element("ask-quote-preview", in: app))
+        XCTAssertEqual(XCTWaiter.wait(for: [quoteRemoved], timeout: 10), .completed)
         screenshot("agent-quoted-reply")
     }
 

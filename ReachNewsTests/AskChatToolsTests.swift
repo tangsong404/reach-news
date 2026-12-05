@@ -9,9 +9,14 @@ final class AskChatToolsTests: XCTestCase {
         let transport: StubTransport
         let credentials: InMemoryCredentials
     }
-    private func harness(unsupportedSave: Bool = false, change: @escaping (URLRequest, Data) throws -> Data = { _, data in data }) -> Harness {
+    private func harness(unsupportedSave: Bool = false, failMessageOnce: Bool = false, change: @escaping (URLRequest, Data) throws -> Data = { _, data in data }) -> Harness {
         let fixture = AskAgentUITestFixture()
+        var remainingMessageFailures = failMessageOnce ? 1 : 0
         let transport = StubTransport { request in
+            if remainingMessageFailures > 0 && request.httpMethod == "POST" && request.url?.path == "/api/v1/ask/messages" {
+                remainingMessageFailures -= 1
+                throw URLError(.networkConnectionLost)
+            }
             if unsupportedSave && request.httpMethod == "POST" && request.url?.path == "/api/v1/ask/snapshots" {
                 return (405, Data("{\"error\":{\"code\":\"method_not_allowed\"}}".utf8))
             }
@@ -48,6 +53,27 @@ final class AskChatToolsTests: XCTestCase {
         XCTAssertNil(body["composerDraft"])
         XCTAssertTrue(chat.draft.isEmpty)
         XCTAssertTrue(chat.pending.isEmpty)
+    }
+    func testQuotedUnknownSendBlocksExportAndExplicitRetryKeepsItsNonceAndFullBody() async throws {
+        let h = harness(failMessageOnce: true); defer { h.store.suspend() }; await h.store.activate()
+        let chat = try XCTUnwrap(h.store.chat)
+        let quote = AskMessageQuote(conversationID: try XCTUnwrap(chat.conversation?.id), messageID: "quoted", title: "引用可及：", text: "原文 🐙")
+        chat.draft = "不要丢失追问"
+        await chat.send(sourceBriefID: nil, quoting: quote)
+        let pending = try XCTUnwrap(chat.pending.first)
+        XCTAssertEqual(pending.composerDraft, "不要丢失追问")
+        do { _ = try await h.store.readCurrentRecord(); XCTFail("An unresolved intent cannot be silently omitted") }
+        catch { XCTAssertEqual(error as? AskChatReadError, .pending) }
+        await chat.send(sourceBriefID: nil, quoting: quote)
+        let requests = h.transport.recorded.filter { $0.method == "POST" && $0.url.path == "/api/v1/ask/messages" }
+        XCTAssertEqual(requests.count, 2)
+        for request in requests {
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.body)) as? [String: Any])
+            XCTAssertEqual(body["requestId"] as? String, pending.id)
+            XCTAssertEqual(body["message"] as? String, quote.body(reply: "不要丢失追问"))
+        }
+        XCTAssertTrue(chat.pending.isEmpty)
+        XCTAssertTrue(chat.draft.isEmpty)
     }
     func testOldContextQuoteAndOversizedQuoteKeepDraftAndNeverPost() async throws {
         let h = harness(); defer { h.store.suspend() }; await h.store.activate()
