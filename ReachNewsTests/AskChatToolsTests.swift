@@ -1,4 +1,6 @@
 import XCTest
+import SwiftUI
+import Observation
 @testable import ReachNews
 
 @MainActor
@@ -37,6 +39,31 @@ final class AskChatToolsTests: XCTestCase {
          "text": system ? "SYSTEM_PRIVATE_SENTINEL" : "公开消息 \(index) 🐙", "status": "completed",
          "createdAt": "2026-12-05T00:00:00.000Z", "kind": "text", "proposalId": NSNull(), "decision": NSNull(),
          "segmentSeq": NSNull(), "isFinal": NSNull()]
+    }
+
+    func testHostedAgentPageLoadsItsInitialBaselineWithoutRelyingOnCallbackOrder() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.frame = UIScreen.main.bounds
+        let environment = UITestLaunchFixture.makeEnvironment()
+        let controller = UIHostingController(rootView: AskAgentHomeView(agentStore: h.store, isRoot: true).environment(environment))
+        window.rootViewController = controller
+        defer { window.isHidden = true; window.rootViewController = nil; previous?.makeKeyAndVisible() }
+        let ready = expectation(description: "hosted page requested and loaded its baseline")
+        observeReady(h.store, expectation: ready)
+        window.makeKeyAndVisible()
+        await fulfillment(of: [ready], timeout: 10)
+        XCTAssertTrue(h.store.available)
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertTrue(h.transport.recorded.contains { $0.method == "GET" && $0.url.path == "/api/v1/ask" })
+    }
+    private func observeReady(_ store: AskAgentStore, expectation: XCTestExpectation) {
+        if store.chat?.conversation != nil { expectation.fulfill(); return }
+        withObservationTracking { _ = store.chat?.conversation } onChange: {
+            Task { @MainActor in self.observeReady(store, expectation: expectation) }
+        }
     }
 
     func testQuotedSendUsesOnlyOrdinaryMessageTextAndClearsTheOriginalDraft() async throws {
