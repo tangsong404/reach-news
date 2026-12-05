@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct AskAgentManagementView: View {
     @Bindable var store: AskAgentStore
@@ -84,8 +85,12 @@ struct AskAgentManagementView: View {
         .navigationTitle(L10n.string("agent.manage", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .onAppear { showingReadResult = false; errorKey = nil; store.setSceneActive(scenePhase == .active); store.setVisible(true, owner: ownerID) }
-        .task { await reload() }
+        .onAppear { showingReadResult = false; errorKey = nil; store.setSceneActive(UIApplication.shared.applicationState == .active); store.setVisible(true, owner: ownerID) }
+        .task {
+            guard !Task.isCancelled else { return }
+            store.setVisible(true, owner: ownerID)
+            await reload()
+        }
         .onChange(of: scenePhase) { _, phase in
             store.setSceneActive(phase == .active)
             if phase == .active { Task { await reload() } }

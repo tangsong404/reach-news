@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct AskAgentHomeView: View {
     @State var agentStore: AskAgentStore
@@ -53,8 +54,13 @@ struct AskAgentHomeView: View {
                 Text(L10n.string(key, locale: locale)).font(.footnote).foregroundStyle(Palette.failedForeground).padding(8)
             }
         }
-        .task { await activateAgent() }
-        .onAppear { visible = true; agentStore.setSceneActive(scenePhase == .active); agentStore.setVisible(true, owner: ownerID) }
+        .task {
+            guard !Task.isCancelled else { return }
+            visible = true
+            agentStore.setVisible(true, owner: ownerID)
+            await activateAgent()
+        }
+        .onAppear { visible = true; agentStore.setSceneActive(UIApplication.shared.applicationState == .active); agentStore.setVisible(true, owner: ownerID) }
         .onDisappear { visible = false; showingActivationResult = false; agentStore.setVisible(false, owner: ownerID) }
         .onChange(of: scenePhase) { _, phase in
             agentStore.setSceneActive(phase == .active)
@@ -81,7 +87,7 @@ struct AskAgentHomeView: View {
     }
 
     private func activateAgent() async {
-        guard agentStore.canObserve(owner: ownerID) else { return }
+        guard visible, !Task.isCancelled else { return }
         showingActivationResult = false
         await agentStore.activate()
         if !Task.isCancelled {
