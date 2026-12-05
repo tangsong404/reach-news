@@ -1,17 +1,7 @@
 import SwiftUI
 
-/// Compact floating identity: original 44pt octopus and name share one line.
-/// (User decision Q2: the vertical layout follows lowu's own identity
-/// display — circular avatar on top, name in a pill below — not the spec's
-/// horizontal capsule.)
-///
-/// Round 2: the avatar is 44pt (was 28pt) and the whole header floats as
-/// one native liquid-glass panel, so it reads clearly larger and has the
-/// system glass feel instead of a flat pill under a tiny icon.
-///
-/// The header is not a button: it does nothing when tapped. The avatar is
-/// hidden from VoiceOver so the name is read once; the name keeps its own
-/// identifier so UI tests can find it.
+/// Pure visual identity. The enclosing management Button owns accessibility
+/// and its action/identifier; the label must not replace that interactive node.
 struct AskHeader: View {
     @Environment(\.appLocale) private var locale
     @AppTypography private var typography
@@ -28,14 +18,10 @@ struct AskHeader: View {
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 0)
                 .padding(.vertical, 0)
-                .accessibilityIdentifier("ask-agent-name")
-                .accessibilityAddTraits(.isHeader)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
         .glassEffect(.regular, in: Capsule())
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("ask-header")
     }
 }

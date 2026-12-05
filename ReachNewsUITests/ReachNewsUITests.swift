@@ -822,7 +822,8 @@ final class ReachNewsUITests: XCTestCase {
         app.tabBars.buttons["可及"].tap()
         XCTAssertTrue(app.buttons["agent-chat-menu"].waitForExistence(timeout: 20))
         app.buttons["agent-chat-menu"].tap(); app.buttons["导出聊天"].tap()
-        XCTAssertTrue(element("ask-markdown-share", in: app).waitForExistence(timeout: 20))
+        let nativeFile = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "ReachNews-chat")).firstMatch
+        XCTAssertTrue(nativeFile.waitForExistence(timeout: 20), "The native share sheet must display the actual Markdown file, not just an app wrapper identifier")
         screenshot("agent-chat-markdown-export-sheet")
     }
 

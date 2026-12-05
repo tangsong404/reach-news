@@ -189,11 +189,12 @@ struct AskView: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.string("ask.agent.name", locale: locale) + ", " + L10n.string("agent.manage", locale: locale))
-            .accessibilityIdentifier("agent-settings-entry")
+            .accessibilityAddTraits(.isButton)
             .padding(.horizontal, 12)
             .padding(.top, 4)
             .padding(.bottom, 4)
             .fixedSize(horizontal: true, vertical: true)
+            .accessibilityIdentifier("agent-settings-entry")
     }
 
     private var conversation: some View {
