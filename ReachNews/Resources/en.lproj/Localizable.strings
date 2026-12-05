@@ -545,3 +545,4 @@
 "agent.enterArchive.warning" = "Consider saving the current chat first. Opening this archive creates a new conversation; a safety copy of a nonempty current chat is retained.";
 "service.unsupported" = "Not supported by this service yet";
 "common.delete" = "Delete";
+"agent.archiveActions" = "Archive actions";

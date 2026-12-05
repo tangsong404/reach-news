@@ -56,22 +56,27 @@ struct AskAgentManagementView: View {
                 if !loaded { ProgressView() }
                 else if store.archives.isEmpty && errorKey == nil && store.errorKey == nil { Text(L10n.string("agent.noSnapshots", locale: locale)).foregroundStyle(Palette.inkSecondary) }
                 ForEach(store.archives) { item in
-                    Button {
-                        guard store.canManage, !store.restricted else { errorKey = store.restricted ? "agent.restricted" : "agent.contextBusy"; return }
-                        guard item.available, let id = store.agent?.activeConversationId else { errorKey = "agent.restricted"; return }
-                        intent = .restore(item, id)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.name.isEmpty ? item.createdAt : item.name).foregroundStyle(Palette.ink)
-                            if !item.available { Text(L10n.string("agent.restricted", locale: locale)).font(.footnote).foregroundStyle(Palette.failedForeground) }
+                    HStack(spacing: 8) {
+                        Button {
+                            guard store.canManage, !store.restricted else { errorKey = store.restricted ? "agent.restricted" : "agent.contextBusy"; return }
+                            guard item.available, let id = store.agent?.activeConversationId else { errorKey = "agent.restricted"; return }
+                            intent = .restore(item, id)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.name.isEmpty ? item.createdAt : item.name).foregroundStyle(Palette.ink)
+                                if !item.available { Text(L10n.string("agent.restricted", locale: locale)).font(.footnote).foregroundStyle(Palette.failedForeground) }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("agent-archive-\(item.id)")
+                        Menu { archiveActions(item) } label: {
+                            Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(L10n.string("agent.archiveActions", locale: locale))
+                        .accessibilityIdentifier("agent-archive-menu-\(item.id)")
                     }
-                    .accessibilityIdentifier("agent-archive-\(item.id)")
-                    .contextMenu {
-                        Button { exportTask?.cancel(); exportTask = Task { await export(item) } } label: { Label(L10n.string("ask.export.archive", locale: locale), systemImage: "square.and.arrow.up") }
-                            .disabled(exporting)
-                        Button(role: .destructive) { unsupported = true } label: { Label(L10n.string("common.delete", locale: locale), systemImage: "trash") }
-                    }
+                    .contextMenu { archiveActions(item) }
                     .swipeActions(allowsFullSwipe: false) {
                         Button { unsupported = true } label: { Label(L10n.string("common.delete", locale: locale), systemImage: "trash") }
                             .tint(.red)
@@ -125,6 +130,14 @@ struct AskAgentManagementView: View {
             }
         }
         .alert(L10n.string("service.unsupported", locale: locale), isPresented: $unsupported) { Button(L10n.string("common.done", locale: locale), role: .cancel) {} }
+    }
+    @ViewBuilder private func archiveActions(_ item: AskContextArchiveMetadata) -> some View {
+        Button { exportTask?.cancel(); exportTask = Task { await export(item) } } label: {
+            Label(L10n.string("ask.export.archive", locale: locale), systemImage: "square.and.arrow.up")
+        }.disabled(exporting)
+        Button(role: .destructive) { unsupported = true } label: {
+            Label(L10n.string("common.delete", locale: locale), systemImage: "trash")
+        }
     }
     private func reload() async {
         guard store.canObserve(owner: ownerID) else { return }

@@ -44,6 +44,7 @@ struct AskComposerBar: View {
                 .padding(.leading, 12)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
                 .padding(.horizontal, 16)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("ask-quote-preview")
             }
             if let contextRef, !contextChipRemoved {

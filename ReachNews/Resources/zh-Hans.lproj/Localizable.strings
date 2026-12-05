@@ -545,3 +545,4 @@
 "agent.enterArchive.warning" = "建议先保存当前聊天。进入存档将切换到新聊天；非空当前聊天会保留安全副本。";
 "service.unsupported" = "服务暂不支持";
 "common.delete" = "删除";
+"agent.archiveActions" = "存档操作";

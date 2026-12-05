@@ -807,7 +807,8 @@ final class ReachNewsUITests: XCTestCase {
         let archive = app.buttons["测试存档"]
         XCTAssertTrue(archive.waitForExistence(timeout: 15))
         screenshot("agent-management-archive-list")
-        archive.press(forDuration: 1); app.buttons["删除"].tap()
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "agent-archive-menu-")).firstMatch.tap()
+        app.buttons["删除"].tap()
         XCTAssertTrue(app.alerts.staticTexts["服务暂不支持"].waitForExistence(timeout: 5))
         app.alerts.buttons["完成"].tap()
         XCTAssertTrue(archive.exists, "Unsupported deletion must never hide the archive locally")
@@ -846,7 +847,8 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("导出测试存档")
         app.alerts.buttons["保存"].tap()
         let archive = app.buttons["导出测试存档"]
-        XCTAssertTrue(archive.waitForExistence(timeout: 15)); archive.press(forDuration: 1)
+        XCTAssertTrue(archive.waitForExistence(timeout: 15))
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "agent-archive-menu-")).firstMatch.tap()
         app.buttons["导出存档"].tap()
         let nativeFile = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "ReachNews-chat")).firstMatch
         XCTAssertTrue(nativeFile.waitForExistence(timeout: 20))
