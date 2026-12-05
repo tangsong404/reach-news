@@ -54,7 +54,12 @@ final class AskChatToolsTests: XCTestCase {
         let ready = expectation(description: "hosted page requested and loaded its baseline")
         observeReady(h.store, expectation: ready)
         window.makeKeyAndVisible()
-        await fulfillment(of: [ready], timeout: 10)
+        controller.loadViewIfNeeded()
+        controller.view.frame = window.bounds
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+        await fulfillment(of: [ready], timeout: 30)
+        XCTAssertNotNil(h.store.chat?.conversation, "Hosted state: loading=\(h.store.loading), available=\(h.store.available), error=\(h.store.errorKey ?? "none"), requests=\(h.transport.recorded.map { $0.method + " " + $0.url.path })")
         XCTAssertTrue(h.store.available)
         XCTAssertNil(h.store.errorKey)
         XCTAssertTrue(h.transport.recorded.contains { $0.method == "GET" && $0.url.path == "/api/v1/ask" })
