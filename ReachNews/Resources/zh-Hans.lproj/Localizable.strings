@@ -517,3 +517,31 @@
 "agent.discardPending" = "移除本地待发项";
 "agent.discardPending.confirm" = "仅从本机移除此待发项，不会撤回服务端可能已接收的消息或操作。";
 "agent.legacyReadOnly" = "历史日报会话仅供查看";
+
+// Chat tools and owner management
+"ask.action.selectText" = "选择文本";
+"ask.action.reply" = "回复";
+"ask.quote.you" = "我";
+"ask.quote.title" = "引用%@：";
+"ask.quote.remove" = "取消引用";
+"ask.quote.expired" = "引用所属聊天已变化，请重新选择";
+"ask.message.tooLong" = "消息与引用合计不能超过20000字符";
+"ask.search.title" = "查找聊天";
+"ask.search.placeholder" = "查找文本";
+"ask.search.start" = "输入要查找的文字";
+"ask.search.empty" = "未找到匹配内容";
+"ask.export.chat" = "导出聊天";
+"ask.export.archive" = "导出存档";
+"ask.export.pending" = "仍有待确认的发送或操作，请先核对结果";
+"ask.export.busy" = "聊天仍在更新，请稍后导出";
+"ask.export.tooLarge" = "聊天过大，无法完整导出";
+"ask.export.incomplete" = "无法确认完整聊天记录，请重试";
+"ask.tools.title" = "聊天工具";
+"agent.editPrompt" = "编辑提示词";
+"agent.enterArchive" = "进入存档";
+"agent.archiveAndClear" = "存档并清空";
+"agent.clearDirect" = "直接清空";
+"agent.clear.choiceWarning" = "建议先存档。直接清空不会生成存档，也不会撤销已完成的操作。";
+"agent.enterArchive.warning" = "建议先保存当前聊天。进入存档将切换到新聊天；非空当前聊天会保留安全副本。";
+"service.unsupported" = "服务暂不支持";
+"common.delete" = "删除";

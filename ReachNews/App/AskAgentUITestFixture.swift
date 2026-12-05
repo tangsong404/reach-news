@@ -28,6 +28,14 @@ final class AskAgentUITestFixture: @unchecked Sendable {
     init(phase: String? = nil) {
         self.phase = phase
         self.legacy = AskUITestFixture(phase: phase)
+        let count = min(300, max(0, Int(ProcessInfo.processInfo.environment["UI_TEST_AGENT_HISTORY_COUNT"] ?? "0") ?? 0))
+        if count > 0 {
+            restoredMessages = (1...count).map { index in
+                ["id": "ui-history-\(index)", "conversationId": conversationID, "executionId": NSNull(), "seq": index,
+                 "role": index % 2 == 0 ? "assistant" : "user", "text": "历史第\(index)条 · 搜索归档线索", "status": "completed",
+                 "createdAt": Self.timestamp, "kind": "text", "proposalId": NSNull(), "decision": NSNull(), "segmentSeq": NSNull(), "isFinal": NSNull()]
+            }
+        }
     }
 
     func response(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
@@ -41,7 +49,7 @@ final class AskAgentUITestFixture: @unchecked Sendable {
             var bootstrapCapabilities = capabilities
             bootstrapCapabilities["personalPrompt"] = true
             return try json(["protocolVersion": 3, "capabilities": bootstrapCapabilities,
-                             "agent": agent, "state": state(), "context": current], request)
+                             "agent": agent, "state": state(), "context": messagePage(current, after: 0, limit: min(100, max(1, Int(query(request, "limit") ?? "100") ?? 100)))], request)
         }
         let briefAlias = path == "/api/v1/briefs/ui-fixture-brief/ask"
         if (path == "/api/v1/ask/messages" || briefAlias), method == "POST" {
@@ -121,7 +129,8 @@ final class AskAgentUITestFixture: @unchecked Sendable {
                     return try eventStream([], request)
                 }
                 try refreshContext()
-                var context = current; context["state"] = state()
+                var context = messagePage(current, after: max(0, Int(query(request, "messageAfter") ?? "0") ?? 0), limit: min(100, max(1, Int(query(request, "limit") ?? "100") ?? 100)))
+                context["state"] = state()
                 return try json(context, request)
             }
             if path.contains("/files/") { return try legacy.response(request) }
@@ -134,6 +143,18 @@ final class AskAgentUITestFixture: @unchecked Sendable {
             }
         }
         throw URLError(.unsupportedURL) // Never send an unhandled request to a real server.
+    }
+
+    private func messagePage(_ value: [String: Any], after: Int, limit: Int) -> [String: Any] {
+        var copy = value
+        let remaining = (value["messages"] as? [[String: Any]] ?? []).filter { ($0["seq"] as? Int ?? 0) > after }
+        let page = Array(remaining.prefix(limit))
+        copy["messages"] = page
+        copy["nextMessageSeq"] = page.last?["seq"] ?? after
+        var more = value["hasMore"] as? [String: Bool] ?? [:]
+        more["messages"] = remaining.count > page.count
+        copy["hasMore"] = more
+        return copy
     }
 
     private var conversation: [String: Any] {

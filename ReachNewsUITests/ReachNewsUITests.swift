@@ -7,7 +7,7 @@ final class ReachNewsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false, askPhase: String? = nil, askAttachments: Bool = false) -> XCUIApplication {
+    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false, askPhase: String? = nil, askAttachments: Bool = false, historyCount: Int? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         if accessibilityText {
@@ -18,6 +18,7 @@ final class ReachNewsUITests: XCTestCase {
         if layoutStress { app.launchEnvironment["UI_TEST_LAYOUT_STRESS"] = "1" }
         if let askPhase { app.launchEnvironment["UI_TEST_ASK_PHASE"] = askPhase }
         if askAttachments { app.launchEnvironment["UI_TEST_ASK_ATTACHMENTS"] = "1" }
+        if let historyCount { app.launchEnvironment["UI_TEST_AGENT_HISTORY_COUNT"] = String(historyCount) }
         app.launch()
         XCTAssertTrue(element("feed-row-ui-fixture-brief", in: app).waitForExistence(timeout: 15))
         return app
@@ -479,14 +480,13 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertGreaterThan(composer.frame.height, 0)
         XCTAssertEqual(composer.frame.height, nativeReferenceHeight, accuracy: 1, "Use the same system input as the brief page, including native Dynamic Type sizing")
         XCTAssertFalse(app.buttons["ask-composer-send"].exists)
-        let header = element("ask-header", in: app)
+        let header = app.buttons["agent-settings-entry"]
         XCTAssertTrue(header.exists)
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "ask-header").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "agent-settings-entry").count, 1)
         XCTAssertLessThanOrEqual(app.scrollViews.firstMatch.frame.minY, header.frame.minY + 1, "Even at large text sizes the viewport must extend behind the floating block, not begin below a reserved header row")
         XCTAssertTrue(element("ask-composer-region", in: app).exists)
-        let agentName = element("ask-agent-name", in: app)
-        XCTAssertTrue(agentName.exists)
-        XCTAssertEqual(agentName.label, "可及")
+        XCTAssertFalse(header.label.isEmpty)
+        XCTAssertTrue(app.buttons["agent-chat-menu"].exists)
         XCTAssertFalse(app.navigationBars.staticTexts["Ask"].exists)
         screenshot("ask-avatar-dark-accessibility")
         screenshot("private-ask-dark-accessibility-long-message")
@@ -637,10 +637,8 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 10))
         // The header avatar is hidden from VoiceOver so the name is read
         // once; its 44pt size is set in AskHeader. The test checks the name.
-        XCTAssertTrue(element("ask-header", in: app).exists)
-        let agentName = element("ask-agent-name", in: app)
-        XCTAssertTrue(agentName.waitForExistence(timeout: 5))
-        XCTAssertEqual(agentName.label, "可及")
+        XCTAssertTrue(app.buttons["agent-settings-entry"].exists)
+        XCTAssertTrue(app.buttons["agent-settings-entry"].label.contains("可及"))
         XCTAssertFalse(app.navigationBars.staticTexts["Ask"].exists)
         screenshot("ask-avatar-light")
         screenshot("ask-keyboard-send")
@@ -668,7 +666,7 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["主智能体消息"].waitForExistence(timeout: 20))
         screenshot("agent-v3-root-tab")
         if app.keyboards.count > 0 {
-            element("ask-header", in: app).tap()
+            app.buttons["agent-settings-entry"].tap()
             let keyboardDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: app.keyboards)
             XCTAssertEqual(XCTWaiter.wait(for: [keyboardDismissed], timeout: 10), .completed, "A background tap must release the tab bar from the keyboard")
         }
@@ -686,25 +684,23 @@ final class ReachNewsUITests: XCTestCase {
         screenshot("agent-v3-brief-source-shared-history")
     }
 
-    func testAgentFloatingIdentityNativeInputAndDeferredManagementEntry() throws {
+    func testAgentFloatingIdentityNativeInputAndManagementEntry() throws {
         let app = launch()
         app.tabBars.buttons["可及"].tap()
         XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["agent-manage"].exists, "User deferred the replacement management entry")
+        XCTAssertTrue(app.buttons["agent-settings-entry"].exists)
+        XCTAssertTrue(app.buttons["agent-chat-menu"].exists)
         XCTAssertEqual(app.navigationBars.count, 0, "The chat home has only the floating identity, not a top navigation bar")
-        let header = element("ask-header", in: app)
+        let header = app.buttons["agent-settings-entry"]
         XCTAssertTrue(header.exists)
         XCTAssertGreaterThan(header.frame.width, header.frame.height)
         XCTAssertLessThanOrEqual(app.scrollViews.firstMatch.frame.minY, header.frame.minY + 1, "The conversation viewport must extend behind the block instead of beginning below a fixed header row")
-        let avatar = element("ask-agent-avatar", in: app)
-        let name = element("ask-agent-name", in: app)
-        XCTAssertTrue(avatar.exists && name.exists)
-        XCTAssertLessThan(avatar.frame.maxX, name.frame.minX + 1)
-        XCTAssertEqual(avatar.frame.height, 44, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(header.frame.height, 44)
         let field = app.searchFields["ask-composer-field"]
         XCTAssertTrue(field.exists)
         XCTAssertFalse(app.buttons["ask-composer-send"].exists)
         XCTAssertLessThanOrEqual(field.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Native input must be above, not under, the system tab bar")
+        XCTAssertGreaterThanOrEqual(app.scrollViews.firstMatch.frame.maxY, element("ask-composer-region", in: app).frame.minY, "The footer is an overlay, not an opaque reserved row")
         field.tap(); field.typeText("请帮我整理这个较长的问题，并保留需要后续核对的事实与线索。\n")
         let user = element("ask-bubble-user", in: app)
         XCTAssertTrue(user.waitForExistence(timeout: 20))
@@ -738,6 +734,94 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["复制回复"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["分享"].exists)
         screenshot("agent-user-long-press-actions")
+    }
+
+    func testMessageTextSelectionAndQuotedReply() throws {
+        let app = launch()
+        app.tabBars.buttons["可及"].tap()
+        let composer = app.searchFields["ask-composer-field"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 20))
+        composer.tap(); composer.typeText("选择引用测试\n")
+        let assistant = element("ask-assistant-ui-assistant-1", in: app)
+        XCTAssertTrue(assistant.waitForExistence(timeout: 20))
+        assistant.press(forDuration: 1)
+        app.buttons["选择文本"].tap()
+        let text = app.textViews["ask-selectable-message"]
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.03)).press(forDuration: 1)
+        screenshot("agent-native-text-selection")
+        let reply = app.navigationBars.buttons["回复"]
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: reply)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        reply.tap()
+        XCTAssertTrue(element("ask-quote-preview", in: app).waitForExistence(timeout: 10))
+        composer.tap(); composer.typeText("追问引用内容\n")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "追问引用内容")).firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(element("ask-quote-preview", in: app).exists)
+        screenshot("agent-quoted-reply")
+    }
+
+    func testFindOldChatMessageBeyondTheVisibleWindow() throws {
+        let app = launch(historyCount: 140)
+        app.tabBars.buttons["可及"].tap()
+        XCTAssertTrue(app.buttons["agent-chat-menu"].waitForExistence(timeout: 20))
+        app.buttons["agent-chat-menu"].tap(); app.buttons["查找聊天"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap(); search.typeText("历史第1条")
+        let hit = app.buttons["ask-search-hit-ui-history-1"]
+        XCTAssertTrue(hit.waitForExistence(timeout: 15))
+        screenshot("agent-find-full-history")
+        hit.tap()
+        XCTAssertTrue(element("ask-bubble-user", in: app).waitForExistence(timeout: 10))
+        let old = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "历史第1条")).firstMatch
+        XCTAssertTrue(old.waitForExistence(timeout: 10))
+        XCTAssertTrue(old.isHittable)
+        screenshot("agent-find-jump-old-message")
+    }
+
+    func testManagementPromptSaveArchiveAndUnsupportedDelete() throws {
+        let app = launch()
+        app.tabBars.buttons["可及"].tap()
+        let entry = app.buttons["agent-settings-entry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 20)); entry.tap()
+        XCTAssertTrue(app.buttons["agent-edit-prompt"].waitForExistence(timeout: 10)); app.buttons["agent-edit-prompt"].tap()
+        let prompt = app.textViews["agent-personal-prompt"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 10)); prompt.tap(); prompt.typeText("请简洁回答")
+        app.navigationBars.buttons["保存"].tap()
+        let save = app.buttons["agent-save-context"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        save.tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("测试存档")
+        app.alerts.buttons["保存"].tap()
+        let archive = app.buttons["测试存档"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 15))
+        screenshot("agent-management-archive-list")
+        archive.press(forDuration: 1); app.buttons["删除"].tap()
+        XCTAssertTrue(app.alerts.staticTexts["服务暂不支持"].waitForExistence(timeout: 5))
+        app.alerts.buttons["完成"].tap()
+        XCTAssertTrue(archive.exists, "Unsupported deletion must never hide the archive locally")
+        archive.tap()
+        XCTAssertTrue(app.alerts.buttons["进入存档"].waitForExistence(timeout: 5))
+        screenshot("agent-archive-enter-confirmation")
+        app.alerts.buttons["取消"].tap()
+        app.buttons["agent-clear-context"].tap()
+        XCTAssertTrue(app.alerts.buttons["存档并清空"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.buttons["直接清空"].exists)
+        screenshot("agent-clear-save-warning")
+        app.alerts.buttons["取消"].tap()
+    }
+
+    func testCurrentChatMarkdownExportUsesNativeShareSheet() throws {
+        let app = launch(historyCount: 140)
+        app.tabBars.buttons["可及"].tap()
+        XCTAssertTrue(app.buttons["agent-chat-menu"].waitForExistence(timeout: 20))
+        app.buttons["agent-chat-menu"].tap(); app.buttons["导出聊天"].tap()
+        XCTAssertTrue(element("ask-markdown-share", in: app).waitForExistence(timeout: 20))
+        screenshot("agent-chat-markdown-export-sheet")
     }
 
     func testGroupedSettingsDarkScreenshots() throws {

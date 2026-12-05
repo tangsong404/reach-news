@@ -10,7 +10,7 @@ struct AskAgentHomeView: View {
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     private enum Destination: String, Identifiable, Hashable {
-        case prompt, snapshots
+        case management
         var id: String { rawValue }
     }
     @State private var managementDestination: Destination?
@@ -18,12 +18,15 @@ struct AskAgentHomeView: View {
     @State private var archiveName = ""
     @State private var initialHandled = false
     @State private var showingActivationResult = false
+    @State private var ownerID = UUID()
+    @State private var visible = false
 
     var body: some View {
-        Group {
+        ZStack {
             if let chat = agentStore.chat, chat.conversation != nil, agentStore.available && !agentStore.restricted {
                 AskView(brief: sourceBrief, store: chat, initialQuestion: initialHandled ? nil : initialQuestion, initialRequestID: initialRequestID,
-                        agentState: agentStore.state, isRootAgent: isRoot, onInitialQuestionHandled: { initialHandled = true })
+                        agentState: agentStore.state, isRootAgent: isRoot, onInitialQuestionHandled: { initialHandled = true },
+                        agentStore: agentStore, onManage: { managementDestination = .management })
                     .id(chat.conversation?.id ?? agentStore.agent?.activeConversationId)
             } else {
                 VStack(spacing: 16) {
@@ -44,8 +47,6 @@ struct AskAgentHomeView: View {
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
         .navigationBarTitleDisplayMode(.inline)
-        // User deferred the management entry. Keep its pages/API without
-        // exposing a replacement button or identity-block action this round.
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
             if let key = agentStore.errorKey, agentStore.available, showingActivationResult, !agentStore.loading {
@@ -53,14 +54,16 @@ struct AskAgentHomeView: View {
             }
         }
         .task { await activateAgent() }
-        .onDisappear { showingActivationResult = false; agentStore.suspend() }
+        .onAppear { visible = true; agentStore.setSceneActive(scenePhase == .active); agentStore.setVisible(true, owner: ownerID) }
+        .onDisappear { visible = false; showingActivationResult = false; agentStore.setVisible(false, owner: ownerID) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await activateAgent() } } else { agentStore.suspend() }
+            agentStore.setSceneActive(phase == .active)
+            if phase == .active && visible { Task { await activateAgent() } }
+            else if phase != .active { agentStore.suspend() }
         }
         .navigationDestination(item: $managementDestination) { destination in
             switch destination {
-            case .prompt: AskPersonalPromptView(store: agentStore)
-            case .snapshots: AskArchiveListView(store: agentStore)
+            case .management: AskAgentManagementView(store: agentStore) { managementDestination = nil }
             }
         }
         .alert(L10n.string(confirmAction.map { "agent." + $0 } ?? "agent.manage", locale: locale),
@@ -78,6 +81,7 @@ struct AskAgentHomeView: View {
     }
 
     private func activateAgent() async {
+        guard agentStore.canObserve(owner: ownerID) else { return }
         showingActivationResult = false
         await agentStore.activate()
         if !Task.isCancelled {
@@ -88,7 +92,7 @@ struct AskAgentHomeView: View {
     }
 }
 
-private struct AskPersonalPromptView: View {
+struct AskPersonalPromptView: View {
     @Bindable var store: AskAgentStore
     @Environment(\.appLocale) private var locale
     @Environment(\.dismiss) private var dismiss
@@ -99,7 +103,7 @@ private struct AskPersonalPromptView: View {
     var body: some View {
         Form {
             TextEditor(text: $prompt).frame(minHeight: 200).accessibilityIdentifier("agent-personal-prompt")
-            if let errorKey {
+            if let errorKey, errorKey != "service.unsupported" {
                 Text(L10n.string(errorKey, locale: locale)).foregroundStyle(Palette.failedForeground)
                 if errorKey == "agent.promptConflict" {
                     Button(L10n.string("agent.useCurrent", locale: locale)) {
@@ -108,80 +112,27 @@ private struct AskPersonalPromptView: View {
                 }
             }
         }
-        .navigationTitle(L10n.string("agent.personalPrompt", locale: locale))
+        .navigationTitle(L10n.string("agent.editPrompt", locale: locale))
+        .toolbar(.visible, for: .navigationBar)
+        .alert(L10n.string("service.unsupported", locale: locale), isPresented: Binding(get: { errorKey == "service.unsupported" }, set: { if !$0 { errorKey = nil } })) {
+            Button(L10n.string("common.done", locale: locale), role: .cancel) {}
+        }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) { Button(L10n.string("common.cancel", locale: locale)) { dismiss() } }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(L10n.string("common.save", locale: locale)) {
                     saving = true
                     Task {
                         do { try await store.updatePrompt(prompt, expectedVersion: version); dismiss() }
-                        catch { errorKey = error as? AskClientError == .server("prompt_version_conflict") ? "agent.promptConflict" : "ask.private.requestFailed" }
+                        catch {
+                            if !Task.isCancelled && !(error is CancellationError) {
+                                errorKey = error as? AskClientError == .server("prompt_version_conflict") ? "agent.promptConflict" : askFeatureErrorKey(error)
+                            }
+                        }
                         saving = false
                     }
                 }.disabled(saving || version == 0 || prompt.utf16.count > 20_000)
             }
         }
         .onAppear { prompt = store.agent?.userPrompt ?? ""; version = store.agent?.promptVersion ?? 0 }
-    }
-}
-
-private struct AskArchiveListView: View {
-    @Bindable var store: AskAgentStore
-    @Environment(\.appLocale) private var locale
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        List {
-            ForEach(store.archives) { archive in
-                NavigationLink {
-                    AskArchiveDetailView(store: store, metadata: archive)
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text(archive.name.isEmpty ? archive.createdAt : archive.name)
-                        if !archive.available { Text(L10n.string("agent.restricted", locale: locale)).font(.footnote) }
-                    }
-                }.disabled(!archive.available)
-            }
-            if store.hasMoreArchives { Button(L10n.string("ask.loadEarlier", locale: locale)) { Task { await store.loadArchives() } } }
-        }
-        .overlay { if store.archives.isEmpty { Text(L10n.string("agent.noSnapshots", locale: locale)).foregroundStyle(Palette.inkSecondary) } }
-        .navigationTitle(L10n.string("agent.snapshots", locale: locale))
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L10n.string("common.done", locale: locale)) { dismiss() } } }
-        .task { await store.loadArchives(reset: true) }
-    }
-}
-
-private struct AskArchiveDetailView: View {
-    @Bindable var store: AskAgentStore
-    let metadata: AskContextArchiveMetadata
-    @Environment(\.appLocale) private var locale
-    @State private var detail: AskContextArchiveDetail?
-    @State private var errorKey: String?
-    @State private var confirm = false
-    var body: some View {
-        List {
-            if let detail {
-                ForEach(detail.messages) { message in
-                    Text(message.text).textSelection(.enabled)
-                }
-                ForEach(detail.artifacts) { file in Label(file.name, systemImage: "doc.text") }
-            }
-            if let errorKey { Text(L10n.string(errorKey, locale: locale)).foregroundStyle(Palette.failedForeground) }
-        }
-        .navigationTitle(metadata.name)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(L10n.string("agent.restore", locale: locale)) { confirm = true }
-                    .disabled(detail == nil || !store.canManage || store.restricted)
-            }
-        }
-        .task {
-            do { detail = try await store.archiveDetail(metadata.id) }
-            catch { errorKey = "agent.restricted" }
-        }
-        .alert(L10n.string("agent.restore", locale: locale), isPresented: $confirm) {
-            Button(L10n.string("common.cancel", locale: locale), role: .cancel) {}
-            Button(L10n.string("agent.confirm", locale: locale)) { Task { await store.perform("restore", snapshotID: metadata.id) } }
-        } message: { Text(L10n.string("agent.restore.confirm", locale: locale)) }
     }
 }

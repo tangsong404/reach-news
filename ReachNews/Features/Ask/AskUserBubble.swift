@@ -12,6 +12,8 @@ struct AskUserBubble: View {
 
     let text: String
     var messageID: String? = nil
+    var onSelectText: (() -> Void)? = nil
+    var onReply: (() -> Void)? = nil
 
     var body: some View {
         HStack {
@@ -28,7 +30,7 @@ struct AskUserBubble: View {
                         .fill(env.appearance.accent)
                 )
                 .contentShape(Rectangle())
-                .contextMenu { AskReplyActions(messageID: messageID ?? "user-message", text: text) }
+                .contextMenu { AskReplyActions(messageID: messageID ?? "user-message", text: text, onSelectText: onSelectText, onReply: onReply) }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("ask-bubble-user")
         }
@@ -45,11 +47,13 @@ struct AskPendingBubble: View {
 
     let item: AskPendingMessage
     let sending: Bool
+    var onSelectText: (() -> Void)? = nil
+    var onReply: (() -> Void)? = nil
     var onRetry: () -> Void
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
-            AskUserBubble(text: item.text)
+            AskUserBubble(text: item.text, messageID: item.id, onSelectText: onSelectText, onReply: onReply)
                 .opacity(0.6)
             HStack(spacing: 8) {
                 Text(L10n.string(sending ? "ask.private.sending" : "ask.private.unsent", locale: locale))

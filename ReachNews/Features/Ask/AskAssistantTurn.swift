@@ -5,6 +5,8 @@ struct AskAssistantDocument: View {
     @Environment(AppEnvironment.self) private var env
     let message: AskMessage
     var usesMessageIdentity = false
+    var onSelectText: (() -> Void)? = nil
+    var onReply: (() -> Void)? = nil
     var onOpenURL: (URL) -> Void
 
     var body: some View {
@@ -25,7 +27,7 @@ struct AskAssistantDocument: View {
                 }
             }
             .contentShape(Rectangle())
-            .contextMenu { AskReplyActions(messageID: message.id, text: message.text) }
+            .contextMenu { AskReplyActions(messageID: message.id, text: message.text, onSelectText: onSelectText, onReply: onReply) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ask-assistant-\(message.id)")
             Spacer(minLength: 48)

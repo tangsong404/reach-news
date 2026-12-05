@@ -272,6 +272,111 @@ final class AskAgentStoreTests: XCTestCase {
         XCTAssertNil(h.store.chat?.errorKey)
     }
 
+    func testArchiveReadRejectsLateAvailablePayloadAfterSameEpochAccessRevocation() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        await h.store.perform("save", name: "Safe snapshot")
+        h.store.suspend()
+        let list = try await h.api.base.archives()
+        let id = try XCTUnwrap(list.items.first?.id)
+        let detail = try await h.api.base.archiveDetail(id: id)
+        let baseline = try XCTUnwrap(h.store.state)
+        var gate: CheckedContinuation<AskContextArchiveDetail, Never>?
+        let started = expectation(description: "archive detail held")
+        h.api.archiveDetailHandler = { _ in await withCheckedContinuation { gate = $0; started.fulfill() } }
+        let reading = Task { try await h.store.readArchiveRecord(id) }
+        await fulfillment(of: [started], timeout: 2)
+        let revoked = AskAgentState(agentId: baseline.agentId, conversationId: nil, epoch: baseline.epoch,
+                                    revision: baseline.revision + 1, phase: "restricted", queueCount: 0,
+                                    activeExecutionId: nil, waitingRequestId: nil, runningActivity: nil)
+        _ = try await h.store.consumeStatusFrame(statusFrame(id: 901, payload: revoked))
+        gate?.resume(returning: detail)
+        do { _ = try await reading.value; XCTFail("A stale available payload must not resurrect revoked material") }
+        catch { XCTAssertTrue(error is AskChatReadError || error as? AskClientError == .inaccessible) }
+        XCTAssertTrue(h.store.restricted)
+    }
+
+    func testCurrentReadRechecksAclAfterTheFinalOwnerGet() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        await activate(h.store)
+        let owner = try XCTUnwrap(h.store.agent)
+        let baseline = try XCTUnwrap(h.store.state)
+        var reads = 0
+        var gate: CheckedContinuation<AskAgent, Never>?
+        let finalRead = expectation(description: "final owner get held")
+        h.api.agentHandler = {
+            reads += 1
+            if reads == 2 { return await withCheckedContinuation { gate = $0; finalRead.fulfill() } }
+            return owner
+        }
+        let reading = Task { try await h.store.readCurrentRecord() }
+        await fulfillment(of: [finalRead], timeout: 2)
+        let revoked = AskAgentState(agentId: baseline.agentId, conversationId: nil, epoch: baseline.epoch,
+                                    revision: baseline.revision + 1, phase: "restricted", queueCount: 0,
+                                    activeExecutionId: nil, waitingRequestId: nil, runningActivity: nil)
+        _ = try await h.store.consumeStatusFrame(statusFrame(id: 902, payload: revoked))
+        gate?.resume(returning: owner)
+        do { _ = try await reading.value; XCTFail("Final publication must recheck the local revocation epoch") }
+        catch { XCTAssertTrue(error is AskChatReadError || error as? AskClientError == .inaccessible) }
+    }
+
+    func testBackgroundedContextLoadCannotRestartObserversAndForegroundReadOnlyResumes() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        let owner = UUID()
+        h.store.setVisible(true, owner: owner)
+        let boot = try await h.api.base.bootstrap()
+        let context = try await h.api.base.context(conversationID: boot.agent.activeConversationId)
+        var gate: CheckedContinuation<AskSnapshot, Never>?
+        let started = expectation(description: "visible context request held")
+        h.api.contextHandler = { _, _ in await withCheckedContinuation { gate = $0; started.fulfill() } }
+        let loading = Task { await h.store.activate() }
+        await fulfillment(of: [started], timeout: 2)
+        h.store.setSceneActive(false)
+        gate?.resume(returning: context)
+        await loading.value
+        XCTAssertFalse(h.store.canObserve(owner: owner))
+        XCTAssertFalse(h.store.isObservingStatus)
+        h.api.contextHandler = nil
+        h.store.setSceneActive(true)
+        await h.store.activate()
+        XCTAssertTrue(h.store.canObserve(owner: owner))
+        XCTAssertTrue(h.store.isObservingStatus)
+        h.store.chat?.resumeReadOnlyObservation()
+        XCTAssertTrue(h.transport.recorded.allSatisfy { $0.method == "GET" })
+        h.store.setVisible(false, owner: owner)
+        XCTAssertFalse(h.store.isObservingStatus)
+    }
+
+    func testVisibleOwnerReleaseDoesNotStopAnotherVisibleManagementPage() async throws {
+        let h = harness(); defer { h.store.suspend() }; await activate(h.store)
+        let first = UUID(), second = UUID()
+        h.store.setVisible(true, owner: first); h.store.setVisible(true, owner: second)
+        h.store.setVisible(false, owner: first)
+        XCTAssertTrue(h.store.isObservingStatus)
+        h.store.setVisible(false, owner: second)
+        XCTAssertFalse(h.store.isObservingStatus)
+    }
+
+    func testConcurrentReentryWaitsForCancelledInitialLoadAndObtainsItsOwnBaseline() async throws {
+        let h = harness(); defer { h.store.suspend() }
+        let boot = try await h.api.base.bootstrap()
+        var gate: CheckedContinuation<AskAgentBootstrap, Never>?
+        let started = expectation(description: "first entry held")
+        h.api.bootstrapHandler = { await withCheckedContinuation { gate = $0; started.fulfill() } }
+        let first = Task { await h.store.activate() }
+        await fulfillment(of: [started], timeout: 2)
+        let secondStarted = expectation(description: "second entry requested")
+        let second = Task { secondStarted.fulfill(); await h.store.activate() }
+        await fulfillment(of: [secondStarted], timeout: 2)
+        first.cancel(); h.api.bootstrapHandler = nil
+        gate?.resume(returning: boot)
+        await first.value; await second.value
+        XCTAssertTrue(h.store.available)
+        XCTAssertNotNil(h.store.chat?.conversation)
+        XCTAssertNil(h.store.errorKey)
+        XCTAssertFalse(h.store.loading)
+    }
+
     func testDelayedBootstrapPreservesNewerPromptWithTheSameStatusRevision() async throws {
         let h = harness(); defer { h.store.suspend() }
         await activate(h.store)
@@ -575,6 +680,8 @@ private final class ControlledAgentAPI: AskAgentServing {
     var identityOverride: String?
     var identity: String? { identityOverride ?? base.identity }
     var bootstrapOverride: AskAgentBootstrap?
+    var archiveDetailHandler: ((String) async throws -> AskContextArchiveDetail)?
+    var agentHandler: (() async throws -> AskAgent)?
     var contextHandler: ((String, AskCursors) async throws -> AskSnapshot)?
     var bootstrapHandler: (() async throws -> AskAgentBootstrap)?
     var stateOverride: AskAgentState?
@@ -593,7 +700,10 @@ private final class ControlledAgentAPI: AskAgentServing {
         return try await base.context(conversationID: conversationID, cursors: cursors)
     }
     func enqueue(text: String, requestID: String, sourceBriefID: String?) async throws -> AskAgentMessageReceipt { try await base.enqueue(text: text, requestID: requestID, sourceBriefID: sourceBriefID) }
-    func agent() async throws -> AskAgent { try await base.agent() }
+    func agent() async throws -> AskAgent {
+        if let agentHandler { return try await agentHandler() }
+        return try await base.agent()
+    }
     func updatePrompt(prompt: String, expectedVersion: Int) async throws -> AskAgent { try await base.updatePrompt(prompt: prompt, expectedVersion: expectedVersion) }
     func state() async throws -> AskAgentState {
         if let stateHandler { return try await stateHandler() }
@@ -603,7 +713,10 @@ private final class ControlledAgentAPI: AskAgentServing {
     func statusEvents(after: Int) async throws -> AskAgentEventPage { try await base.statusEvents(after: after) }
     func statusEventRequest(after: Int) throws -> URLRequest { try base.statusEventRequest(after: after) }
     func archives(after: String?) async throws -> AskContextArchiveList { try await base.archives(after: after) }
-    func archiveDetail(id: String) async throws -> AskContextArchiveDetail { try await base.archiveDetail(id: id) }
+    func archiveDetail(id: String) async throws -> AskContextArchiveDetail {
+        if let archiveDetailHandler { return try await archiveDetailHandler(id) }
+        return try await base.archiveDetail(id: id)
+    }
     func save(name: String, requestID: String, expectedConversationID: String) async throws -> AskSaveReceipt {
         if let saveHandler { return await saveHandler() }
         if let saveFailure { throw saveFailure }

@@ -16,6 +16,8 @@ struct AskView: View {
     var agentState: AskAgentState? = nil
     var isRootAgent = false
     var onInitialQuestionHandled: () -> Void = {}
+    var agentStore: AskAgentStore? = nil
+    var onManage: () -> Void = {}
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -25,7 +27,19 @@ struct AskView: View {
     @State private var hasNewMessages = false
     @State private var visibleMessageCount = 80
     @State private var activated = false
+    @State private var visible = false
     @State private var floatingHeaderHeight: CGFloat = 60
+    @State private var composerHeight: CGFloat = 70
+    @State private var quote: AskMessageQuote?
+    @State private var selection: AskMessageSelection?
+    @State private var focusRequest: UUID?
+    @State private var finding = false
+    @State private var jumpTarget: String?
+    @State private var jumping = false
+    @State private var exportFile: AskMarkdownFile?
+    @State private var exporting = false
+    @State private var toolsError: String?
+    @State private var readTask: Task<Void, Never>?
     @State private var sourceRemoved = false
     @State private var discardingPending: AskPendingMessage?
     @AppTypography private var typography
@@ -40,12 +54,13 @@ struct AskView: View {
                 conversation
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             if !store.inaccessible {
-                AskComposerBar(store: store, contextRef: brief.map { AskContextRef(id: $0.id, kind: .brief, title: $0.title) }, onContextRemoved: { sourceRemoved = true }, sourceBriefID: brief?.id)
+                AskComposerBar(store: store, contextRef: brief.map { AskContextRef(id: $0.id, kind: .brief, title: $0.title) },
+                               onContextRemoved: { sourceRemoved = true }, sourceBriefID: sourceRemoved ? nil : brief?.id,
+                               quote: $quote, focusRequest: focusRequest)
                     .frame(maxWidth: 720)
-                    .frame(maxWidth: .infinity)
-                    .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
             }
         }
         .overlay(alignment: .top) {
@@ -54,7 +69,21 @@ struct AskView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         floatingHeaderHeight = height
                     }
-                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if !store.inaccessible {
+                Menu {
+                    Button { finding = true } label: { Label(L10n.string("ask.search.title", locale: locale), systemImage: "magnifyingglass") }
+                    Button { exportCurrent() } label: { Label(L10n.string("ask.export.chat", locale: locale), systemImage: "square.and.arrow.up") }
+                        .disabled(exporting)
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
+                        .glassEffect(.regular, in: Circle())
+                }
+                .padding(.trailing, 16).padding(.top, 4)
+                .accessibilityLabel(L10n.string("ask.tools.title", locale: locale))
+                .accessibilityIdentifier("agent-chat-menu")
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -63,24 +92,41 @@ struct AskView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(isRootAgent ? .visible : .hidden, for: .tabBar)
+        .toolbarBackground(.hidden, for: .tabBar)
         .task {
             guard !activated else { return }
             activated = true
             await store.activate(initialQuestion: initialQuestion, requestID: initialRequestID, sourceBriefID: sourceRemoved ? nil : brief?.id)
             if initialQuestion != nil { onInitialQuestionHandled() }
         }
-        .onDisappear { store.suspendObservation(); store.closeFile(); activated = false }
+        .onAppear { visible = true }
+        .onDisappear { visible = false; store.suspendObservation(); store.closeFile(); activated = false; readTask?.cancel(); exportFile?.remove(); exportFile = nil }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await store.activate() } }
-            else { store.suspendObservation() }
+            if phase == .active && visible { Task { await store.activate() } }
+            else if phase != .active { store.suspendObservation(); if exportFile == nil { readTask?.cancel() } }
         }
-        .onChange(of: env.session.session?.token) { _, _ in store.validateIdentity() }
-        .onChange(of: env.session.resolvedBaseURL) { _, _ in store.validateIdentity() }
+        .onChange(of: env.session.session?.token) { _, _ in store.validateIdentity(); clearTransientContent() }
+        .onChange(of: env.session.resolvedBaseURL) { _, _ in store.validateIdentity(); clearTransientContent() }
         .onChange(of: store.inaccessible) { _, revoked in
-            if revoked { browser = nil }
+            if revoked { clearTransientContent() }
         }
         .sheet(isPresented: Binding(get: { store.fileText != nil }, set: { if !$0 { store.closeFile() } })) {
             AskFilePreview(store: store)
+        }
+        .sheet(item: $selection, onDismiss: { if quote != nil { focusRequest = UUID() } }) { item in
+            AskMessageSelectionView(selection: item) { reference in
+                guard reference.conversationID == store.conversation?.id else { return }
+                quote = reference
+            }
+        }
+        .sheet(isPresented: $finding) {
+            if let agentStore { AskConversationSearchView(store: agentStore) { id, context in locate(id, context: context) } }
+        }
+        .sheet(item: $exportFile, onDismiss: { exportFile?.remove(); exportFile = nil }) { item in
+            AskMarkdownShareView(file: item) { item.remove(); if exportFile?.id == item.id { exportFile = nil } }
+        }
+        .alert(L10n.string(toolsError ?? "service.unsupported", locale: locale), isPresented: Binding(get: { toolsError != nil }, set: { if !$0 { toolsError = nil } })) {
+            Button(L10n.string("common.done", locale: locale), role: .cancel) {}
         }
         .fullScreenCover(item: $browser) { InAppBrowser(url: $0.url).ignoresSafeArea() }
         .alert(L10n.string("agent.discardPending", locale: locale), isPresented: Binding(get: { discardingPending != nil }, set: { if !$0 { discardingPending = nil } }), presenting: discardingPending) { item in
@@ -139,7 +185,11 @@ struct AskView: View {
     }
 
     private var topBar: some View {
-        AskHeader()
+        Button(action: onManage) { AskHeader() }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.string("ask.agent.name", locale: locale) + ", " + L10n.string("agent.manage", locale: locale))
+            .accessibilityIdentifier("agent-settings-entry")
             .padding(.horizontal, 12)
             .padding(.top, 4)
             .padding(.bottom, 4)
@@ -179,13 +229,13 @@ struct AskView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, floatingHeaderHeight + 8)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, composerHeight + 12)
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: timelineSignature)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .scrollEdgeEffectStyle(.soft, for: .bottom)
+                .scrollEdgeEffectHidden(true, for: .bottom)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     Self.isNearBottom(visibleMaxY: geometry.visibleRect.maxY, contentHeight: geometry.contentSize.height)
                 } action: { _, nearBottom in
@@ -202,11 +252,21 @@ struct AskView: View {
                     }
                 }
                 .onChange(of: timelineSignature) { old, _ in
-                    if old.isEmpty || atBottom {
+                    if !jumping && (old.isEmpty || atBottom) {
                         if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
                         else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
                     } else { hasNewMessages = true }
                 }
+
+                Color.clear.frame(width: 0, height: 0)
+                    .onChange(of: jumpTarget) { _, target in
+                        guard let target else { return }
+                        Task { @MainActor in
+                            await Task.yield()
+                            proxy.scrollTo(target, anchor: .center)
+                            jumping = false; jumpTarget = nil; atBottom = false
+                        }
+                    }
 
                 if hasNewMessages {
                     Button {
@@ -225,7 +285,7 @@ struct AskView: View {
                     .accessibilityIdentifier("ask-scroll-bottom")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(.trailing, 16)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, composerHeight + 12)
                 }
             }
         }
@@ -235,10 +295,12 @@ struct AskView: View {
     private func timelineRow(for item: AskTimelineItem, proxy: ScrollViewProxy) -> some View {
         switch item {
         case .user(let message):
-            AskUserBubble(text: message.text, messageID: message.id)
+            AskUserBubble(text: message.text, messageID: message.id,
+                          onSelectText: { chooseText(message) }, onReply: { reply(to: message) })
                 .id(message.id)
         case .assistant(let message):
-            AskAssistantDocument(message: message, usesMessageIdentity: store.isAgentContext) { url in browser = InAppBrowserDestination(validating: url) }
+            AskAssistantDocument(message: message, usesMessageIdentity: store.isAgentContext,
+                                 onSelectText: { chooseText(message) }, onReply: { reply(to: message) }) { url in browser = InAppBrowserDestination(validating: url) }
                 .id(message.id)
         case .replyActions:
             EmptyView()
@@ -267,10 +329,15 @@ struct AskView: View {
         case .status(let status):
             AskLiveStatusLine(status: status)
         case .pending(let item):
-            AskPendingBubble(item: item, sending: store.sendingIDs.contains(item.id)) {
+            AskPendingBubble(item: item, sending: store.sendingIDs.contains(item.id),
+                             onSelectText: { selection = AskMessageSelection(quote: pendingReference(item)) },
+                             onReply: { usePendingQuote(item) }) {
                 Task { await store.retry(item) }
             }
             .contextMenu {
+                AskReplyActions(messageID: item.id, text: item.text,
+                                onSelectText: { selection = AskMessageSelection(quote: pendingReference(item)) },
+                                onReply: { usePendingQuote(item) })
                 if store.isAgentContext && !store.sendingIDs.contains(item.id) {
                     Button(L10n.string("agent.discardPending", locale: locale), role: .destructive) { discardingPending = item }
                 }
@@ -289,4 +356,57 @@ struct AskView: View {
             .font(typography.label(12))
         }
     }
+    private func pendingReference(_ item: AskPendingMessage) -> AskMessageQuote {
+        AskMessageQuote(conversationID: item.expectedConversationId ?? "", messageID: item.id,
+                        title: String(format: L10n.string("ask.quote.title", locale: locale), L10n.string("ask.quote.you", locale: locale)), text: item.text)
+    }
+    private func usePendingQuote(_ item: AskPendingMessage) {
+        let reference = pendingReference(item)
+        guard reference.conversationID == store.conversation?.id else { toolsError = "ask.quote.expired"; return }
+        quote = reference; focusRequest = UUID()
+    }
+    private func reference(_ message: AskMessage) -> AskMessageQuote? {
+        guard let context = store.conversation?.id, context == message.conversationId, !store.inaccessible else { return nil }
+        let author = L10n.string(message.role == "assistant" ? "ask.agent.name" : "ask.quote.you", locale: locale)
+        return AskMessageQuote(conversationID: context, messageID: message.id,
+                               title: String(format: L10n.string("ask.quote.title", locale: locale), author), text: message.text)
+    }
+    private func chooseText(_ message: AskMessage) { if let reference = reference(message) { selection = AskMessageSelection(quote: reference) } }
+    private func reply(to message: AskMessage) { if let reference = reference(message) { quote = reference; focusRequest = UUID() } }
+    private func clearTransientContent() {
+        readTask?.cancel(); exportFile?.remove(); exportFile = nil; selection = nil; finding = false; quote = nil; browser = nil
+    }
+    private func locate(_ id: String, context: String) {
+        jumping = true
+        readTask?.cancel()
+        readTask = Task {
+            await store.refresh()
+            guard !Task.isCancelled, context == store.conversation?.id, store.messages.contains(where: { $0.id == id }) else { jumping = false; return }
+            visibleMessageCount = store.messages.count
+            hasNewMessages = false
+            jumpTarget = id
+        }
+    }
+    private func exportCurrent() {
+        guard let agentStore else { toolsError = "service.unsupported"; return }
+        guard !exporting else { return }
+        let context = store.conversation?.id
+        exporting = true
+        readTask?.cancel()
+        readTask = Task {
+            defer { exporting = false }
+            do {
+                let record = try await agentStore.readCurrentRecord()
+                try Task.checkCancellation()
+                guard context == store.conversation?.id, !store.inaccessible else { throw AskChatReadError.changed }
+                let text = try record.markdown(title: L10n.string("ask.export.chat", locale: locale),
+                                               userLabel: L10n.string("ask.quote.you", locale: locale), assistantLabel: L10n.string("ask.agent.name", locale: locale))
+                try Task.checkCancellation()
+                agentStore.validateIdentity()
+                guard context == agentStore.agent?.activeConversationId, !agentStore.restricted else { throw AskChatReadError.changed }
+                exportFile = try AskMarkdownFile(text: text)
+            } catch { if !Task.isCancelled && !(error is CancellationError) { toolsError = askFeatureErrorKey(error) } }
+        }
+    }
+
 }

@@ -342,11 +342,11 @@ DTO 层一次完成，UI 与 Store 只见归一化后的类型：
 
 GET /ask bootstrap识别protocolVersion3与六capability；ContextData层五capability不含personalPrompt，ContextSnapshot才有state。根context可null，Conversation.briefId和Artifact.executionId可null。Message增segmentSeq和数字isFinal0/1/null（不接受Bool）；Execution来源/上下文generation/prompt版本；AgentState没有timestamp/updatedAt。按正式Schema保留required nullable，安全最小receipt继续独立类型。
 
-生产按文档仍82d3977/approval v2，本地v3不是上线。v3尚不可用时可及显示明确不可用/重试，不悄悄创建旧per-brief Agent或伪装支持存档；不回退早期共享历史或201同步answer。是否保留旧v2普通聊天作为独立兼容路径需在实现前核对，不让旧v2路径伪装v3全局会话。
+最新提供的API文档已注明2026-12-04 20:05部署23acfbd支持v3；客户端仍按实际协议与capabilities判断，不把客户端开发等同部署。v3尚不可用时可及显示明确不可用/重试，不悄悄创建旧per-brief Agent或伪装支持存档；不回退早期共享历史或201同步answer。旧v2只作为明确的历史兼容路径，不伪装v3全局会话。
 
 ## Requirement: ios.ask-agent-v3.3 真消息分段
 
-Message.id去重、conversation.seq排序；executionId+segmentSeq关联同轮但每条独立助手消息各一气泡。去掉新v3路径的<message_break/>解析，不按换行/时间/token猜泡。完整公开前置段isFinal0不是执行成功；终局由真实execution/state判断，不补造final。还原历史与用户/审批段字段可null。不把同execution所有回复拼一个气泡，copy全轮可以保留。
+Message.id去重、conversation.seq排序；executionId+segmentSeq关联同轮但每条独立助手消息各一气泡。去掉新v3路径的<message_break/>解析，不按换行/时间/token猜泡。完整公开前置段isFinal0不是执行成功；终局由真实execution/state判断，不补造final。还原历史与用户/审批段字段可null。不把同execution所有回复拼一个气泡，复制/分享当前气泡或选区原文，不借机拼接显示多条消息。
 
 ## Requirement: ios.ask-agent-v3.4 独立状态流
 
@@ -354,12 +354,12 @@ AgentState/AgentStatusEvent与conversation Event分别解码。Agent SSE /ask/ev
 
 ## Requirement: ios.ask-agent-v3.5 保存/清空/归档/还原
 
-管理页面与存档API能力保留，入口按用户最新决定暂缓，本轮不显示右上菜单或新增点击身份块入口；页面使用原生导航/行内操作，无固定通栏大按钮，四操作契约仍需验证：
+点击身份块进入管理页；右上仅聊天查找/导出。管理页使用原生导航/列表操作，无固定底部大按钮，四操作保持精确语义：
 
 - 保存：可命名，冻结只读snapshot，当前conversation不变。
 - 清空：原生确认，明确不保存/不撤销业务动作，切新空conversation。
 - 归档：存档并切新空conversation，和保存区分。
-- 还原：从列表进入只读详情后显式确认；服务端先给非空当前上下文安全副本，再复制到新conversation，不merge/原地回滚。当前个人说明保留，不恢复旧grant/租约/工具。
+- 还原：从列表选择存档并提示建议保存当前聊天，经显式确认后；服务端先给非空当前上下文安全副本，再复制到新conversation，不merge/原地回滚。当前个人说明保留，不恢复旧grant/租约/工具。
 
 所有操作requestId稳定、expectedConversationId固定；body/header一致。不自传action/userId/agentId，CLEAR/RESTORE不带name。结果未知先核对当前Agent/上下文和原回执，不能换key重发。busy queued/running/waiting拒绝时不隐式cancel/批准，context_changed先刷新让用户再核对。冻结/重放旧receipt可引用旧conversation，绝不能据它把页面切回旧active pointer。
 
@@ -369,7 +369,7 @@ AgentState/AgentStatusEvent与conversation Event分别解码。Agent SSE /ask/ev
 
 ## Requirement: ios.ask-agent-v3.7 个人说明
 
-个人说明页面代码保留且入口暂缓；编辑页仍使用导航栏保存；PATCH仅prompt+expectedVersion，允许空串清除，409重新GET保留本地草稿让用户核对，不静默覆盖。enqueue冻结版本，旧queued/审批恢复不被新说明改写；SAVE/CLEAR/ARCHIVE/RESTORE不丢说明也不拿旧snapshot覆写。与管理员业务prompt/固定guard不同，无mobile后台管理权限，不加模型自改说明工具。
+身份块管理页提供个人说明编辑入口；编辑页仍使用导航栏保存；PATCH仅prompt+expectedVersion，允许空串清除，409重新GET保留本地草稿让用户核对，不静默覆盖。enqueue冻结版本，旧queued/审批恢复不被新说明改写；SAVE/CLEAR/ARCHIVE/RESTORE不丢说明也不拿旧snapshot覆写。与管理员业务prompt/固定guard不同，无mobile后台管理权限，不加模型自改说明工具。
 
 ## Requirement: ios.ask-agent-v3.8 权限与旧历史
 
@@ -383,18 +383,9 @@ source_access_revoked403清当前私有正文/文件、停止读取该context；
 
 保留六游标从0完整分页与UPDATE补齐。用正式10case/31step和负例覆盖null/数字isFinal/上下文更换/冻结receipt/state乱序/存档string分页/restricted CLEAR/prompt冲突/旧只读；新增底部标签/日报入口与source参数/主Agent跨日报UI、多泡/存档/亮暗大字键盘截图。真实Xcode CI、UI截图和IPA校验后交付。后端文档606回归和Draft4扩展校验不是客户端通过/原生2020认证/部署证据，不安装新validator依赖。无生产API/真实模型/部署/队列处置/merge归档授权。
 
-## Requirement: ios.ask-agent-v3.ui 用户最新UI：扁横排身份/原生输入/气泡留白/入口暂缓
+## Requirement: ios.ask-agent-v3.ui 聊天浮层、原生输入、气泡留白与可见工具入口
 
-## 2026-12-04 最新UI纠正（用户已明确“入口再说，其它先做”）
-
-本节覆盖历史布局/菜单/输入要求，不改v3数据协议与消息身份。当前可见UI：
-
-- U1：聊天页不显示顶部整条NavigationBar，也无右上按钮，只保留顶部中间悬浮身份块；保留四个系统根Tab，不自画/下移底栏。正文与输入均按系统安全区避让，不压在Tab下面。由日报进入保留系统侧滑返回能力，不擅加右角管理入口。
-- U2：输入直接复用日报详情同一个NativeSearchField（UISearchBar minimal、56pt尺寸、键盘Send），不再自绘胶囊/多行UITextView/额外发送圆钮。保留实际source引用chip与移除行为；当前v3没有附件capability，不新增假上传。
-- U3：助手左气泡右侧至少留约48pt对侧空白，用户右气泡左侧同样留白；iPad内容最大720pt，宽度约束不硬截长Markdown/代码/链接。只改宽度与对齐，不按段落拆泡/改消息。
-- U4：中间悬浮块改图标+名字同一行，章鱼仍44pt；紧凑横向胶囊、保留主题/玻璃/减少动态，不沿用上下叠放的高卡片。身份块不遮住正文，无整屏材质拼接。
-- 管理入口由用户明确暂缓，本轮不定义点击身份块的菜单或其它替代入口；隐藏原右上菜单。个人说明/存档API与已完成页面代码保留，不能宣称本轮提供新的可见管理入口。相关旧入口UI断言以本次明确新决定替代，功能安全仍由Store/契约回归验证。
-- 原独立Verify发现A2/A5/A8/A10（严格SSE/context_changed刷新/旧brief只读/正式Spec未同步）沿原Run修复，旧447/32成功仅作528dfaf历史证据；代码/布局新候选必须有新CI和实际截图。正式Delta补齐批准V3+本节UI，不篡改旧验收、不假归档。
+当前界面规范覆盖旧的无右角/入口暂缓决定，但不恢复全宽导航栏。顶部保留44pt原主题章鱼与名字横排的扁浮层，点击进入原生管理页；右上只有小型查找/导出浮动菜单。两者只在自身控件范围交互，不形成整行底色或hit区域。双方气泡对侧至少48pt空白，内容列最大720pt，消息身份/分段不改。输入继续使用日报详情同一NativeSearchField UISearchBar，常规原生尺寸与无障碍内在高度兼容、键盘Send，无自绘多行输入胶囊或额外发送圆钮。输入/来源/引用为透明底浮层，原生四Tab悬浮且末条可完整滚出；不擅自画/下移系统Tab。
 
 ## Requirement: ios.ask-agent-v3.interactions 真正浮层与长按菜单/取消不误报断网
 
@@ -402,7 +393,27 @@ source_access_revoked403清当前私有正文/文件、停止读取该context；
 
 用户新增明确要求并在结构化澄清中选择：还存在的“导航栏”指顶部悬浮块外整行占位，而非底部四Tab。以下覆盖旧的固定顶行/常驻操作行要求：
 
-- U5：顶部仅横排44pt章鱼+名字悬浮块，使用真正overlay，不把身份块作为VStack/safeAreaInset内的固定全宽顶行；只有块自身材质，无全宽顶栏/右角。会话初始top padding按块实测高度留出，不固定保留一整行；滚动时内容可经过浮层，根Tab、输入避让继续保持，浮层不截获会话触摸。
+- U5：顶部仅横排44pt章鱼+名字悬浮块，使用真正overlay，不把身份块作为VStack/safeAreaInset内的固定全宽顶行；只有块自身材质，无全宽顶栏，右角仅本轮明确的小型聊天工具菜单。会话初始top padding按块实测高度留出，不固定保留一整行；滚动时内容可经过浮层，根Tab、输入避让继续保持，身份块和小菜单自身可点击，块外透明区域透传会话触摸。
 - U6：气泡下方不常驻复制/分享按钮，改为长按气泡触发原生contextMenu；复制/分享当前气泡的真实原文，保留安全链接/复制反馈，不造重新生成或授权操作。双方气泡均可长按，旧的常驻replyActions UI被替代，消息身份与分段不改。
 - U7：页面首次加载/重入不先显示No network或无版本错误再进入正常内容。区分CancellationError/页面取消与真实传输失败，不把正常取消映射断网；加载未完成前显示ProgressView/已有内容，真实请求完成后若确实断网仍给错误与重试，不靠任意延时隐藏错误。重试期间不闪旧错误。
+
+## Requirement: ios.ask-agent-v3.message-actions 原生文本选择与可取消引用回复
+
+双方气泡长按保留复制/分享，新增选择文本与回复，不恢复常驻操作行。文本选择使用只读原生选区，中文/Emoji可复制；可引用整段或选中文字。输入区引用卡可取消，引用以用户可见正文随新消息发送，不发送未定义replyTo字段，不把引用的“同意”等文字视作授权。引用绑定当前会话；切换后不沿用旧引用；组合长度超限保留草稿/引用并报错，不静默截断。发送/未知结果重试仍冻结完整文本、来源、请求ID及期望上下文，不重置幂等键。
+
+## Requirement: ios.ask-agent-v3.floating-footer 无全宽底托的原生浮动输入与系统Tab
+
+移除输入全宽不透明底托与固定footer占位，来源/引用卡及原生UISearchBar作为独立浮层；保留iOS原生四Tab玻璃浮动控件，不手画或下移。会话viewport可经过控件后，按控件实测高度提供滚动内容留边，最后消息可完整滚到控件上方。亮暗、极大字号、键盘和两类引用同时存在时不重叠；只在控件自身区域截获触摸。
+
+## Requirement: ios.ask-agent-v3.chat-tools 当前聊天全文查找与安全Markdown导出
+
+右上小浮动菜单提供查找聊天/导出聊天，不使用整条NavigationBar。查找完整当前上下文分页，不限最后80条；选结果可展开旧消息并定位，身份或上下文变化后不跳旧结果。当前聊天/存档均导出UTF-8 Markdown经系统分享：全量公开消息、可见审批摘要结果、来源与文件引用；不打包文件内容，不导出grant/payload/baseline/token/私有prompt/租约/checkpoint/原始运行事件，不把transcript重复渲染成消息。不将草稿或未确认待发项冒充已保存消息，未确认项需先核对而不是静默漏掉。读取全部所需页并复验权限/身份/上下文，失败或切换不生成冒充完整的文件；导出是只读，不能SAVE或RESTORE以获取材料，不能拼宿主路径。临时文件安全命名、最小寿命且身份切换清理。
+
+## Requirement: ios.ask-agent-v3.management 身份块管理页、清空选择及存档进入确认
+
+点击身份块进入原生管理页，含个人说明编辑、存档当前聊天、清空和完整分页存档列表；普通操作在导航栏/列表，不放底部通栏按钮。个人说明沿owner expectedVersion冲突保草稿；普通存档为SAVE不清空。清空先建议存档，提供存档并清空（ARCHIVE）、直接清空（CLEAR）、取消；副作用确认绑定当时上下文，变化后先刷新重确认，busy/unknown pending不能隐式取消/换key重发。存档列表原样string cursor；选择进入前提示建议先保存，经确认RESTORE成新上下文，服务端为非空当前保安全副本，当前个人说明保留、不重放授权；取消无上下文变化。可安全预览/导出存档Markdown；来源失权不从缓存恢复私有材料。
+
+## Requirement: ios.ask-agent-v3.unsupported-capabilities 缺接口统一提示且不伪装业务成功
+
+用户明确不补后端。当前删除存档无正式接口且存档不可变，入口点击直接统一提示“服务暂不支持”，不构造猜测DELETE、不移除本机条目、不假报远端成功。其它明确缺接口或不支持能力使用同一原生提示；真实权限、busy、断网、数据错误显示真实原因，不能一律掩盖成不支持。将来接入正式删除仍需副作用确认，本轮不实现未知API。文字导出不假装包含存档文件的完整备份。
 

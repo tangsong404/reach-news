@@ -517,3 +517,31 @@
 "agent.discardPending" = "Remove local pending item";
 "agent.discardPending.confirm" = "Remove this local pending item only. This does not retract a message or action the server may already have received.";
 "agent.legacyReadOnly" = "Historical brief conversations are read-only";
+
+// Chat tools and owner management
+"ask.action.selectText" = "Select text";
+"ask.action.reply" = "Reply";
+"ask.quote.you" = "You";
+"ask.quote.title" = "Replying to %@:";
+"ask.quote.remove" = "Remove quote";
+"ask.quote.expired" = "The quoted conversation changed. Select the quote again.";
+"ask.message.tooLong" = "The message and quote must total at most 20,000 characters.";
+"ask.search.title" = "Find in chat";
+"ask.search.placeholder" = "Find text";
+"ask.search.start" = "Enter text to find";
+"ask.search.empty" = "No matches";
+"ask.export.chat" = "Export chat";
+"ask.export.archive" = "Export archive";
+"ask.export.pending" = "Check the unresolved messages or operations before exporting.";
+"ask.export.busy" = "The conversation is still updating. Try exporting once it is idle.";
+"ask.export.tooLarge" = "This conversation is too large to export completely.";
+"ask.export.incomplete" = "The complete conversation could not be verified. Try again.";
+"ask.tools.title" = "Chat tools";
+"agent.editPrompt" = "Edit instructions";
+"agent.enterArchive" = "Open archive";
+"agent.archiveAndClear" = "Save and clear";
+"agent.clearDirect" = "Clear without saving";
+"agent.clear.choiceWarning" = "Save an archive first if you may need this chat. Clearing without saving creates no archive and does not undo completed actions.";
+"agent.enterArchive.warning" = "Consider saving the current chat first. Opening this archive creates a new conversation; a safety copy of a nonempty current chat is retained.";
+"service.unsupported" = "Not supported by this service yet";
+"common.delete" = "Delete";

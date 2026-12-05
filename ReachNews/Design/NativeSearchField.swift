@@ -8,6 +8,7 @@ struct NativeSearchField: UIViewRepresentable {
     let placeholder: String
     let identifier: String
     var sendsQuestion = false
+    var focusRequest: UUID? = nil
     var onSubmit: () -> Void = {}
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -29,6 +30,13 @@ struct NativeSearchField: UIViewRepresentable {
         bar.placeholder = placeholder
         bar.returnKeyType = sendsQuestion ? .send : .search
         bar.enablesReturnKeyAutomatically = sendsQuestion
+        if let request = focusRequest, context.coordinator.lastFocus != request {
+            let coordinator = context.coordinator
+            DispatchQueue.main.async { [weak bar] in
+                guard let bar, bar.window != nil, coordinator.parent.focusRequest == request else { return }
+                if bar.becomeFirstResponder() { coordinator.lastFocus = request }
+            }
+        }
         if sendsQuestion {
             bar.setImage(UIImage(systemName: "bubble.left"), for: .search, state: .normal)
         }
@@ -56,6 +64,7 @@ struct NativeSearchField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UISearchBarDelegate {
         var parent: NativeSearchField
+        var lastFocus: UUID?
         init(_ parent: NativeSearchField) { self.parent = parent }
         func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
             parent.text = searchText

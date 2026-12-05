@@ -95,6 +95,15 @@ final class AskConversationStore {
             && draft.utf16.count <= 20_000
             && !pending.contains { $0.text == draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
+    var hasUnconfirmedMessages: Bool {
+        if !pending.isEmpty || !sendingIDs.isEmpty { return true }
+        if let id = initialQuestionID, let text = initialQuestionText {
+            return !executions.contains { execution in
+                execution.requestId == id && messages.contains { $0.id == execution.messageId && $0.text == text }
+            }
+        }
+        return false
+    }
     var running: AskExecution? { executions.first { $0.status == "running" } }
     var pendingProposals: [AskProposal] { proposals.filter { canDecide($0) } }
     func canDecide(_ proposal: AskProposal, at date: Date = Date()) -> Bool {
@@ -124,7 +133,7 @@ final class AskConversationStore {
             }
         }
         await refresh()
-        guard conversation != nil, !inaccessible, checkIdentity() else { return }
+        guard conversation != nil, !inaccessible, checkIdentity(), !Task.isCancelled else { return }
         if let text = initialQuestionText, let id = initialQuestionID,
            !executions.contains(where: { $0.requestId == id }), !pending.contains(where: { $0.id == id }) {
             if isAgentContext && initialQuestionContext != conversation?.id {
@@ -133,7 +142,11 @@ final class AskConversationStore {
                 await submit(AskPendingMessage(id: id, text: text, sourceBriefId: isAgentContext ? initialQuestionSource : sourceBriefID, expectedConversationId: conversation?.id), clearDraft: false)
             }
         }
-        for item in decisionOutbox { await retryDecision(item) }
+        for item in decisionOutbox {
+            guard !Task.isCancelled else { return }
+            await retryDecision(item)
+        }
+        guard !Task.isCancelled else { return }
         beginObservation()
     }
 
@@ -225,13 +238,20 @@ final class AskConversationStore {
 
     func send() async { await send(sourceBriefID: sourceBriefID) }
 
-    func send(sourceBriefID: String?) async {
-        guard canSend else { return }
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        // The draft's request id already names the temp folder its images
-        // live in, so the pending message reuses it and no file moves.
+    func send(sourceBriefID: String?, quoting quote: AskMessageQuote? = nil) async {
+        guard conversation?.kind != "brief", !contextWriteLocked, !inaccessible, conversation != nil, checkIdentity() else { return }
+        let original = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !original.isEmpty else { return }
+        if let quote, quote.conversationID != conversation?.id { errorKey = "ask.quote.expired"; return }
+        let text = quote?.body(reply: original) ?? original
+        guard text.utf16.count <= 20_000 else { errorKey = "ask.message.tooLong"; return }
+        if let existing = pending.first(where: { $0.text == text && $0.sourceBriefId == sourceBriefID && $0.expectedConversationId == conversation?.id }) {
+            if quote != nil { await retry(existing) }
+            return
+        }
         let requestID = draftAttachmentRequestID ?? UUID().uuidString
-        let item = AskPendingMessage(id: requestID, text: text, sourceBriefId: sourceBriefID, expectedConversationId: conversation?.id, attachments: draftAttachments)
+        let item = AskPendingMessage(id: requestID, text: text, sourceBriefId: sourceBriefID,
+                                     expectedConversationId: conversation?.id, composerDraft: quote == nil ? nil : original, attachments: draftAttachments)
         draftAttachments = []
         draftAttachmentRequestID = nil
         await submit(item, clearDraft: true)
@@ -291,7 +311,7 @@ final class AskConversationStore {
         if isAgentContext, item.expectedConversationId != conversation?.id {
             errorKey = "agent.contextChanged"; return
         }
-        await submit(item, clearDraft: draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text)
+        await submit(item, clearDraft: draft.trimmingCharacters(in: .whitespacesAndNewlines) == (item.composerDraft ?? item.text))
     }
 
     private func submit(_ item: AskPendingMessage, clearDraft: Bool) async {
@@ -342,8 +362,14 @@ final class AskConversationStore {
             if isAgentContext && accepted.conversation.id != conversation?.id {
                 // A replay may refer to a pre-CLEAR execution. Acknowledge it without
                 // switching the active UI or copying its old private messages.
-                guard accepted.execution.requestId == item.id, accepted.message.text == item.text else { throw AskClientError.protocolMismatch }
-                pending.removeAll { $0.id == item.id }; persistPending()
+                guard accepted.execution.requestId == item.id, accepted.message.text == item.text,
+                      accepted.conversation.userId == conversation?.userId,
+                      accepted.message.conversationId == accepted.conversation.id,
+                      accepted.execution.conversationId == accepted.conversation.id,
+                      accepted.execution.messageId == accepted.message.id else { throw AskClientError.protocolMismatch }
+                pending.removeAll { $0.id == item.id }
+                if initialQuestionID == item.id { initialQuestionText = nil; initialQuestionID = nil; initialQuestionSource = nil; initialQuestionContext = nil }
+                persistPending()
                 await refresh()
                 return
             }
@@ -363,7 +389,7 @@ final class AskConversationStore {
             if isAgentContext { initialQuestionText = nil; initialQuestionID = nil; initialQuestionSource = nil; initialQuestionContext = nil }
             persistPending()
             AskAttachmentProcessor.removeTempFiles(requestID: item.id)
-            if clearDraft && draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text { draft = "" }
+            if clearDraft && draft.trimmingCharacters(in: .whitespacesAndNewlines) == (item.composerDraft ?? item.text) { draft = "" }
             errorKey = nil
         } catch {
             guard valid(scope) else { return }
@@ -583,6 +609,11 @@ final class AskConversationStore {
         sourceBriefID = nil
     }
 
+    func resumeReadOnlyObservation() {
+        guard checkIdentity(), !inaccessible, conversation != nil, !Task.isCancelled else { return }
+        beginObservation()
+    }
+
     private func beginObservation() {
         guard observingTask == nil, conversation != nil, !inaccessible else { return }
         let scope = generation
@@ -742,14 +773,19 @@ final class AskConversationStore {
         else { errorKey = error.messageKey }
     }
     private func reconcilePending() {
-        let accepted = Set(executions.map(\.requestId))
-        let resolved = pending.filter { accepted.contains($0.id) }
-        for item in resolved where draft.trimmingCharacters(in: .whitespacesAndNewlines) == item.text {
-            guard let execution = executions.first(where: { $0.requestId == item.id }),
-                  messages.contains(where: { $0.id == execution.messageId && $0.text == item.text }) else { continue }
-            draft = ""
+        let resolved = pending.filter { item in
+            executions.contains { execution in
+                execution.requestId == item.id && execution.conversationId == conversation?.id
+                    && (!isAgentContext || execution.sourceBriefId == item.sourceBriefId)
+                    && messages.contains { $0.id == execution.messageId && $0.conversationId == execution.conversationId && $0.text == item.text }
+            }
         }
-        pending.removeAll { accepted.contains($0.id) }
+        let ids = Set(resolved.map(\.id))
+        for item in resolved where draft.trimmingCharacters(in: .whitespacesAndNewlines) == (item.composerDraft ?? item.text) { draft = "" }
+        if let id = initialQuestionID, ids.contains(id) {
+            initialQuestionText = nil; initialQuestionID = nil; initialQuestionSource = nil; initialQuestionContext = nil
+        }
+        pending.removeAll { ids.contains($0.id) }
         persistPending()
     }
     @discardableResult private func persistPending() -> Bool {

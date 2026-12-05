@@ -21,6 +21,8 @@ struct AskComposerBar: View {
     var contextRef: AskContextRef? = nil
     var onContextRemoved: () -> Void = {}
     var sourceBriefID: String? = nil
+    @Binding var quote: AskMessageQuote?
+    var focusRequest: UUID? = nil
 
     @State private var selectedItems: [PhotosPickerItem] = []
     @State private var attachmentErrorKey: String?
@@ -28,6 +30,22 @@ struct AskComposerBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if let quote {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(quote.title).font(typography.label(12)).foregroundStyle(Palette.inkSecondary)
+                        Text(quote.text).font(typography.body(13)).lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    Button { self.quote = nil } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                        .accessibilityLabel(L10n.string("ask.quote.remove", locale: locale))
+                        .accessibilityIdentifier("ask-quote-remove")
+                }
+                .padding(.leading, 12)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+                .padding(.horizontal, 16)
+                .accessibilityIdentifier("ask-quote-preview")
+            }
             if let contextRef, !contextChipRemoved {
                 AskContextChip(ref: contextRef) { contextChipRemoved = true; onContextRemoved() }
                     .padding(.horizontal, 16)
@@ -90,6 +108,7 @@ struct AskComposerBar: View {
                 placeholder: L10n.string(placeholderKey, locale: locale),
                 identifier: "ask-composer-field",
                 sendsQuestion: true,
+                focusRequest: focusRequest,
                 onSubmit: sendQuestion
             )
         }
@@ -122,12 +141,13 @@ struct AskComposerBar: View {
     }
 
     private func sendQuestion() {
-        guard store.canSend else { return }
+        guard !store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         HapticManager.shared.play(.light)
         let source = contextChipRemoved ? nil : sourceBriefID
+        let reference = quote
         Task {
-            if store.isAgentContext { await store.send(sourceBriefID: source) }
-            else { await store.send() }
+            await store.send(sourceBriefID: source, quoting: reference)
+            if store.draft.isEmpty && quote?.id == reference?.id { quote = nil }
         }
     }
 }

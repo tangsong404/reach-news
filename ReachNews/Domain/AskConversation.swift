@@ -217,6 +217,7 @@ struct AskPendingMessage: Identifiable, Codable, Equatable {
     let text: String
     var sourceBriefId: String? = nil
     var expectedConversationId: String? = nil
+    var composerDraft: String? = nil // Only local draft clearing; never sent as a wire field.
     var unknown = false
     /// Images processed for this message. Old journal entries have no key
     /// and decode as an empty array.
@@ -247,6 +248,7 @@ extension AskPendingMessage {
         text = try container.decode(String.self, forKey: .text)
         sourceBriefId = try container.decodeIfPresent(String.self, forKey: .sourceBriefId)
         expectedConversationId = try container.decodeIfPresent(String.self, forKey: .expectedConversationId)
+        composerDraft = try container.decodeIfPresent(String.self, forKey: .composerDraft)
         unknown = try container.decodeIfPresent(Bool.self, forKey: .unknown) ?? false
         attachments = try container.decodeIfPresent([AskPendingAttachment].self, forKey: .attachments) ?? []
     }

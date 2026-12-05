@@ -18,7 +18,12 @@ final class AskAgentStore {
     private(set) var agentEventID = 0
     private var identity: String?
     private var generation = UUID()
+    private var readAccessEpoch = UUID()
+    private var observationGeneration = UUID()
+    @ObservationIgnored private var sceneActive = true
+    @ObservationIgnored private var activationWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var observing: Task<Void, Never>?
+    @ObservationIgnored private var visibleOwners = Set<UUID>()
     private let api: AskAgentServing
     private let legacy: AskServing
     private let journal: AskPendingJournal
@@ -43,24 +48,35 @@ final class AskAgentStore {
     }
 
     func activate() async {
-        guard checkIdentity(), !loading else { return }
+        guard checkIdentity() else { return }
+        if loading {
+            await withCheckedContinuation { activationWaiters.append($0) }
+            guard checkIdentity(), !Task.isCancelled else { return }
+            if errorKey == nil && (!available || (!restricted && chat?.conversation == nil)) { await activate() }
+            return
+        }
         loading = true; errorKey = nil
         let scope = generation
-        defer { if generation == scope { loading = false } }
+        let observationScope = observationGeneration
+        defer {
+            if generation == scope { loading = false }
+            let waiters = activationWaiters; activationWaiters.removeAll()
+            for waiter in waiters { waiter.resume() }
+        }
         do {
             let bootstrap = try await api.bootstrap()
             guard valid(scope), !Task.isCancelled else { return }
             guard bootstrap.protocolVersion == 3, bootstrap.supported else { throw AskClientError.protocolMismatch }
             guard accept(bootstrap.agent, state: bootstrap.state) else { return }
             available = true; errorKey = nil
-            restricted = bootstrap.context == nil || bootstrap.agent.contextStatus == "restricted"
+            restricted = bootstrap.context == nil || bootstrap.agent.contextStatus == "restricted" || state?.phase == "restricted" || state?.lastError == "access_revoked"
             if restricted {
                 chat?.invalidateActiveContext(); chat = nil
             } else {
                 bindChat(conversationID: bootstrap.agent.activeConversationId)
                 await chat?.refresh()
             }
-            guard valid(scope), !Task.isCancelled else { return }
+            guard valid(scope), !Task.isCancelled, observationGeneration == observationScope, sceneActive else { return }
             beginObservation()
         } catch {
             guard valid(scope), !Task.isCancelled, !(error is CancellationError) else { return }
@@ -103,8 +119,10 @@ final class AskAgentStore {
         guard let agent, incoming.agentId == agent.id,
               incoming.epoch == agent.id + ":" + String(agent.contextGeneration),
               state == nil || incoming.revision >= state!.revision else { return false }
+        let revoked = incoming.phase == "restricted" || incoming.lastError == "access_revoked"
+        if revoked && (!restricted || state?.revision != incoming.revision) { readAccessEpoch = UUID() }
         state = incoming
-        if incoming.phase == "restricted" || incoming.lastError == "access_revoked" {
+        if revoked {
             restricted = true; chat?.invalidateActiveContext(); chat = nil
         }
         return true
@@ -145,9 +163,19 @@ final class AskAgentStore {
             if valid(scope), !Task.isCancelled, !(error is CancellationError) { errorKey = key(error) }
         }
     }
-    func suspend() { observing?.cancel(); observing = nil; chat?.suspendObservation(); chat?.closeFile() }
+    func suspend() { observationGeneration = UUID(); observing?.cancel(); observing = nil; chat?.suspendObservation(); chat?.closeFile() }
+    func setSceneActive(_ active: Bool) {
+        sceneActive = active
+        if !active { suspend() }
+        else if available && !visibleOwners.isEmpty && checkIdentity() { beginObservation() }
+    }
+    func canObserve(owner: UUID) -> Bool { sceneActive && visibleOwners.contains(owner) }
+    func setVisible(_ visible: Bool, owner: UUID) {
+        if visible { visibleOwners.insert(owner); if available && checkIdentity() { beginObservation() } }
+        else { visibleOwners.remove(owner); if visibleOwners.isEmpty { suspend() } }
+    }
     private func beginObservation() {
-        guard observing == nil else { return }
+        guard observing == nil, sceneActive, !visibleOwners.isEmpty else { return }
         let scope = generation
         observing = Task { [weak self] in
             while let self, !Task.isCancelled, self.valid(scope) {
@@ -187,7 +215,7 @@ final class AskAgentStore {
                 else { archives.append(item) }
             }
             archiveCursor = page.nextCursor; hasMoreArchives = page.hasMore
-        } catch { if valid(scope) { errorKey = key(error) } }
+        } catch { if valid(scope), !Task.isCancelled, !(error is CancellationError) { errorKey = key(error) } }
     }
     func archiveDetail(_ id: String) async throws -> AskContextArchiveDetail {
         guard checkIdentity(), available else { throw AskClientError.unavailable }
@@ -195,6 +223,74 @@ final class AskAgentStore {
         guard valid(scope) else { throw AskClientError.unauthorized }
         return result
     }
+    /// A read/export never activates the chat or retries a decision outbox.
+    func readCurrentRecord(stable: Bool = true) async throws -> AskPublicChatRecord {
+        guard checkIdentity(), available, !restricted, let owner = agent, let currentState = state,
+              let chat, !chat.inaccessible else { throw AskClientError.inaccessible }
+        if stable {
+            guard !busy, !operating, !loading else { throw AskChatReadError.busy }
+            guard operation == nil, !chat.hasUnconfirmedMessages, chat.decisionOutbox.isEmpty, chat.decidingIDs.isEmpty else { throw AskChatReadError.pending }
+        }
+        let scope = generation
+        let access = readAccessEpoch
+        let expectedChat = chat
+        let remote = try await api.agent()
+        try validateRead(owner, epoch: currentState.epoch, scope: scope, access: access, expectedChat: expectedChat)
+        guard sameReadOwner(remote, owner) else { throw AskChatReadError.changed }
+        let before = try await api.state()
+        try validateRead(owner, epoch: currentState.epoch, scope: scope, access: access, expectedChat: expectedChat)
+        guard before.agentId == owner.id, before.epoch == currentState.epoch,
+              before.conversationId == owner.activeConversationId else { throw AskChatReadError.changed }
+        if stable && before.phase != "idle" { throw AskChatReadError.busy }
+        acceptState(before)
+        let result = try await AskChatReader.read(api: api, agentID: owner.id, userID: owner.userId, conversationID: owner.activeConversationId) {
+            try self.validateRead(owner, epoch: before.epoch, scope: scope, access: access, expectedChat: expectedChat)
+            if stable && (self.state?.revision != before.revision || self.busy || self.operating || self.chat?.hasUnconfirmedMessages != false) {
+                throw AskChatReadError.changed
+            }
+        }
+        let after = try await api.state()
+        try validateRead(owner, epoch: before.epoch, scope: scope, access: access, expectedChat: expectedChat)
+        guard after.agentId == owner.id, after.epoch == before.epoch,
+              after.conversationId == owner.activeConversationId, after.phase != "restricted", after.lastError != "access_revoked",
+              !stable || (after.phase == "idle" && after.revision == before.revision) else { throw AskChatReadError.changed }
+        let finalOwner = try await api.agent()
+        try validateRead(owner, epoch: before.epoch, scope: scope, access: access, expectedChat: expectedChat)
+        guard sameReadOwner(finalOwner, owner) else { throw AskChatReadError.changed }
+        if stable && (state?.revision != before.revision || busy || operating || operation != nil || self.chat?.hasUnconfirmedMessages != false || self.chat?.decisionOutbox.isEmpty != true) { throw AskChatReadError.changed }
+        return result
+    }
+
+    func readArchiveRecord(_ id: String) async throws -> AskPublicChatRecord {
+        guard checkIdentity(), available, let owner = agent, let epoch = state?.epoch else { throw AskClientError.inaccessible }
+        let scope = generation
+        let access = readAccessEpoch
+        let expectedChat = chat
+        let detail = try await api.archiveDetail(id: id)
+        try validateRead(owner, epoch: epoch, scope: scope, access: access, expectedChat: expectedChat)
+        guard detail.id == id else { throw AskClientError.protocolMismatch }
+        let result = try AskPublicChatRecord.archive(detail)
+        // A fresh permission check, not a cached list item's available flag.
+        let verified = try await api.archiveDetail(id: id)
+        try validateRead(owner, epoch: epoch, scope: scope, access: access, expectedChat: expectedChat)
+        guard verified.id == id, verified.available, verified.status == "available", verified.readOnly, verified.version == 1, verified.messages == detail.messages else { throw AskChatReadError.changed }
+        let remote = try await api.agent()
+        try validateRead(owner, epoch: epoch, scope: scope, access: access, expectedChat: expectedChat)
+        guard sameReadOwner(remote, owner) else { throw AskChatReadError.changed }
+        return result
+    }
+
+    private func sameReadOwner(_ value: AskAgent, _ expected: AskAgent) -> Bool {
+        value.id == expected.id && value.userId == expected.userId && value.activeConversationId == expected.activeConversationId
+            && value.contextGeneration == expected.contextGeneration && value.contextStatus == expected.contextStatus
+    }
+    private func validateRead(_ expected: AskAgent, epoch: String, scope: UUID, access: UUID, expectedChat: AskConversationStore?) throws {
+        try Task.checkCancellation()
+        guard valid(scope), available, readAccessEpoch == access, let current = agent, sameReadOwner(current, expected), state?.epoch == epoch,
+              chat === expectedChat, expectedChat?.inaccessible != true else { throw AskChatReadError.changed }
+        if expected.contextStatus == "available" && (restricted || state?.phase == "restricted" || state?.lastError == "access_revoked") { throw AskClientError.inaccessible }
+    }
+
     func updatePrompt(_ prompt: String, expectedVersion: Int) async throws {
         guard checkIdentity(), available else { throw AskClientError.unavailable }
         let scope = generation
@@ -220,25 +316,30 @@ final class AskAgentStore {
                          updatedAt: incoming.updatedAt, contextStatus: current.contextStatus)
     }
 
-    func perform(_ action: String, name: String = "", snapshotID: String? = nil) async {
-        guard canManage, let agent, checkIdentity() else { return }
+    @discardableResult
+    func perform(_ action: String, name: String = "", snapshotID: String? = nil, expectedConversationID: String? = nil) async -> Bool {
+        guard let agent, checkIdentity() else { return false }
+        guard canManage else { errorKey = busy ? "agent.contextBusy" : "agent.operationUnknown"; return false }
+        if let expectedConversationID, expectedConversationID != agent.activeConversationId {
+            await activate(); errorKey = "agent.contextChanged"; return false
+        }
         guard ["save", "archive", "clear", "restore"].contains(action), name.utf16.count <= 240,
               name.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !CharacterSet.illegalCharacters.contains($0) }) else {
-            errorKey = "ask.private.invalidInput"; return
+            errorKey = "ask.private.invalidInput"; return false
         }
-        if restricted && action != "clear" { errorKey = "agent.restricted"; return }
+        if restricted && action != "clear" { errorKey = "agent.restricted"; return false }
         let item: PendingContextOperation
         if let operation {
             guard operation.action == action, operation.snapshotID == snapshotID, operation.name == name else {
-                errorKey = "agent.operationUnknown"; return
+                errorKey = "agent.operationUnknown"; return false
             }
             item = operation
             await activate()
-            guard canManage else { return }
+            guard canManage else { return false }
         } else {
             item = PendingContextOperation(id: UUID().uuidString, action: action, conversationID: agent.activeConversationId, name: name, snapshotID: snapshotID)
             operation = item
-            do { try persistOperation() } catch { errorKey = "ask.private.outboxUnavailable"; return }
+            do { try persistOperation() } catch { errorKey = "ask.private.outboxUnavailable"; return false }
         }
         operating = true
         let lockedChat = chat; lockedChat?.contextWriteLocked = true
@@ -251,39 +352,41 @@ final class AskAgentStore {
             switch item.action {
             case "save":
                 let receipt = try await api.save(name: item.name, requestID: item.id, expectedConversationID: item.conversationID)
-                guard valid(scope) else { return }; accept(receipt.agent, state: receipt.state)
+                guard valid(scope) else { return false }; accept(receipt.agent, state: receipt.state)
             case "archive":
                 let receipt = try await api.archive(name: item.name, requestID: item.id, expectedConversationID: item.conversationID)
-                guard valid(scope) else { return }; accept(receipt.agent, state: receipt.state)
+                guard valid(scope) else { return false }; accept(receipt.agent, state: receipt.state)
             case "clear":
                 let receipt = try await api.clear(requestID: item.id, expectedConversationID: item.conversationID)
-                guard valid(scope) else { return }; accept(receipt.agent, state: receipt.state)
+                guard valid(scope) else { return false }; accept(receipt.agent, state: receipt.state)
             case "restore":
                 guard let id = item.snapshotID else { throw AskClientError.invalidInput }
                 let receipt = try await api.restore(snapshotID: id, requestID: item.id, expectedConversationID: item.conversationID)
-                guard valid(scope) else { return }; accept(receipt.agent, state: receipt.state)
+                guard valid(scope) else { return false }; accept(receipt.agent, state: receipt.state)
             default: throw AskClientError.invalidInput
             }
             operation = nil; try persistOperation()
             errorKey = nil
             await activate() // Current pointer wins, never a historical receipt.conversation.
+            return valid(scope)
         } catch {
-            guard valid(scope) else { return }
-            let failureKey = key(error)
+            guard valid(scope) else { return false }
+            let failureKey = error is CancellationError ? "agent.operationUnknown" : key(error)
             errorKey = failureKey
             if let failure = error as? AskClientError, case .server(let code) = failure,
-               ["context_busy", "context_changed", "invalid_snapshot_input", "snapshot_integrity_failed", "source_access_revoked"].contains(code) {
+               ["context_busy", "context_changed", "invalid_snapshot_input", "invalid_snapshot_name", "invalid_snapshot_action", "snapshot_integrity_failed", "source_access_revoked", "method_not_allowed", "not_implemented"].contains(code) {
                 operation = nil; try? persistOperation()
                 if code == "context_changed" {
                     // The server definitively rejected the old pointer. Refresh the
                     // current owner/context before another explicit user decision;
                     // never silently issue a new mutation or change the original key.
                     await activate()
-                    guard valid(scope) else { return }
+                    guard valid(scope) else { return false }
                     errorKey = failureKey
                 }
             }
         }
+        return false
     }
     private func persistOperation() throws {
         guard let identity else { throw AskClientError.unauthorized }
@@ -304,6 +407,7 @@ final class AskAgentStore {
     private func valid(_ scope: UUID) -> Bool { scope == generation && checkIdentity() }
     private func key(_ error: Error) -> String {
         switch error as? AskClientError {
+        case .server("method_not_allowed"), .server("not_implemented"): return "service.unsupported"
         case .server("source_access_revoked"): return "agent.restricted"
         case .server("context_busy"): return "agent.contextBusy"
         case .server("context_changed"): return "agent.contextChanged"

@@ -6,6 +6,8 @@ struct AskReplyActions: View {
     @Environment(\.appLocale) private var locale
     let messageID: String
     let text: String
+    var onSelectText: (() -> Void)? = nil
+    var onReply: (() -> Void)? = nil
 
     var body: some View {
         Button {
@@ -20,5 +22,13 @@ struct AskReplyActions: View {
             Label(L10n.string("ask.action.share", locale: locale), systemImage: "square.and.arrow.up")
         }
         .accessibilityIdentifier("ask-action-share-\(messageID)")
+        if let onSelectText {
+            Button(action: onSelectText) { Label(L10n.string("ask.action.selectText", locale: locale), systemImage: "text.cursor") }
+                .accessibilityIdentifier("ask-action-select-\(messageID)")
+        }
+        if let onReply {
+            Button(action: onReply) { Label(L10n.string("ask.action.reply", locale: locale), systemImage: "arrowshape.turn.up.left") }
+                .accessibilityIdentifier("ask-action-reply-\(messageID)")
+        }
     }
 }
