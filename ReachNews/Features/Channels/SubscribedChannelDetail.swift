@@ -6,6 +6,8 @@ import SwiftUI
 // 频道本身对订阅者只读，因此这里不出现保存、删除、立即运行入口。
 
 struct SubscribedChannelDetail: View {
+    @AppTypography private var typography
+
     let channel: Channel
     var onUpdated: (Channel) -> Void
     var onForked: (Channel) -> Void
@@ -15,6 +17,7 @@ struct SubscribedChannelDetail: View {
     @Environment(\.appLocale) private var locale
 
     @State private var showsColorPicker = false
+    @State private var showsConnectors = false
     @State private var showsUnsubscribeConfirm = false
     @State private var showsForkConfirm = false
     @State private var isWorking = false
@@ -61,14 +64,22 @@ struct SubscribedChannelDetail: View {
                     .accessibilityIdentifier("subscribed-detail-schedule")
                 }
 
-                field(titleKey: "channelEdit.connectors") {
-                    readonlyBox(
-                        text: connectorSummary,
-                        isPlaceholder: displayed.connectors.isEmpty
-                    )
-                    .accessibilityIdentifier("subscribed-detail-connectors")
+                field(titleKey: "collector.sources") {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        SelectorRow(
+                            text: ConnectorDisplayItem.summary(displayed.connectorDisplayItems, locale: locale),
+                            isPlaceholder: displayed.connectorDisplayItems.isEmpty
+                        ) {
+                            showsConnectors = true
+                        }
+                        .accessibilityValue(Text("\(displayed.connectorDisplayItems.count)"))
+                        .accessibilityIdentifier("subscribed-detail-connectors")
+                        ConnectorIconStack(items: displayed.connectorDisplayItems)
+                            .accessibilityIdentifier("subscribed-detail-connector-preview")
+                    }
                 }
 
+                if displayed.isSubscription {
                 field(titleKey: "channelEdit.color") {
                     // 标题 + 控件即可，不额外解释颜色只影响本机。
                     Button {
@@ -79,7 +90,7 @@ struct SubscribedChannelDetail: View {
                                 .fill(ChannelTint.color(at: colorSelection))
                                 .frame(width: 16, height: 16)
                             Text(ChannelColorName.name(for: colorSelection, locale: locale))
-                                .font(TypeFace.body(15))
+                                .font(typography.body(15))
                                 .foregroundStyle(Palette.ink)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right")
@@ -90,30 +101,38 @@ struct SubscribedChannelDetail: View {
                         .padding(.vertical, 13)
                         .background(
                             RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                                .fill(Palette.surface)
+                                .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
                         )
                         .overlay {
                             RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                                 .strokeBorder(Palette.line, lineWidth: 1)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .disabled(isWorking)
                     .accessibilityIdentifier("subscribed-detail-color-field")
+                }
                 }
             }
             .padding(.horizontal, Space.l)
             .padding(.top, Space.l)
             .padding(.bottom, Space.xxl)
         }
-        .background(Palette.canvas)
+        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                NavTitle(text: L10n.string("subscribed.detail.title", locale: locale))
+                NavTitle(text: L10n.string(displayed.isSubscription ? "subscribed.detail.title" : "channel.detail.title", locale: locale))
             }
             // 订阅频道的动作放导航栏菜单，不用底部通栏按钮。
             ToolbarItem(placement: .topBarTrailing) {
+                if displayed.canSubscribe {
+                    Button(L10n.string("channel.subscribe.action", locale: locale)) {
+                        Task { await subscribe() }
+                    }
+                    .disabled(isWorking || env.channels.pendingChannelIDs.contains(displayed.id))
+                    .accessibilityIdentifier("channel-detail-subscribe")
+                } else if displayed.isSubscription {
                 Menu {
                     Button {
                         showsForkConfirm = true
@@ -132,26 +151,29 @@ struct SubscribedChannelDetail: View {
                 }
                 .disabled(isWorking)
                 .accessibilityIdentifier("subscribed-detail-menu")
+                }
             }
         }
         .onAppear {
             colorSelection = env.channelColors.displayIndex(for: displayed)
         }
+        .sheet(isPresented: $showsConnectors) {
+            ConnectorListSheet(items: displayed.connectorDisplayItems)
+        }
         .sheet(isPresented: $showsColorPicker) {
             ColorPickerSheet(selection: $colorSelection, isPresented: $showsColorPicker)
                 .presentationDetents(SheetMetrics.detents)
                 .presentationDragIndicator(.visible)
-                .presentationBackground(Palette.canvas)
+                .presentationBackground(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
         }
         .onChange(of: showsColorPicker) { _, isPresented in
             // 关闭选色层时才提交，避免每一格点击都发一次请求。
             guard !isPresented else { return }
             Task { await applyColor() }
         }
-        .confirmationDialog(
+        .alert(
             L10n.string("subscribed.unsubscribe.confirm.title", locale: locale),
-            isPresented: $showsUnsubscribeConfirm,
-            titleVisibility: .visible
+            isPresented: $showsUnsubscribeConfirm
         ) {
             Button(L10n.string("subscribed.unsubscribe", locale: locale), role: .destructive) {
                 Task { await unsubscribe() }
@@ -160,10 +182,9 @@ struct SubscribedChannelDetail: View {
         } message: {
             Text(L10n.string("subscribed.unsubscribe.confirm.message", locale: locale))
         }
-        .confirmationDialog(
+        .alert(
             L10n.string("subscribed.fork.confirm.title", locale: locale),
-            isPresented: $showsForkConfirm,
-            titleVisibility: .visible
+            isPresented: $showsForkConfirm
         ) {
             Button(L10n.string("subscribed.fork", locale: locale)) {
                 Task { await fork() }
@@ -172,8 +193,9 @@ struct SubscribedChannelDetail: View {
         } message: {
             Text(L10n.string("subscribed.fork.confirm.message", locale: locale))
         }
-        .toolbar(.hidden, for: .tabBar)
         .accessibilityIdentifier("subscribed-channel-detail")
+        // 只有三个一级页面保留标签栏，推入的页面全部隐藏（用户确认）。
+        .toolbar(.hidden, for: .tabBar)
     }
 
     // MARK: 头部
@@ -181,16 +203,20 @@ struct SubscribedChannelDetail: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                ChannelDot(
-                    channelID: displayed.id,
-                    diameter: 10,
-                    colorIndex: env.channelColors.displayIndex(for: displayed)
-                )
+                if displayed.isSubscription {
+                    ChannelDot(
+                        channelID: displayed.id,
+                        diameter: 10,
+                        colorIndex: env.channelColors.displayIndex(for: displayed)
+                    )
+                    .accessibilityIdentifier("channel-detail-color-dot")
+                }
                 Text(displayed.name)
-                    .font(TypeFace.heading(19))
+                    .font(typography.heading(19))
                     .foregroundStyle(Palette.ink)
+                if displayed.isSubscription {
                 Text(L10n.string("channel.kind.subscribed", locale: locale))
-                    .font(TypeFace.condensed(9.5, weight: .semibold))
+                    .font(typography.condensed(9.5, weight: .semibold))
                     .foregroundStyle(Palette.inkTertiary)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 1.5)
@@ -198,12 +224,28 @@ struct SubscribedChannelDetail: View {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .strokeBorder(Palette.lineStrong, lineWidth: 1)
                     }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: 动作实现
+
+    private func subscribe() async {
+        guard !isWorking, displayed.canSubscribe else { return }
+        isWorking = true
+        actionError = nil
+        defer { isWorking = false }
+        let index = env.channelColors.displayIndex(for: displayed)
+        if let updated = await env.channels.subscribe(displayed.id, colorIndex: index) {
+            current = updated
+            env.channelColors.setColorIndex(index, for: updated.id)
+            onUpdated(updated)
+        } else {
+            actionError = env.channels.discoverError
+        }
+    }
 
     private func applyColor() async {
         guard !isWorking else { return }
@@ -259,25 +301,20 @@ struct SubscribedChannelDetail: View {
 
     // MARK: 只读容器
 
-    private var connectorSummary: String {
-        let names = displayed.connectors.map(\.displayName)
-        if names.isEmpty { return L10n.string("channelEdit.connectors.none", locale: locale) }
-        return names.joined(separator: "、")
-    }
-
     private func readonlyBox(text: String, isPlaceholder: Bool = false) -> some View {
         Text(text)
-            .font(TypeFace.body(14))
+            .font(typography.body(14))
             .foregroundStyle(isPlaceholder ? Palette.inkTertiary : Palette.inkSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
             .background(
-                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(Palette.surface)
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+                    .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
             )
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                    .strokeBorder(Palette.line, lineWidth: 1)
+                    .strokeBorder(Theme.cardStroke(for: env.appearance.style), lineWidth: 1)
             }
     }
 
@@ -287,7 +324,7 @@ struct SubscribedChannelDetail: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text(L10n.string(titleKey, locale: locale))
-                .font(TypeFace.label(11))
+                .font(typography.label(11))
                 .tracking(1)
                 .foregroundStyle(Palette.inkTertiary)
             content()
