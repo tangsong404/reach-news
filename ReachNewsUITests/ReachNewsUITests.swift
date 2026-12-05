@@ -756,6 +756,11 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
         reply.tap()
         XCTAssertTrue(element("ask-quote-preview", in: app).waitForExistence(timeout: 10))
+        app.buttons["ask-quote-remove"].tap()
+        let cancelled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element("ask-quote-preview", in: app))
+        XCTAssertEqual(XCTWaiter.wait(for: [cancelled], timeout: 5), .completed)
+        assistant.press(forDuration: 1); app.buttons["回复"].tap()
+        XCTAssertTrue(element("ask-quote-preview", in: app).waitForExistence(timeout: 5))
         composer.tap(); composer.typeText("追问引用内容\n")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "追问引用内容")).firstMatch.waitForExistence(timeout: 15))
         let quoteRemoved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element("ask-quote-preview", in: app))
@@ -825,6 +830,27 @@ final class ReachNewsUITests: XCTestCase {
         let nativeFile = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "ReachNews-chat")).firstMatch
         XCTAssertTrue(nativeFile.waitForExistence(timeout: 20), "The native share sheet must display the actual Markdown file, not just an app wrapper identifier")
         screenshot("agent-chat-markdown-export-sheet")
+    }
+
+    func testArchiveMarkdownExportUsesReadOnlyMaterialAndNativeShare() throws {
+        let app = launch()
+        app.tabBars.buttons["可及"].tap()
+        let entry = app.buttons["agent-settings-entry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 20)); entry.tap()
+        let save = app.buttons["agent-save-context"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        save.tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("导出测试存档")
+        app.alerts.buttons["保存"].tap()
+        let archive = app.buttons["导出测试存档"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 15)); archive.press(forDuration: 1)
+        app.buttons["导出存档"].tap()
+        let nativeFile = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "ReachNews-chat")).firstMatch
+        XCTAssertTrue(nativeFile.waitForExistence(timeout: 20))
+        screenshot("agent-archive-markdown-export-sheet")
     }
 
     func testGroupedSettingsDarkScreenshots() throws {
