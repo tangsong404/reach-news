@@ -72,6 +72,18 @@ class AskSessions(context: Context) {
         return AskSession(row.text("baseUrl"), row.text("token"), row.text("expiresAt"), row.text("userName")).takeIf { it.valid() } ?: run { clear(); null }
     }
     fun clear() { storage.write(null) }
+    suspend fun register(nickname: String, email: String, password: String, passwordConfirm: String, inviteCode: String): AskSession = withContext(Dispatchers.IO) {
+        require(nickname.isNotBlank() && email.isNotBlank() && password.length >= 8 && password == passwordConfirm)
+        val url = "https://reachapi.niuma.art/api/v1/register".toHttpUrl()
+        val request = Request.Builder().url(url).header("Accept", "application/json").header("Cache-Control", "no-store")
+            .post(buildJsonObject { put("nickname", nickname); put("email", email); put("password", password); put("passwordConfirm", passwordConfirm); put("inviteCode", inviteCode.ifBlank { JsonNull }) }.toString().toRequestBody("application/json".toMediaType())).build()
+        OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(25, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty(); val row = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrElse { throw AskFailure("registration_failed", response.code) }
+            if (response.code !in 200..299) throw AskFailure(row["error"]?.jsonObject?.get("code")?.jsonPrimitive?.content ?: "registration_failed", response.code)
+            val session = AskSession(url.newBuilder().encodedPath("/").build().toString(), row.text("token"), row.text("expiresAt"), (row["user"] as? JsonObject)?.optionalText("name") ?: nickname)
+            check(session.valid() && session.token.isNotBlank()) { "invalid_session" }; storage.write(session.json()); session
+        }
+    }
     suspend fun login(baseUrl: String, user: String, password: String): AskSession = withContext(Dispatchers.IO) {
         if (android.os.SystemClock.elapsedRealtime() < blockedUntil) throw AskFailure("too_many_attempts")
         val url = baseUrl.toHttpUrl()

@@ -39,6 +39,7 @@ import kotlinx.serialization.json.*
     val context = LocalContext.current
     val sessions = remember { AskSessions(context) }
     var session by remember { mutableStateOf(runCatching { sessions.restored() }.getOrNull()) }
+    var register by rememberSaveable { mutableStateOf(false) }
     var dark by rememberSaveable { mutableStateOf(false) }
     var editorial by rememberSaveable { mutableStateOf(true) }
     var colorful by rememberSaveable { mutableStateOf(false) }
@@ -48,8 +49,10 @@ import kotlinx.serialization.json.*
     MaterialTheme(colorScheme = colors) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             val current = session
-            if (current == null) LoginScreen(sessions) { session = it }
-            else key(current.token, current.baseUrl) {
+            if (current == null) {
+                if (register) RegisterScreen(sessions, onBack = { register = false }) { session = it }
+                else LoginScreen(sessions, onRegister = { register = true }) { session = it }
+            } else key(current.token, current.baseUrl) {
                 val transport = remember { HttpAskTransport(current.baseUrl, current.token) { sessions.clear() } }
                 val wire = remember { AskWire(context.assets.open("ask-agent-v3.schema.json").bufferedReader().use { it.readText() }) }
                 val store = remember { AskStore(transport.identity, AskApi(transport, wire), AndroidAskJournal(context, transport.identity)) }
@@ -64,7 +67,7 @@ import kotlinx.serialization.json.*
     }
 }
 
-@Composable private fun LoginScreen(sessions: AskSessions, onLogin: (AskSession) -> Unit) {
+@Composable private fun LoginScreen(sessions: AskSessions, onRegister: () -> Unit, onLogin: (AskSession) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     // Password is intentionally never saveable, persisted or logged.
     var password by remember { mutableStateOf("") }
@@ -78,9 +81,7 @@ import kotlinx.serialization.json.*
             horizontalAlignment = Alignment.Start
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Surface(Modifier.size(56.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary) {
-                    Box(contentAlignment = Alignment.Center) { Text("R", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineMedium) }
-                }
+                ReachLogoMark(56.dp)
                 Spacer(Modifier.width(12.dp))
                 Text("Reach News", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
             }
@@ -94,9 +95,39 @@ import kotlinx.serialization.json.*
             Button(enabled = !busy && name.isNotBlank() && password.isNotEmpty(), onClick = { submitLogin(sessions, name, password, scope, { busy = it }, { error = it }, onLogin) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("connection-submit")) {
                 Text(if (busy) "登录中" else "登录")
             }
+            TextButton(onClick = onRegister, modifier = Modifier.fillMaxWidth().testTag("login-go-register")) {
+                Text("还没有账号？注册")
+            }
         }
     }
 }
+
+@Composable private fun ReachLogoMark(size: androidx.compose.ui.unit.Dp) {
+    Canvas(Modifier.size(size).clip(RoundedCornerShape(12.dp))) {
+        drawRect(Color(0xFF111111)); drawRect(Color(0xFFF4F3EF), size = androidx.compose.ui.geometry.Size(size.toPx() / 2f, size.toPx() / 2f))
+        val path = androidx.compose.ui.graphics.Path().apply { moveTo(size.toPx(), 0f); lineTo(size.toPx() / 2f, size.toPx() / 2f); lineTo(size.toPx(), size.toPx() / 2f); close() }
+        drawPath(path, Color(0xFFF4F3EF))
+    }
+}
+
+@Composable private fun RegisterScreen(sessions: AskSessions, onBack: () -> Unit, onRegistered: (AskSession) -> Unit) {
+    var nickname by rememberSaveable { mutableStateOf("") }; var email by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }; var confirm by remember { mutableStateOf("") }; var invite by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }; var error by remember { mutableStateOf<String?>(null) }; val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = onBack) { Text("取消") }; Spacer(Modifier.weight(1f)); Text("注册", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.weight(1f)); TextButton(enabled = !busy && nickname.isNotBlank() && email.isNotBlank() && password.length >= 8 && password == confirm, onClick = {
+            busy = true; error = null; scope.launch { try { onRegistered(sessions.register(nickname, email, password, confirm, invite)) } catch (e: Exception) { error = e.message } finally { busy = false } }
+        }) { Text(if (busy) "注册中" else "注册") } }
+        RegisterField("昵称") { OutlinedTextField(nickname, { nickname = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("register-nickname")) }
+        RegisterField("邮箱") { OutlinedTextField(email, { email = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("register-email"), keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email)) }
+        RegisterField("密码") { OutlinedTextField(password, { password = it }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().testTag("register-password")) }
+        RegisterField("确认密码") { OutlinedTextField(confirm, { confirm = it }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().testTag("register-password-confirm")) }
+        RegisterField("邀请码") { OutlinedTextField(invite, { invite = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("register-invite")) }
+        error?.let { Text(errorLabel(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("register-error")) }
+    }
+}
+
+@Composable private fun RegisterField(label: String, content: @Composable () -> Unit) { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(label.uppercase(), style = MaterialTheme.typography.labelSmall); content() } }
 
 @Composable private fun LoginField(label: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
