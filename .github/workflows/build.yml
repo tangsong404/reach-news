@@ -58,8 +58,12 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          emulator-options: -no-window -no-audio -no-boot-anim
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
+          disable-linux-hw-accel: false
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
           working-directory: android
           script: ./gradlew connectedDebugAndroidTest
       - name: Upload Android UI test reports
