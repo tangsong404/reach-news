@@ -381,7 +381,7 @@ source_access_revoked403清当前私有正文/文件、停止读取该context；
 
 ## Requirement: ios.ask-agent-v3.10 验证与交付边界
 
-保留六游标从0完整分页与UPDATE补齐。用正式10case/31step和负例覆盖null/数字isFinal/上下文更换/冻结receipt/state乱序/存档string分页/restricted CLEAR/prompt冲突/旧只读；新增底部标签/日报入口与source参数/主Agent跨日报UI、多泡/存档/亮暗大字键盘截图。真实Xcode CI、UI截图和IPA校验后交付。后端文档606回归和Draft4扩展校验不是客户端通过/原生2020认证/部署证据，不安装新validator依赖。无生产API/真实模型/部署/队列处置/merge归档授权。
+保留六游标从0完整分页与UPDATE补齐。用正式10case/31step和负例覆盖null/数字isFinal/上下文更换/冻结receipt/state乱序/存档string分页/restricted CLEAR/prompt冲突/旧只读；新增底部标签/日报入口与source参数/主Agent跨日报UI、多泡/存档/亮暗大字键盘截图。本轮按用户新授权，CI 暂停独立 ios-ui-tests 与 ios-visual-preview，只保留单元测试、unsigned IPA 和 Android APK 构建及产物上传；保留 iOS UI 测试源码，不把历史失败当作通过。交付核对新候选 CI 单元测试、IPA、APK；Android UI 在本机模拟器执行并保留真实结果。iOS 新视觉交互缺少实测时明确保留限制，不因撤掉 CI Job 声称已验证。后端文档606回归和Draft4扩展校验不是客户端通过/原生2020认证/部署证据，不安装新validator依赖。无生产API/真实模型/部署/队列处置/merge归档授权。
 
 ## Requirement: ios.ask-agent-v3.ui 聊天浮层、原生输入、气泡留白与可见工具入口
 

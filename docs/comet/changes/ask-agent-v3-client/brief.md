@@ -1,6 +1,33 @@
 # 目标与用户批准
 
-## 2026-12-07 四项界面纠正（当前Shape，待完整方案确认）
+## 2026-12-07 CI 暂时撤 UI 模拟测试 + Android 完整 Ask Agent v3 对等（当前Shape，待完整方案确认）
+
+用户原话：“暂时撤掉CI中的IOS模拟UI测试，只保持单元测试，IPA与APK编译，然后开始照着IOS开发对应的安卓版本，并在本机运行安卓UI模拟测试”。结构化澄清中用户选择「完整 Ask Agent v3 对等」。本节是当前修订；下方 12 月 7 日四项 UI 纠正与既有 A1–A29 仍保留，但交付与跨端范围按下述变更。
+
+### 变化、保留与重做
+
+- 新增：暂时从 `.github/workflows/build.yml` 移除独立 job `ios-ui-tests`（iOS Offline UI Regression Tests）。CI 只保留单元测试（iOS 与 Android）、Android `assembleDebug` APK、unsigned IPA 构建与产物上传；独立 iOS Visual Preview 也暂时停止，iOS UI 测试源码保留。
+- 新增：Android Compose 客户端按现有 iOS Ask Agent v3 完整能力对等实现，覆盖 A1–A29 对应协议/导航/浮层/管理/查找导出/主题/三点气泡等用户可见行为；Material/系统控件可平台原生，不要求像素级照搬 iOS 玻璃材质。
+- 修改：不再在本机安装、保留或运行 Android UI 模拟器测试工具链；删除本机专用 UI 测试运行产物与环境。Android Compose UI 测试源码保留并迁移到 GitHub Actions 的 Android API 35 无窗口模拟器 Job，记录真实报告；不以源码静态检查代替。
+- 修改 A10：不再把「CI 内 iOS Offline UI 截图回归通过」作为本轮通过条件；改为「iOS 单测 + IPA + APK 在 CI 通过」，iOS Offline UI 测试暂时移出 CI，Android UI 以本机模拟器真实结果验收。A26–A29 的 iOS 侧仍以现有实现与可取得证据验收；新增 Android 对等验收项 A30–A39。
+- 保留：既有 A1–A29（含四项 UI 纠正）、不改后端、不生产模型调用、不部署、不迁移/重放、不 merge、不 accept/归档，除非另有明确授权。
+- 本轮需要重做：更新正式 brief/Delta/android-client Spec → 用户确认完整 Shape → Build 改 CI + 实现 Android 完整 v3 → CI 新候选 APK/IPA/单测 → 本机 Android UI 模拟测试真实结果 → Verify 覆盖全部验收（含新 Android 项）。旧 iOS Offline UI 失败证据不能写成通过。
+
+### 拟新增/修订验收（待完整确认）
+
+- A10（修订）：正式 71defs/10case/31step 与负例/恢复/UI 导航等单元与代码回归仍要；交付证据改为 CI 通过的 iOS 单元测试、unsigned IPA、Android debug APK；暂时不要求 CI 内 iOS Offline UI Regression；不生产/模型/部署/旧队列/merge/归档。
+- A30：Android 底部可及入口 + 日报详情入口汇入同一主 Agent；无详情右上伪装 chat 捷径；来源 chip 可移除且发送参数与可见选择一致。
+- A31：Android bootstrap/DTO/segmentSeq/独立状态流/outbox 与 iOS 同协议门槛；非 v3 明确不可用，不假降级。
+- A32：Android SAVE/CLEAR/ARCHIVE/RESTORE、存档 string 分页、个人说明版本冲突、403 撤权与缺接口「服务暂不支持」语义与 iOS 一致。
+- A33：Android 身份胶囊单击进管理；键盘显示时同次收起并导航；唯一可点击节点、命中足够大。
+- A34：Android 聊天/管理/说明/查找/选文/预览使用主题 canvas/surface/ink/accent；系统分享/菜单保留平台材质。
+- A35：Android 非终态三点在内容宽度助手气泡内；waiting_approval 无三点；终态可读；completed 无 status；不造 Stop/假消息。
+- A36：Android 长按复制/分享/选文/引用；底部输入与 Tab 视觉浮层无全宽实心底托；末条可完整滚出。
+- A37：Android 全文查找与安全 Markdown 导出边界与 iOS 一致。
+- A38：GitHub Actions Android API 35 无窗口模拟器真实 UI 测试覆盖可及入口、身份点击、主题表面、三点气泡、管理/清空确认至少一组；记录 workflow/job、设备/API、退出码、报告与日志引用。本机不运行 UI 模拟器。
+- A39：CI 工作流不再调度 `ios-ui-tests` 或 `ios-visual-preview`；调度 Android 单测/APK、Android API 35 无窗口 UI 模拟器、iOS 单测与 IPA；推送到已授权 PR 分支触发，不 force push、不 merge。本机不安装或运行 Android UI 模拟器。
+
+## 2026-12-07 四项界面纠正（已纳入范围，保留）
 
 用户原话：“有时候莫名其妙会卡出大标题，是不是你其实还是有一套照搬其它页面的逻辑在的没去掉”；“顶层悬浮卡要点多次才能进入配置页面”；“很多页面没有应用主题色”；“三点动效也应该被气泡包裹”。本节是当前修订，以下12月5日“尚未实现”等是历史提案而非当前实现状态。ff7c7aa已有482单元/38UI及独立A1–A25通过仅为历史基线，不能算本轮四项通过。
 
@@ -59,29 +86,33 @@
 # Scope
 
 ```text
-ReachNews/
+ReachNews/                              # 既有 iOS Ask Agent v3（A1–A29）
   App/RootTabView.swift
-  Domain/AskConversation.swift          # client-only引用/待发兼容，不增wire字段
-  Data/AskAgentAPIClient.swift          # 只读分页/不支持错误分类（按需）
+  Domain/AskConversation.swift
+  Data/AskAgentAPIClient.swift
   State/AskConversationStore.swift
   State/AskAgentStore.swift
   State/AskPendingJournal.swift
   Design/NativeSearchField.swift
-  Design/KeyboardDismissObserver.swift  # 如验证键盘竞争，仅排除交互区域
+  Design/KeyboardDismissObserver.swift
   Features/Ask/
     AskView.swift, AskHeader.swift, AskComposerBar.swift, AskReplyActions.swift
     AskAssistantTurn.swift, AskUserBubble.swift, AskAgentHomeView.swift
     AskAgentAvatar.swift, AskLiveStatusLine.swift, AskFilePreview.swift
-    AskAssistantBubble.swift            # 按需共享文字/三点纯气泡外壳，不造消息
-    AskMessageSelectionView.swift        # 新：原生只读选区
-    AskConversationSearchView.swift      # 新：全文查找/定位
-    AskConversationExport.swift          # 新：只读全量Markdown导出
-    AskAgentManagementView.swift         # 新：管理入口/列表/确认
+    AskAssistantBubble.swift
+    AskMessageSelectionView.swift
+    AskConversationSearchView.swift
+    AskConversationExport.swift
+    AskAgentManagementView.swift
   Resources/{en,zh-Hans}.lproj/Localizable.strings
-ReachNewsTests/                         # 引用冻结/分页/导出安全/不支持/操作绑定回归
-ReachNewsUITests/ReachNewsUITests.swift  # 真实新流程与浮层几何
-.github/workflows/build.yml             # 仅如新增UI回归需增加时间预算，不降低断言
- docs/comet/changes/ask-agent-v3-client/ # 正式需求/生成目标/Runtime验收
+ReachNewsTests/
+ReachNewsUITests/ReachNewsUITests.swift  # 保留源码；CI 暂时不跑 Offline UI job
+android/                                 # 新增完整 Ask Agent v3 对等
+  app/src/main/java/com/tangsong404/reachnews/
+  app/src/androidTest/                   # 本机模拟器 UI 测试
+  app/build.gradle.kts
+.github/workflows/build.yml              # 移除 ios-ui-tests；保留单测/IPA/APK
+docs/comet/changes/ask-agent-v3-client/  # brief/delta/android-client Spec
 ```
 
 ## Source coverage（本轮追加）
@@ -99,7 +130,7 @@ ReachNewsUITests/ReachNewsUITests.swift  # 真实新流程与浮层几何
 
 # Open questions
 
-无未决产品问题（Q1–Q3已明确，12月7日四项边界已依据原要求和仓库事实列明）；等待包含全部既有25项与新增P1–P4的完整方案最终确认，不在Shape修改实现。
+无未决产品问题。用户已选择 Android 完整 Ask Agent v3 对等（不是主路径缩减或静态壳层）。本轮保留单个 change、单写者顺序推进 CI → Android 协议/状态 → UI → 本机测试，未引入多工作区/子 change。待展示并确认包含既有 A1–A29、新增 A30–A39 和本轮 CI 证据调整的完整 Shape。调查确认本机尚无 java/adb/emulator，Build 时安装环境并真实执行；若模拟器受宿主能力限制须保留实际失败证据，不伪报通过。
 
 ## 最新交互纠正：真正浮层、长按操作、首次进入无错误闪屏
 
@@ -240,7 +271,7 @@ source_access_revoked403清当前私有正文/文件、停止读取该context；
 - 个人说明owner版本编辑/清空/冲突核对、execution冻结、还原不覆盖，非后台管理权限。
 - 403来源撤权清正文保profile与元数据、受限仍可CLEAR，旧brief只读和v2审批/最小receipt边界保持。
 - Agent身份outbox冻结source/key/上下文，跨clear旧receipt只核对，异步网络写前后验证scope且不自动迁移旧pending。
-- 正式71defs10case31step和负例/恢复/UI导航/来源/存档/亮暗键盘回归与CI截图IPA验证；不生产/模型/部署/旧队列/merge归档。
+- 正式71defs10case31step和负例/恢复/UI导航/来源/存档/亮暗键盘回归；CI 只运行单元测试、IPA/APK 编译，暂时停独立 iOS Offline UI 与 Visual Preview 并保留测试源码；iOS 未取得的新 UI 证据明确为限制，不把历史失败改写通过。不生产/模型/部署/旧队列/merge归档。
 
 - U1：聊天主页无整条顶部导航；新版右上小菜单与身份块管理入口均为独立浮动控件，不产生固定顶行。
 - U2：直接复用日报详情NativeSearchField原生UISearchBar与键盘Send，不再自绘多行框或额外圆形发送键。
@@ -264,3 +295,14 @@ source_access_revoked403清当前私有正文/文件、停止读取该context；
 - P2：身份胶囊头像中心/名字/内部空隙在键盘隐藏或显示时均单击进入一次管理页，无先收键盘再点或重tap；返回后可再次单击，延迟加载/同上下文刷新/合法上下文切换不留下失效入口，不绕过身份与权限隔离；唯一按钮AX节点、至少44pt命中、透明块外触摸透传。
 - P3：聊天与管理（普通/loading/empty/error/存档行）、个人说明/编辑器、查找、选文、文件预览在editorial/plain×light/dark均使用主题canvas/surface/ink，彩色accent应用到操作/光标/选择/链接而非正文；同一UIKit选文视图更新主题不重置selectedRange，错误/破坏性色和原生系统材质保持；真实截图与功能断言证实，不以全局tint存在代替逐页验证。
 - P4：活动三点确实被内容宽度的左助手气泡包裹，与文字气泡共享圆角/主题面/描边/内距并保留对侧留白；无伪造消息或操作菜单。审批无动画、失败/取消为可读终态、完成无status、cancelling不造Stop，Reduce Motion静止与VoiceOver语义保留，以气泡/三点包含关系和真实截图验证。
+
+- Android-1：可及底部入口及日报底部来源汇入同一主 Agent；来源 chip 可移除，发送参数与可见选择一致，不显示旧假回答弹窗。
+- Android-2：严格 v3 DTO/required-nullable/数字 isFinal、真消息 segmentSeq、独立状态事件与游标、revision/generation/身份和 outbox 幂等隔离；非 v3 明确不可用，不假降级。
+- Android-3：SAVE/CLEAR/ARCHIVE/RESTORE、opaque string 存档分页安全详情、说明版本冲突、403 撤权与 restricted CLEAR、旧历史只读、缺接口提示语义与 iOS 一致。
+- Android-4：身份胶囊头像/名字/内部空隙一次点击进管理；键盘显示同次收起并导航，唯一 AX 按钮至少 48dp、透明块外触摸透传。
+- Android-5：聊天/管理/说明/查找/选文/预览的 canvas/surface/ink/accent 亮暗及彩色主题正确，系统材质保留，动态更新保选区。
+- Android-6：活动三点在内容宽助手气泡；审批无三点、终态可读、completed 无 status；不造 Stop/假消息，减少动态可用。
+- Android-7：长按复制/分享/原生只读选文/引用、IME Send 与底部浮层、气泡留白和末条动态避让，草稿/作用域/幂等边界不回退。
+- Android-8：全量分页查找定位、当前/存档安全 Markdown 分享，失权/切换/未知 pending/失败不生成冒充完整导出，不拼私有宿主路径。
+- Android-9：正式 fixture/负例单测及本机 Android 模拟器真实 UI 测试覆盖入口来源、身份单击键盘、主题气泡、管理确认、查找导出/权限隔离；记录命令设备退出码报告，失败/未跑不算通过。
+- Android-10：CI 不调度独立 iOS Offline UI 与 Visual Preview，保留测试源码；仍跑单元测试、IPA/APK 编译；新候选 SHA 与产物核对，按既有 PR 非 force 交付，不 merge/部署/接受/归档。
