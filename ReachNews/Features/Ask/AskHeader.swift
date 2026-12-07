@@ -1,4 +1,26 @@
 import SwiftUI
+import UIKit
+
+/// The stable owner host keeps this button alive while context content changes.
+struct AskIdentityButton: View {
+    var onManage: () -> Void
+    @Environment(\.appLocale) private var locale
+
+    var body: some View {
+        Button {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            onManage()
+        } label: {
+            ZStack { AskHeader().allowsHitTesting(false) }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.string("ask.agent.name", locale: locale) + ", " + L10n.string("agent.manage", locale: locale))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("agent-settings-entry")
+    }
+}
 
 /// Pure visual identity. The enclosing management Button owns accessibility
 /// and its action/identifier; the label must not replace that interactive node.

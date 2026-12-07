@@ -114,6 +114,18 @@ private final class UITestTransport: HTTPTransporting, @unchecked Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url?.path ?? ""
         if path == "/api/v1/briefs/ui-fixture-brief/ask" || path == "/api/v1/ask" || path.hasPrefix("/api/v1/ask/") {
+            if path == "/api/v1/ask", request.httpMethod == "GET",
+               ProcessInfo.processInfo.environment["UI_TEST_AGENT_REFRESH_MODE"] != nil {
+                try await Task.sleep(for: .seconds(2))
+            }
+            if path == "/api/v1/ask/snapshots", request.httpMethod == "GET",
+               let mode = ProcessInfo.processInfo.environment["UI_TEST_AGENT_ARCHIVES"] {
+                try await Task.sleep(for: .seconds(2))
+                if mode == "error" {
+                    return (Data("{\"error\":{\"code\":\"temporarily_unavailable\",\"message\":\"Offline fixture error\"}}".utf8),
+                            HTTPURLResponse(url: request.url!, statusCode: 503, httpVersion: nil, headerFields: nil)!)
+                }
+            }
             return try ask.response(request)
         }
         let payload: [String: Any]

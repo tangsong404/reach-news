@@ -1,5 +1,20 @@
 # 目标与用户批准
 
+## 2026-12-07 四项界面纠正（当前Shape，待完整方案确认）
+
+用户原话：“有时候莫名其妙会卡出大标题，是不是你其实还是有一套照搬其它页面的逻辑在的没去掉”；“顶层悬浮卡要点多次才能进入配置页面”；“很多页面没有应用主题色”；“三点动效也应该被气泡包裹”。本节是当前修订，以下12月5日“尚未实现”等是历史提案而非当前实现状态。ff7c7aa已有482单元/38UI及独立A1–A25通过仅为历史基线，不能算本轮四项通过。
+
+### 变化、事实与保留范围
+
+- P1：聊天始终无系统导航栏/大标题占位；管理及个人说明使用原生inline标题。两种入口（可及Tab、日报底部问答）以及管理/编辑往返、清空/归档/还原回聊天、前后台与切Tab都须验证。Home和AskView已有inline/hidden；明确遗漏是个人说明页未显式inline，未证明它就是全部偶发根因。真正Markdown标题仍按正文语义渲染，不为隐藏系统标题而删除合法正文标题；不重构其他页面导航或添加全局UIKit appearance。
+- P2：44pt原章鱼+名字胶囊为唯一、完整、至少44pt的管理按钮，头像/名字/胶囊内部空隙均一次点击进入；键盘可见时同一次点击收键盘并导航，不要求先收键盘再点。装饰视图不争抢触摸，范围不扩到透明整行，无障碍仍为一个按钮。动作本身无异步前置条件；头像容器仍可交互/点击形状未明确是静态风险，不是假定已复现根因。用延迟加载/上下文切换fixture检查在途点击与视图重建；需要时再修稳定宿主，不削弱身份/权限/上下文隔离。
+- P3：在现有外观体系内补齐聊天及关联自有页面（管理含各种列表状态、个人说明含TextEditor、聊天查找、原生文本选择、文件预览）的canvas/surface/ink与操作accent；editorial/plain × light/dark及至少一种彩色accent验证。UIKit选文视图make/update同步颜色和tint，不重置选区。正文/错误/破坏性颜色保持语义；不是全页刷强调色。系统导航玻璃、搜索、分享面板、选文菜单、alert/menu保留原生材质，不改全局token或其它频道/账户页。
+- P4：非终态三点置于内容宽度的助手气泡，和文字回复共享圆角/主题表面/描边/内距及左侧布局，保留对侧至少48pt与最大720pt。无伪造Message/消息ID或复制回复菜单；queued/running/tool_running/cancelling沿既有语义，waiting_approval仍仅审批卡不动画，失败/取消保持可读终态，completed无状态；不加Stop/工具日志。保留Reduce Motion/VoiceOver与原44pt章鱼资源。
+
+完整当前范围：保留下方A1–A25对应v3协议、浮层/原生输入、气泡留白、长按/选文/引用、全量查找、安全Markdown导出、原生管理与清空/还原确认、缺接口提示等所有已确认行为，新增P1–P4（拟A26–A29）；没有删除既有能力。共享导航/聊天布局与主题边界，继续同一个change单写者，不拆Supervisor。
+
+本轮需要重做：新候选Xcode构建、完整单元与UI回归，补两入口/一次点击与键盘/导航往返与延迟切换、四种主题及彩色accent截图、三点气泡包含关系/状态语义/无障碍断言；独立只读验收覆盖全部29项；下载核验新候选unsigned IPA后交付。旧证据只可作未变行为参考，不替代新视觉/交互通过。仍无生产/真实模型/后端修改或部署/迁移重放/merge/接受归档授权；push既有PR用于已授权CI交付，不等于merge。
+
 ## 2026-12-05 新增交互与存档管理（Shape，尚未开始实现）
 
 用户原始要求：长按增加文本选择与回复引用；底部导航和搜索也要悬浮、没有整块底；右上小菜单用于聊天查找和导出整个聊天；章鱼名字块进入提示词/存档/清空及存档列表管理页，删除需确认，进入存档需提示建议先保存当前聊天，存档可导出。
@@ -52,9 +67,12 @@ ReachNews/
   State/AskAgentStore.swift
   State/AskPendingJournal.swift
   Design/NativeSearchField.swift
+  Design/KeyboardDismissObserver.swift  # 如验证键盘竞争，仅排除交互区域
   Features/Ask/
     AskView.swift, AskHeader.swift, AskComposerBar.swift, AskReplyActions.swift
     AskAssistantTurn.swift, AskUserBubble.swift, AskAgentHomeView.swift
+    AskAgentAvatar.swift, AskLiveStatusLine.swift, AskFilePreview.swift
+    AskAssistantBubble.swift            # 按需共享文字/三点纯气泡外壳，不造消息
     AskMessageSelectionView.swift        # 新：原生只读选区
     AskConversationSearchView.swift      # 新：全文查找/定位
     AskConversationExport.swift          # 新：只读全量Markdown导出
@@ -74,10 +92,14 @@ ReachNewsUITests/ReachNewsUITests.swift  # 真实新流程与浮层几何
 | 最新ask-agent-v3-api.md全167行 | complete | 生产已支持v3、现有精确操作、消息限制、分页/权限/快照安全DTO、无删除/文件导出 | 既有v3.1–10 + 新chat-tools/management/unsupported-capabilities | 原A1–A10 + A19/A21–A25 |
 | 当前后端Agent HTTP/快照schema（只读CodeGraph） | complete relevant scope | DELETE未开放405、immutable_delete，不得客户端假删 | unsupported-capabilities | N8 |
 | 旧“无右上按钮”“管理入口暂缓” | superseded | 本轮明确开放入口，仍无整条顶栏 | 既有ui/interactions覆写 | 修改U1及A21/A23 |
+| 12月7日偶发大标题原文 | complete | 两入口聊天无系统栏/标题占位，管理/编辑inline及往返恢复，不误删正文Markdown标题 | navigation-polish | P1（拟A26） |
+| 12月7日悬浮卡多次点击原文 | complete | 胶囊头像/名字/内部空隙、键盘开关/延迟切换均单击管理，单按钮/不截整行 | identity-hit-target | P2（拟A27） |
+| 12月7日很多页面漏主题原文 | complete | 聊天关联自有页面四种外观与彩色accent，UIKit动态更新保选区，系统材质保留 | themed-surfaces | P3（拟A28） |
+| 12月7日三点应包气泡原文 | complete | 内容宽助手气泡、状态/消息身份/无障碍不变 | status-bubble | P4（拟A29） |
 
 # Open questions
 
-无未决产品问题（Q1–Q3已明确）；等待完整本轮方案最终确认，不在Shape修改实现。
+无未决产品问题（Q1–Q3已明确，12月7日四项边界已依据原要求和仓库事实列明）；等待包含全部既有25项与新增P1–P4的完整方案最终确认，不在Shape修改实现。
 
 ## 最新交互纠正：真正浮层、长按操作、首次进入无错误闪屏
 
@@ -237,3 +259,8 @@ source_access_revoked403清当前私有正文/文件、停止读取该context；
 - N6：身份块打开原生管理页，编辑个人说明/存档/清空可用；清空先提醒，用户可选原子存档并清空或明确直接清空，确认绑定上下文且busy/未知结果不隐式重发。
 - N7：管理页存档完整分页、进入前提示先保存，明确确认后还原为新聊天并保留安全副本/个人说明，不重放授权；取消不改变当前上下文。
 - N8：无正式接口的删除入口统一提示“服务暂不支持”，不发猜测DELETE、不移除本地条目/假报成功；其它不支持能力同一提示，真实权限/忙碌/断网/数据错误不被掩盖。
+
+- P1：可及Tab与日报底部两入口的聊天在首载/重入、管理和个人说明往返、清空/归档/还原回聊、切Tab/前后台后均无系统导航栏或大标题占位，管理和个人说明均inline；不删合法Markdown正文标题，不靠全局appearance影响其它页面。
+- P2：身份胶囊头像中心/名字/内部空隙在键盘隐藏或显示时均单击进入一次管理页，无先收键盘再点或重tap；返回后可再次单击，延迟加载/同上下文刷新/合法上下文切换不留下失效入口，不绕过身份与权限隔离；唯一按钮AX节点、至少44pt命中、透明块外触摸透传。
+- P3：聊天与管理（普通/loading/empty/error/存档行）、个人说明/编辑器、查找、选文、文件预览在editorial/plain×light/dark均使用主题canvas/surface/ink，彩色accent应用到操作/光标/选择/链接而非正文；同一UIKit选文视图更新主题不重置selectedRange，错误/破坏性色和原生系统材质保持；真实截图与功能断言证实，不以全局tint存在代替逐页验证。
+- P4：活动三点确实被内容宽度的左助手气泡包裹，与文字气泡共享圆角/主题面/描边/内距并保留对侧留白；无伪造消息或操作菜单。审批无动画、失败/取消为可读终态、完成无status、cancelling不造Stop，Reduce Motion静止与VoiceOver语义保留，以气泡/三点包含关系和真实截图验证。

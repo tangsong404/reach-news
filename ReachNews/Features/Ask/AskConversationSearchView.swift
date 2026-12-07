@@ -3,6 +3,7 @@ import SwiftUI
 struct AskConversationSearchView: View {
     @Bindable var store: AskAgentStore
     var onSelect: (String, String) -> Void
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -21,6 +22,7 @@ struct AskConversationSearchView: View {
     var body: some View {
         NavigationStack {
             List {
+                Group {
                 if loading { ProgressView() }
                 if let errorKey {
                     Text(L10n.string(errorKey, locale: locale)).foregroundStyle(Palette.failedForeground)
@@ -40,7 +42,12 @@ struct AskConversationSearchView: View {
                     }
                     .accessibilityIdentifier("ask-search-hit-\(message.id)")
                 }
+                }
+                .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+            .tint(env.appearance.accent)
             .searchable(text: $query, prompt: L10n.string("ask.search.placeholder", locale: locale))
             .navigationTitle(L10n.string("ask.search.title", locale: locale))
             .navigationBarTitleDisplayMode(.inline)

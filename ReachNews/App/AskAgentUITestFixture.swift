@@ -8,6 +8,7 @@ final class AskAgentUITestFixture: @unchecked Sendable {
     private let phase: String?
     private var legacy: AskUITestFixture
     private var generation = 1
+    private var bootstrapCount = 0
     private var prompt = ""
     private var promptVersion = 1
     private var frozenExecutions: [String: [String: Any]] = [:]
@@ -45,6 +46,10 @@ final class AskAgentUITestFixture: @unchecked Sendable {
         let method = request.httpMethod ?? "GET"
         if current.isEmpty { try refreshContext() }
         if path == "/api/v1/ask", method == "GET" {
+            bootstrapCount += 1
+            if bootstrapCount == 2, ProcessInfo.processInfo.environment["UI_TEST_AGENT_REFRESH_MODE"] == "change" {
+                try replaceContext(messages: [])
+            }
             try refreshContext()
             var bootstrapCapabilities = capabilities
             bootstrapCapabilities["personalPrompt"] = true

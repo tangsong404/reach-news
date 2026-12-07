@@ -604,7 +604,7 @@ extension View {
     ///
     /// 通过不取消原触摸的观察器处理；不在整棵 SwiftUI 视图上附加 TapGesture，
     /// 避免干扰文章导航、按钮与文本输入。
-    func dismissKeyboardOnBackgroundTap() -> some View {
-        background(KeyboardDismissObserver())
+    func dismissKeyboardOnBackgroundTap(excluding frames: [CGRect] = []) -> some View {
+        background(KeyboardDismissObserver(excludedFrames: frames))
     }
 }

@@ -417,3 +417,19 @@ source_access_revoked403清当前私有正文/文件、停止读取该context；
 
 用户明确不补后端。当前删除存档无正式接口且存档不可变，入口点击直接统一提示“服务暂不支持”，不构造猜测DELETE、不移除本机条目、不假报远端成功。其它明确缺接口或不支持能力使用同一原生提示；真实权限、busy、断网、数据错误显示真实原因，不能一律掩盖成不支持。将来接入正式删除仍需副作用确认，本轮不实现未知API。文字导出不假装包含存档文件的完整备份。
 
+## Requirement: ios.ask-agent-v3.navigation-polish 聊天导航生命周期与行内管理标题
+
+可及Tab与日报底部两入口的聊天在首载、重入、管理和个人说明往返、清空/归档/还原回聊、切Tab及前后台后均无系统NavigationBar或大标题占位；管理与个人说明使用原生inline标题，保存仍在导航栏。不把合法Markdown正文标题误删为导航残留，不使用全局UIKit appearance污染其它页面。已有Home/AskView inline/hidden及个人说明未显式inline是源事实，偶发原因仍须新候选实测，不把静态风险宣称已复现。
+
+## Requirement: ios.ask-agent-v3.identity-hit-target 身份胶囊统一单次点击与稳定管理路由
+
+44pt原章鱼与名字胶囊是唯一管理按钮、至少44pt命中，头像中心、文字和胶囊内部空隙均单击进入一次管理；键盘显示时同一次点击收键盘并导航，不要求先收键盘再点，不用重tap掩盖失败。装饰SwiftUI/UIKit视图不争抢触摸，按钮命中范围不扩到透明整行，无障碍只有一个按钮节点。两入口、返回再点、前后台、延迟加载/同context刷新与合法context切换均验证；必要稳定路由不得绕过身份/权限/上下文隔离或保留受限正文。原动画资源、主题染色与Reduce Motion保持。
+
+## Requirement: ios.ask-agent-v3.themed-surfaces 聊天关联页面完整主题表面与原生材质边界
+
+现有外观体系内，聊天与管理（普通/loading/empty/error/存档/更多行）、个人说明Form/TextEditor、聊天查找、原生文本选择、文件预览均用Theme canvas/surface及Palette ink/secondary，操作/光标/选区/链接继承accent，错误与破坏性操作保留语义色，不把整页正文刷强调色。隐藏自有List/Form/TextEditor默认滚动背景并覆盖row表面，安全区/页边不漏系统白灰底。UIKit选文make/update同步动态主题/tint，文字未变时不重置text/selectedRange，保留原生选择/Copy及动态字体。editorial/plain乘light/dark四组、至少一彩色accent及大字/键盘真实截图和功能验证。系统分享面板、导航玻璃、搜索控件、菜单/alert保留原生材质，不强涂remote share、改全局token或顺带重构其他频道/账户页。
+
+## Requirement: ios.ask-agent-v3.status-bubble 非终态三点共享助手气泡外壳
+
+非终态三点放入内容宽度的左侧助手气泡，与文字回复共享圆角18/主题surface/cardStroke描边/内距及左侧布局，保留至少48pt对侧空白与最大720pt；不在stretch整行外加背景形成色条。仅共享纯布局与chrome，不伪造AskMessage/消息ID/seq或赋予三点复制回复菜单，不更改真消息分段。queued/running/tool_running/cancelling沿既有状态语义；waiting_approval无点仍审批卡，failed/cancelled为可读非动画终态，completed无status，不造Stop或工具日志。Reduce Motion静止、VoiceOver一个状态语义、既有ask-live-status及ask-reply-dots可访问性标识保持；以包含关系、真实截图与状态回归验证，exists断言不足以证明有气泡。
+

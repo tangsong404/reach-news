@@ -31,22 +31,28 @@ struct AskLiveStatusLine: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("ask-live-status")
         } else {
-            HStack(spacing: 6) {
-                ForEach(0..<3, id: \.self) { index in
-                    Circle()
-                        .fill(Palette.inkSecondary)
-                        .frame(width: 6, height: 6)
-                        .opacity(dotOpacity(index))
+            HStack(alignment: .top, spacing: 0) {
+                AskAssistantBubble {
+                    HStack(spacing: 6) {
+                        ForEach(0..<3, id: \.self) { index in
+                            Circle()
+                                .fill(Palette.inkSecondary)
+                                .frame(width: 6, height: 6)
+                                .opacity(dotOpacity(index))
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.string(status.key, locale: locale))
+                    .accessibilityIdentifier("ask-reply-dots")
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("ask-status-bubble")
+                Spacer(minLength: 48)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L10n.string(status.key, locale: locale))
-            .accessibilityIdentifier("ask-reply-dots")
-            .padding(.leading, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ask-live-status")
-            .task {
+            .task(id: reduceMotion) {
                 guard !reduceMotion else { return }
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(0.4))

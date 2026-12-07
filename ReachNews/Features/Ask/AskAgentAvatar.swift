@@ -69,6 +69,7 @@ private final class AskOctopusAnimationContainer: UIView {
         super.init(frame: frame)
         backgroundColor = .clear
         isAccessibilityElement = false
+        isUserInteractionEnabled = false
         animationView.isAccessibilityElement = false
         animationView.isUserInteractionEnabled = false
         animationView.backgroundColor = .clear

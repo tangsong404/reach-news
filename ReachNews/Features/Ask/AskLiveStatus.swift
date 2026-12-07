@@ -15,6 +15,14 @@ struct AskLiveStatus: Equatable, Identifiable {
 
     var id: String { executionID }
 
+    /// Approval waiting is busy but is represented only by its question card.
+    static func active(agentState: AskAgentState) -> AskLiveStatus? {
+        guard ["queued", "running", "tool_running", "cancelling"].contains(agentState.phase) else { return nil }
+        return AskLiveStatus(executionID: agentState.activeExecutionId ?? "agent-status",
+                             key: agentState.phase == "queued" ? "ask.private.queued" : "ask.chat.working",
+                             isTerminal: false)
+    }
+
     /// Priority order follows the spec table: stopping, queued, running (with a
     /// running activity, else the generic working copy), waiting_approval (the
     /// question card itself is the status, so no line), failed/cancelled,

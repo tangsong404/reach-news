@@ -171,13 +171,21 @@ final class AskMarkdownFile: Identifiable {
 }
 
 struct AskMarkdownShareView: UIViewControllerRepresentable {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.colorScheme) private var colorScheme
     let file: AskMarkdownFile
     var onFinish: () -> Void
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let view = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
         view.view.accessibilityIdentifier = "ask-markdown-share"
+        applyAppearance(view)
         view.completionWithItemsHandler = { _, _, _, _ in Task { @MainActor in onFinish() } }
         return view
     }
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) { applyAppearance(uiViewController) }
+    private func applyAppearance(_ controller: UIActivityViewController) {
+        controller.view.tintColor = UIColor(env.appearance.accent)
+        controller.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
+        // Do not replace the system share material or remote activity surfaces.
+    }
 }

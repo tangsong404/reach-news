@@ -7,7 +7,7 @@ final class ReachNewsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false, askPhase: String? = nil, askAttachments: Bool = false, historyCount: Int? = nil) -> XCUIApplication {
+    private func launch(appearance: String = "light", accessibilityText: Bool = false, style: String = "editorial", layoutStress: Bool = false, askPhase: String? = nil, askAttachments: Bool = false, historyCount: Int? = nil, refreshMode: String? = nil, archiveMode: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-ui-testing", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         if accessibilityText {
@@ -19,6 +19,8 @@ final class ReachNewsUITests: XCTestCase {
         if let askPhase { app.launchEnvironment["UI_TEST_ASK_PHASE"] = askPhase }
         if askAttachments { app.launchEnvironment["UI_TEST_ASK_ATTACHMENTS"] = "1" }
         if let historyCount { app.launchEnvironment["UI_TEST_AGENT_HISTORY_COUNT"] = String(historyCount) }
+        if let refreshMode { app.launchEnvironment["UI_TEST_AGENT_REFRESH_MODE"] = refreshMode }
+        if let archiveMode { app.launchEnvironment["UI_TEST_AGENT_ARCHIVES"] = archiveMode }
         app.launch()
         XCTAssertTrue(element("feed-row-ui-fixture-brief", in: app).waitForExistence(timeout: 15))
         return app
@@ -606,6 +608,7 @@ final class ReachNewsUITests: XCTestCase {
         // a status text line (spec 7.4.3 fallback key is the dots' label).
         let dots = element("ask-reply-dots", in: app)
         XCTAssertTrue(dots.waitForExistence(timeout: 5))
+        assertStatusBubble(in: app)
         let user = element("ask-bubble-user", in: app)
         XCTAssertGreaterThanOrEqual(status.frame.minY, user.frame.maxY)
         XCTAssertFalse(element("ask-work-button", in: app).exists)
@@ -622,6 +625,7 @@ final class ReachNewsUITests: XCTestCase {
         // slot, below the latest user message — no status text line.
         let dots = element("ask-reply-dots", in: app)
         XCTAssertTrue(dots.waitForExistence(timeout: 10))
+        assertStatusBubble(in: app)
         XCTAssertGreaterThanOrEqual(dots.frame.minY, element("ask-bubble-user", in: app).frame.maxY)
         screenshot("chat-semantic-tool-same-slot")
     }
@@ -666,7 +670,7 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["主智能体消息"].waitForExistence(timeout: 20))
         screenshot("agent-v3-root-tab")
         if app.keyboards.count > 0 {
-            app.buttons["agent-settings-entry"].tap()
+            app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.3)).tap()
             let keyboardDismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: app.keyboards)
             XCTAssertEqual(XCTWaiter.wait(for: [keyboardDismissed], timeout: 10), .completed, "A background tap must release the tab bar from the keyboard")
         }
@@ -883,6 +887,216 @@ final class ReachNewsUITests: XCTestCase {
         XCTAssertTrue(row.exists)
         XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX + 1)
         XCTAssertGreaterThanOrEqual(row.frame.minX, app.frame.minX - 1)
+    }
+
+    func testIdentitySingleTapAcrossAvatarNameAndGapWithKeyboardAtRoot() throws {
+        try identitySingleTapJourney(fromBrief: false)
+    }
+
+    func testIdentitySingleTapAcrossAvatarNameAndGapWithKeyboardFromBrief() throws {
+        try identitySingleTapJourney(fromBrief: true)
+    }
+
+    private func identitySingleTapJourney(fromBrief: Bool) throws {
+        let app = launch()
+        if fromBrief {
+            element("feed-row-ui-fixture-brief", in: app).tap()
+            let field = app.searchFields["brief-ask-field"]
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+            field.tap(); field.typeText("导航入口验证\n")
+        } else { app.tabBars.buttons["可及"].tap() }
+        assertChatNavigation(in: app)
+        for keyboard in [false, true] {
+            for x in [0.26, 0.78, 0.56] {
+                if keyboard {
+                    app.searchFields["ask-composer-field"].tap()
+                    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+                } else if app.keyboards.count > 0 {
+                    app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.3)).tap()
+                }
+                let header = app.buttons["agent-settings-entry"]
+                XCTAssertEqual(app.buttons.matching(identifier: "agent-settings-entry").count, 1)
+                header.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap() // Exactly once; no retry.
+                XCTAssertTrue(app.buttons["agent-edit-prompt"].waitForExistence(timeout: 10), "One tap must navigate, including with a keyboard")
+                XCTAssertEqual(app.navigationBars.count, 1)
+                XCTAssertLessThanOrEqual(app.navigationBars.firstMatch.frame.height, 60, "Management is inline")
+                XCTAssertEqual(app.keyboards.count, 0)
+                app.navigationBars.buttons.element(boundBy: 0).tap()
+                assertChatNavigation(in: app)
+            }
+        }
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        assertChatNavigation(in: app)
+        app.buttons["agent-settings-entry"].tap()
+        XCTAssertTrue(app.buttons["agent-edit-prompt"].waitForExistence(timeout: 10))
+        app.buttons["agent-edit-prompt"].tap()
+        XCTAssertTrue(app.textViews["agent-personal-prompt"].waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(app.navigationBars.firstMatch.frame.height, 60, "Personal prompt must not inherit a large title")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        assertChatNavigation(in: app)
+        screenshot("agent-polish-single-tap-\(fromBrief ? "brief" : "root")")
+    }
+
+    func testAgentThemedSurfacesEditorialLight() throws { try themedAgentJourney(style: "editorial", appearance: "light") }
+    func testAgentThemedSurfacesEditorialDark() throws { try themedAgentJourney(style: "editorial", appearance: "dark") }
+    func testAgentThemedSurfacesPlainLight() throws { try themedAgentJourney(style: "plain", appearance: "light") }
+    func testAgentThemedSurfacesPlainDark() throws { try themedAgentJourney(style: "plain", appearance: "dark") }
+
+    private func themedAgentJourney(style: String, appearance: String) throws {
+        let tag = "agent-theme-\(style)-\(appearance)-azure"
+        let app = launch(appearance: appearance, style: style, archiveMode: "slow")
+        app.tabBars.buttons["可及"].tap()
+        assertChatNavigation(in: app)
+        let composer = app.searchFields["ask-composer-field"]
+        composer.tap(); composer.typeText("主题表面验证\n")
+        let assistant = element("ask-assistant-ui-assistant-1", in: app)
+        XCTAssertTrue(assistant.waitForExistence(timeout: 20))
+        screenshot(tag + "-chat")
+        assistant.press(forDuration: 1); app.buttons["选择文本"].tap()
+        XCTAssertTrue(app.textViews["ask-selectable-message"].waitForExistence(timeout: 10))
+        screenshot(tag + "-selection")
+        app.navigationBars.buttons["完成"].tap()
+        let artifact = app.buttons["ask-file-ui-artifact"]
+        if !artifact.isHittable { app.swipeUp() }
+        XCTAssertTrue(artifact.waitForExistence(timeout: 10)); artifact.tap()
+        XCTAssertTrue(element("ask-file-preview", in: app).waitForExistence(timeout: 10))
+        screenshot(tag + "-file")
+        app.navigationBars.buttons["完成"].tap()
+        app.buttons["agent-chat-menu"].tap(); app.buttons["查找聊天"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        screenshot(tag + "-search-empty")
+        search.tap(); search.typeText("主题表面验证")
+        XCTAssertTrue(app.buttons["ask-search-hit-ui-message-1"].waitForExistence(timeout: 15))
+        screenshot(tag + "-search-result")
+        search.typeText("无匹配")
+        XCTAssertFalse(app.buttons["ask-search-hit-ui-message-1"].exists)
+        screenshot(tag + "-search-no-results")
+        app.navigationBars.buttons["完成"].tap()
+        app.buttons["agent-settings-entry"].tap()
+        let save = app.buttons["agent-save-context"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("agent-archives-loading", in: app).waitForExistence(timeout: 5))
+        screenshot(tag + "-management-loading")
+        XCTAssertTrue(app.staticTexts["暂无存档"].waitForExistence(timeout: 10))
+        screenshot(tag + "-management-empty")
+        app.buttons["agent-edit-prompt"].tap()
+        let prompt = app.textViews["agent-personal-prompt"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 10))
+        screenshot(tag + "-prompt")
+        prompt.tap(); prompt.typeText("请保持简洁 🐙")
+        screenshot(tag + "-prompt-keyboard")
+        app.navigationBars.buttons["保存"].tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+        save.tap()
+        app.alerts.textFields.firstMatch.tap(); app.alerts.textFields.firstMatch.typeText("主题存档")
+        app.alerts.buttons["保存"].tap()
+        XCTAssertTrue(app.buttons["主题存档"].waitForExistence(timeout: 15))
+        screenshot(tag + "-management-archive")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        assertChatNavigation(in: app)
+    }
+
+    func testIdentitySurvivesRefreshWhileTouchIsDown() throws {
+        for mode in ["same", "change"] {
+            let app = launch(historyCount: 2, refreshMode: mode)
+            app.tabBars.buttons["可及"].tap()
+            assertChatNavigation(in: app)
+            let oldMessage = element("ask-assistant-ui-history-2", in: app)
+            XCTAssertTrue(oldMessage.waitForExistence(timeout: 10))
+            XCUIDevice.shared.press(.home)
+            app.activate()
+            XCTAssertTrue(oldMessage.exists, "The delayed refresh must not already have replaced the fixture before touch-down")
+            app.buttons["agent-settings-entry"].coordinate(withNormalizedOffset: CGVector(dx: 0.26, dy: 0.5)).press(forDuration: 3)
+            XCTAssertTrue(app.buttons["agent-edit-prompt"].waitForExistence(timeout: 10), "The owner-level button must survive a refresh between touch-down/up")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            assertChatNavigation(in: app)
+            if mode == "change" { XCTAssertFalse(oldMessage.exists, "Old private chat must retire even while the identity button survives") }
+            else { XCTAssertTrue(oldMessage.exists) }
+            screenshot("agent-polish-delayed-\(mode)-context-touch")
+            app.terminate()
+        }
+    }
+
+    func testClearRestoreAndArchiveReturnWithoutNavigationTitleLeak() throws {
+        let app = launch(historyCount: 2)
+        app.tabBars.buttons["可及"].tap()
+        assertChatNavigation(in: app)
+        app.buttons["agent-settings-entry"].tap()
+        let save = app.buttons["agent-save-context"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        save.tap(); app.alerts.textFields.firstMatch.tap(); app.alerts.textFields.firstMatch.typeText("导航存档")
+        app.alerts.buttons["保存"].tap()
+        XCTAssertTrue(app.buttons["导航存档"].waitForExistence(timeout: 15))
+        app.buttons["agent-clear-context"].tap(); app.alerts.buttons["直接清空"].tap()
+        assertChatNavigation(in: app)
+        app.buttons["agent-settings-entry"].tap()
+        XCTAssertTrue(app.buttons["导航存档"].waitForExistence(timeout: 15)); app.buttons["导航存档"].tap()
+        app.alerts.buttons["进入存档"].tap()
+        assertChatNavigation(in: app)
+        XCTAssertTrue(element("ask-assistant-ui-restored-3-2", in: app).waitForExistence(timeout: 10))
+        screenshot("agent-polish-restore-return-inline")
+        app.buttons["agent-settings-entry"].tap()
+        XCTAssertTrue(app.buttons["agent-clear-context"].waitForExistence(timeout: 10))
+        app.buttons["agent-clear-context"].tap(); app.alerts.buttons["存档并清空"].tap()
+        assertChatNavigation(in: app)
+        screenshot("agent-polish-archive-return-inline")
+        app.tabBars.buttons["日报"].tap(); app.tabBars.buttons["可及"].tap()
+        assertChatNavigation(in: app)
+    }
+
+    func testAgentTypingBubbleAcrossThemesAndAccessibilitySize() throws {
+        for style in ["editorial", "plain"] {
+            for appearance in ["light", "dark"] {
+                let app = launch(appearance: appearance, accessibilityText: style == "plain" && appearance == "dark", style: style, askPhase: "tool")
+                app.tabBars.buttons["可及"].tap()
+                let composer = app.searchFields["ask-composer-field"]
+                XCTAssertTrue(composer.waitForExistence(timeout: 20)); composer.tap(); composer.typeText("主题气泡\n")
+                XCTAssertTrue(element("ask-reply-dots", in: app).waitForExistence(timeout: 15))
+                assertStatusBubble(in: app)
+                XCTAssertFalse(element("ask-work-button", in: app).exists)
+                screenshot("agent-theme-\(style)-\(appearance)-typing-bubble")
+                app.terminate()
+            }
+        }
+    }
+
+    func testManagementErrorSurfaceAcrossThemes() throws {
+        for style in ["editorial", "plain"] {
+            for appearance in ["light", "dark"] {
+                let app = launch(appearance: appearance, style: style, archiveMode: "error")
+                app.tabBars.buttons["可及"].tap()
+                XCTAssertTrue(app.buttons["agent-settings-entry"].waitForExistence(timeout: 20)); app.buttons["agent-settings-entry"].tap()
+                XCTAssertTrue(element("agent-management-error", in: app).waitForExistence(timeout: 15))
+                XCTAssertFalse(app.staticTexts["暂无存档"].exists, "A read failure must not look like an empty archive list")
+                screenshot("agent-theme-\(style)-\(appearance)-management-error")
+                app.terminate()
+            }
+        }
+    }
+
+    private func assertChatNavigation(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element("ask-view", in: app).waitForExistence(timeout: 20), file: file, line: line)
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: app.navigationBars)
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 10), .completed, "Chat must have no system title or reserved navigation bar", file: file, line: line)
+        XCTAssertTrue(app.buttons["agent-settings-entry"].isHittable, file: file, line: line)
+    }
+
+    private func assertStatusBubble(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let bubble = element("ask-status-bubble", in: app)
+        let dots = element("ask-reply-dots", in: app)
+        XCTAssertTrue(bubble.waitForExistence(timeout: 5), file: file, line: line)
+        XCTAssertTrue(bubble.frame.contains(dots.frame), "Dots must actually be inside assistant chrome", file: file, line: line)
+        XCTAssertGreaterThan(bubble.frame.width, dots.frame.width + 20, file: file, line: line)
+        XCTAssertGreaterThan(bubble.frame.height, dots.frame.height + 20, file: file, line: line)
+        XCTAssertLessThan(bubble.frame.width, app.frame.width / 2, "Not a full-width status strip", file: file, line: line)
+        XCTAssertLessThanOrEqual(bubble.frame.maxX, app.frame.maxX - 48, file: file, line: line)
     }
 
     private func assertFeedLayout(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {

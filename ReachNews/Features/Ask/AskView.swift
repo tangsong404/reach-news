@@ -1,13 +1,8 @@
 import SwiftUI
 
-/// The Ask page, rendered from the timeline model: one turn at a time, with
-/// the status line and reply actions attached to the turn they belong to.
-///
-/// The navigation bar is the system one — real system back button, empty
-/// title so no "Ask" text appears — and the floating vertical header
-/// (octopus avatar above, the name "可及" in a pill below — user decision
-/// Q2) sits below it. Content scrolls underneath the header and fades out
-/// at the top edge.
+/// Server identities drive the timeline. Chat has no system navigation bar:
+/// the horizontal identity and chat-tools controls float above scroll content.
+/// Management uses the enclosing native navigation stack.
 struct AskView: View {
     var brief: Brief? = nil
     @State var store: AskConversationStore
@@ -17,7 +12,7 @@ struct AskView: View {
     var isRootAgent = false
     var onInitialQuestionHandled: () -> Void = {}
     var agentStore: AskAgentStore? = nil
-    var onManage: () -> Void = {}
+    var floatingHeaderHeight: CGFloat = 60
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -28,7 +23,6 @@ struct AskView: View {
     @State private var visibleMessageCount = 80
     @State private var activated = false
     @State private var visible = false
-    @State private var floatingHeaderHeight: CGFloat = 60
     @State private var composerHeight: CGFloat = 70
     @State private var quote: AskMessageQuote?
     @State private var selection: AskMessageSelection?
@@ -63,14 +57,6 @@ struct AskView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
             }
         }
-        .overlay(alignment: .top) {
-            if !store.inaccessible {
-                topBar
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        floatingHeaderHeight = height
-                    }
-            }
-        }
         .overlay(alignment: .topTrailing) {
             if !store.inaccessible {
                 Menu {
@@ -87,7 +73,6 @@ struct AskView: View {
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
-        .dismissKeyboardOnBackgroundTap()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
@@ -159,8 +144,8 @@ struct AskView: View {
         items.removeAll { if case .replyActions = $0 { return true }; return false }
         if let state = agentState {
             items.removeAll { if case .status = $0 { return true }; return false }
-            if ["queued", "running", "tool_running", "cancelling"].contains(state.phase) {
-                items.append(.status(AskLiveStatus(executionID: state.activeExecutionId ?? "agent-status", key: state.phase == "queued" ? "ask.private.queued" : "ask.chat.working", isTerminal: false)))
+            if let status = AskLiveStatus.active(agentState: state) {
+                items.append(.status(status))
             } else if state.phase == "error" {
                 items.append(.note(id: "agent-error", key: state.lastError == "interrupted" ? "ask.private.interrupted" : "ask.private.status.failed"))
             }
@@ -182,19 +167,6 @@ struct AskView: View {
             + store.proposals.map { $0.id + $0.status + ($0.actionStatus ?? "") }.joined(separator: "|")
             + store.artifacts.map { $0.id }.joined(separator: "|")
             + store.pending.map { $0.id }.joined(separator: "|")
-    }
-
-    private var topBar: some View {
-        Button(action: onManage) { AskHeader() }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L10n.string("ask.agent.name", locale: locale) + ", " + L10n.string("agent.manage", locale: locale))
-            .accessibilityAddTraits(.isButton)
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
-            .padding(.bottom, 4)
-            .fixedSize(horizontal: true, vertical: true)
-            .accessibilityIdentifier("agent-settings-entry")
     }
 
     private var conversation: some View {

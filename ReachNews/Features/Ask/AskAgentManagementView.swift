@@ -4,6 +4,7 @@ import UIKit
 struct AskAgentManagementView: View {
     @Bindable var store: AskAgentStore
     var onReturnToChat: () -> Void
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @State private var ownerID = UUID()
@@ -49,11 +50,14 @@ struct AskAgentManagementView: View {
                     .disabled(!store.canManage)
                     .accessibilityIdentifier("agent-clear-context")
             }
+            .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
             if let key = errorKey ?? store.errorKey, key != "service.unsupported", showingReadResult, !store.loading {
                 Text(L10n.string(key, locale: locale)).foregroundStyle(Palette.failedForeground)
+                    .accessibilityIdentifier("agent-management-error")
+                    .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
             }
             Section(L10n.string("agent.snapshots", locale: locale)) {
-                if !loaded { ProgressView() }
+                if !loaded { ProgressView().accessibilityIdentifier("agent-archives-loading") }
                 else if store.archives.isEmpty && errorKey == nil && store.errorKey == nil { Text(L10n.string("agent.noSnapshots", locale: locale)).foregroundStyle(Palette.inkSecondary) }
                 ForEach(store.archives) { item in
                     HStack(spacing: 8) {
@@ -86,7 +90,11 @@ struct AskAgentManagementView: View {
                     Button(L10n.string("ask.loadEarlier", locale: locale)) { Task { await store.loadArchives(); if store.errorKey == "service.unsupported" { unsupported = true } } }
                 }
             }
+            .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+        .tint(env.appearance.accent)
         .navigationTitle(L10n.string("agent.manage", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

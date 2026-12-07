@@ -21,13 +21,15 @@ struct AskAgentHomeView: View {
     @State private var showingActivationResult = false
     @State private var ownerID = UUID()
     @State private var visible = false
+    @State private var floatingHeaderHeight: CGFloat = 60
+    @State private var identityFrame: CGRect = .zero
 
     var body: some View {
         ZStack {
             if let chat = agentStore.chat, chat.conversation != nil, agentStore.available && !agentStore.restricted {
                 AskView(brief: sourceBrief, store: chat, initialQuestion: initialHandled ? nil : initialQuestion, initialRequestID: initialRequestID,
                         agentState: agentStore.state, isRootAgent: isRoot, onInitialQuestionHandled: { initialHandled = true },
-                        agentStore: agentStore, onManage: { managementDestination = .management })
+                        agentStore: agentStore, floatingHeaderHeight: floatingHeaderHeight)
                     .id(chat.conversation?.id ?? agentStore.agent?.activeConversationId)
             } else {
                 VStack(spacing: 16) {
@@ -46,7 +48,23 @@ struct AskAgentHomeView: View {
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // The identity is an owner-level control, not part of a context's .id.
+        // A legitimate refresh can retire old chat content while a tap is down.
+        .overlay(alignment: .top) {
+            if agentStore.available && !agentStore.restricted {
+                AskIdentityButton {
+                    guard agentStore.available, !agentStore.restricted else { return }
+                    managementDestination = .management
+                }
+                .background(KeyboardDismissExclusionFrame(frame: $identityFrame))
+                .padding(.horizontal, 12).padding(.vertical, 4)
+                .fixedSize(horizontal: true, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { floatingHeaderHeight = $0 }
+            }
+        }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+        .dismissKeyboardOnBackgroundTap(excluding: [identityFrame])
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -100,6 +118,8 @@ struct AskAgentHomeView: View {
 
 struct AskPersonalPromptView: View {
     @Bindable var store: AskAgentStore
+    @Environment(AppEnvironment.self) private var env
+    @AppTypography private var typography
     @Environment(\.appLocale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var prompt = ""
@@ -108,7 +128,13 @@ struct AskPersonalPromptView: View {
     @State private var errorKey: String?
     var body: some View {
         Form {
-            TextEditor(text: $prompt).frame(minHeight: 200).accessibilityIdentifier("agent-personal-prompt")
+            Group {
+            TextEditor(text: $prompt)
+                .font(typography.body(16))
+                .foregroundStyle(Palette.ink)
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 200)
+                .accessibilityIdentifier("agent-personal-prompt")
             if let errorKey, errorKey != "service.unsupported" {
                 Text(L10n.string(errorKey, locale: locale)).foregroundStyle(Palette.failedForeground)
                 if errorKey == "agent.promptConflict" {
@@ -117,8 +143,14 @@ struct AskPersonalPromptView: View {
                     }
                 }
             }
+            }
+            .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+        .tint(env.appearance.accent)
         .navigationTitle(L10n.string("agent.editPrompt", locale: locale))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .alert(L10n.string("service.unsupported", locale: locale), isPresented: Binding(get: { errorKey == "service.unsupported" }, set: { if !$0 { errorKey = nil } })) {
             Button(L10n.string("common.done", locale: locale), role: .cancel) {}

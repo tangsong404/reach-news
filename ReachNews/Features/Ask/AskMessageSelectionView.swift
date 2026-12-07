@@ -9,13 +9,17 @@ struct AskMessageSelection: Identifiable {
 struct AskMessageSelectionView: View {
     let selection: AskMessageSelection
     var onReply: (AskMessageQuote) -> Void
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var selectedText = ""
 
     var body: some View {
         NavigationStack {
-            SelectableMessageText(text: selection.quote.text, selectedText: $selectedText)
+            SelectableMessageText(text: selection.quote.text, selectedText: $selectedText,
+                                  ink: UIColor(Palette.ink), accent: UIColor(env.appearance.accent))
+                .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+                .tint(env.appearance.accent)
                 .navigationTitle(L10n.string("ask.action.selectText", locale: locale))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -36,9 +40,11 @@ struct AskMessageSelectionView: View {
     }
 }
 
-private struct SelectableMessageText: UIViewRepresentable {
+struct SelectableMessageText: UIViewRepresentable {
     let text: String
     @Binding var selectedText: String
+    var ink: UIColor
+    var accent: UIColor
     func makeCoordinator() -> Coordinator { Coordinator(selectedText: $selectedText) }
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -46,8 +52,7 @@ private struct SelectableMessageText: UIViewRepresentable {
         view.isSelectable = true
         view.adjustsFontForContentSizeCategory = true
         view.font = .preferredFont(forTextStyle: .body)
-        view.backgroundColor = .systemBackground
-        view.textColor = .label
+        Self.apply(to: view, text: text, ink: ink, accent: accent)
         view.textContainerInset = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         view.accessibilityIdentifier = "ask-selectable-message"
         view.delegate = context.coordinator
@@ -55,7 +60,14 @@ private struct SelectableMessageText: UIViewRepresentable {
     }
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.selectedText = $selectedText
+        Self.apply(to: view, text: text, ink: ink, accent: accent)
+    }
+    /// Reapplying an appearance must not replace unchanged text or its selection.
+    static func apply(to view: UITextView, text: String, ink: UIColor, accent: UIColor) {
         if view.text != text { view.text = text }
+        view.backgroundColor = .clear
+        view.textColor = ink
+        view.tintColor = accent
     }
     final class Coordinator: NSObject, UITextViewDelegate {
         var selectedText: Binding<String>

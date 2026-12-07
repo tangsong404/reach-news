@@ -71,6 +71,12 @@ final class AskLiveStatusTests: XCTestCase {
         XCTAssertTrue(status?.isTerminal ?? false)
     }
 
+    func testCancelledKeepsReadableTerminalStatusInsteadOfTyping() {
+        let status = AskLiveStatus.resolve(execution: execution(status: "cancelled"), activities: [])
+        XCTAssertEqual(status?.key, "ask.private.status.cancelled")
+        XCTAssertEqual(status?.isTerminal, true)
+    }
+
     func testInterruptedUsesItsOwnCopy() {
         let status = AskLiveStatus.resolve(execution: execution(status: "failed", error: "interrupted"), activities: [])
         XCTAssertEqual(status?.key, "ask.private.interrupted")
