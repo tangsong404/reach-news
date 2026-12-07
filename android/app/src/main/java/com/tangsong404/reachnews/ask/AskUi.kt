@@ -65,25 +65,49 @@ import kotlinx.serialization.json.*
 }
 
 @Composable private fun LoginScreen(sessions: AskSessions, onLogin: (AskSession) -> Unit) {
-    var url by rememberSaveable { mutableStateOf("https://reachapi.niuma.art") }
     var name by rememberSaveable { mutableStateOf("") }
     // Password is intentionally never saveable, persisted or logged.
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Reach News", style = MaterialTheme.typography.headlineLarge)
-        Spacer(Modifier.height(24.dp))
-        OutlinedTextField(url, { url = it }, label = { Text("服务地址") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(name, { name = it }, label = { Text("账号") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("密码") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-        error?.let { Text(errorLabel(it), color = MaterialTheme.colorScheme.error) }
-        Button(enabled = !busy && name.isNotBlank() && password.isNotEmpty(), onClick = {
-            busy = true; error = null
-            scope.launch { try { val result = sessions.login(url, name, password); password = ""; onLogin(result) } catch (e: Exception) { error = e.message } finally { busy = false } }
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "登录中" else "登录") }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Surface(Modifier.size(56.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary) {
+                    Box(contentAlignment = Alignment.Center) { Text("R", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineMedium) }
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("Reach News", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+            }
+            LoginField(label = "账号") {
+                OutlinedTextField(name, { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("login-username"), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+            }
+            LoginField(label = "密码") {
+                OutlinedTextField(password, { password = it }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().testTag("login-password"), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (!busy && name.isNotBlank() && password.isNotEmpty()) submitLogin(sessions, name, password, scope, { busy = it }, { error = it }, onLogin) }))
+            }
+            error?.let { Text(errorLabel(it), Modifier.testTag("connection-error"), color = MaterialTheme.colorScheme.error) }
+            Button(enabled = !busy && name.isNotBlank() && password.isNotEmpty(), onClick = { submitLogin(sessions, name, password, scope, { busy = it }, { error = it }, onLogin) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("connection-submit")) {
+                Text(if (busy) "登录中" else "登录")
+            }
+        }
     }
+}
+
+@Composable private fun LoginField(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        content()
+    }
+}
+
+private fun submitLogin(sessions: AskSessions, name: String, password: String, scope: kotlinx.coroutines.CoroutineScope, setBusy: (Boolean) -> Unit, setError: (String?) -> Unit, onLogin: (AskSession) -> Unit) {
+    setBusy(true); setError(null)
+    scope.launch { try { val result = sessions.login("https://reachapi.niuma.art", name, password); onLogin(result) } catch (e: Exception) { setError(e.message) } finally { setBusy(false) } }
 }
 
 @Composable private fun ReachTabs(store: AskStore, user: String, dark: Boolean, editorial: Boolean, colorful: Boolean,
