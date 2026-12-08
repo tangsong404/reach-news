@@ -1,267 +1,385 @@
 import SwiftUI
 
-// MARK: - 追问
-//
-// 近单色工具风，与日报的编辑风严格分开（ADR 0001）。
-// 服务端回答是确定性拼接：不流式、不逐字、不显示「正在思考」。
-
+/// Server identities drive the timeline. Chat has no system navigation bar:
+/// the horizontal identity and chat-tools controls float above scroll content.
+/// Management uses the enclosing native navigation stack.
 struct AskView: View {
-    let brief: Brief
-    @State var store: AskStore
+    var brief: Brief? = nil
+    @State var store: AskConversationStore
+    var initialQuestion: String?
+    var initialRequestID: String? = nil
+    var agentState: AskAgentState? = nil
+    var isRootAgent = false
+    var onInitialQuestionHandled: () -> Void = {}
+    var agentStore: AskAgentStore? = nil
+    var floatingHeaderHeight: CGFloat = 60
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
-    @FocusState private var isComposerFocused: Bool
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var browser: InAppBrowserDestination?
+    @State private var atBottom = true
+    @State private var hasNewMessages = false
+    @State private var visibleMessageCount = 80
+    @State private var activated = false
+    @State private var visible = false
+    @State private var composerHeight: CGFloat = 70
+    @State private var quote: AskMessageQuote?
+    @State private var selection: AskMessageSelection?
+    @State private var focusRequest: UUID?
+    @State private var finding = false
+    @State private var jumpTarget: String?
+    @State private var jumping = false
+    @State private var exportFile: AskMarkdownFile?
+    @State private var exporting = false
+    @State private var toolsError: String?
+    @State private var readTask: Task<Void, Never>?
+    @State private var sourceRemoved = false
+    @State private var discardingPending: AskPendingMessage?
+    @AppTypography private var typography
 
     var body: some View {
         VStack(spacing: 0) {
-            conversation
-            composer
-        }
-        .background(Palette.askBackground)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: Space.s) {
-                    NavTitle(text: L10n.string("ask.nav.title", locale: locale))
-                    Spacer(minLength: 0)
-                }
+            if store.inaccessible {
+                MessageStateView(title: L10n.string(store.noticeKey ?? "ask.private.inaccessible", locale: locale),
+                                 message: nil, kind: .empty)
+                Button(L10n.string("common.retry", locale: locale)) { Task { await store.refreshSafeReceipts() } }
+            } else {
+                conversation
             }
         }
-        .toolbarBackground(Palette.askBackground, for: .navigationBar)
-        .task {
-            await store.loadHistoryIfNeeded()
+        .overlay(alignment: .bottom) {
+            if !store.inaccessible {
+                AskComposerBar(store: store, contextRef: brief.map { AskContextRef(id: $0.id, kind: .brief, title: $0.title) },
+                               onContextRemoved: { sourceRemoved = true }, sourceBriefID: sourceRemoved ? nil : brief?.id,
+                               quote: $quote, focusRequest: focusRequest)
+                    .frame(maxWidth: 720)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
+            }
         }
-        .toolbar(.hidden, for: .tabBar)
+        .overlay(alignment: .topTrailing) {
+            if !store.inaccessible {
+                Menu {
+                    Button { finding = true } label: { Label(L10n.string("ask.search.title", locale: locale), systemImage: "magnifyingglass") }
+                    Button { exportCurrent() } label: { Label(L10n.string("ask.export.chat", locale: locale), systemImage: "square.and.arrow.up") }
+                        .disabled(exporting)
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
+                        .glassEffect(.regular, in: Circle())
+                }
+                .padding(.trailing, 16).padding(.top, 4)
+                .accessibilityLabel(L10n.string("ask.tools.title", locale: locale))
+                .accessibilityIdentifier("agent-chat-menu")
+            }
+        }
+        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(isRootAgent ? .visible : .hidden, for: .tabBar)
+        .toolbarBackground(.hidden, for: .tabBar)
+        .task {
+            guard !activated else { return }
+            activated = true
+            await store.activate(initialQuestion: initialQuestion, requestID: initialRequestID, sourceBriefID: sourceRemoved ? nil : brief?.id)
+            if initialQuestion != nil { onInitialQuestionHandled() }
+        }
+        .onAppear { visible = true }
+        .onDisappear { visible = false; store.suspendObservation(); store.closeFile(); activated = false; readTask?.cancel() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && visible { Task { await store.activate() } }
+            else if phase != .active { store.suspendObservation(); if exportFile == nil { readTask?.cancel() } }
+        }
+        .onChange(of: env.session.session?.token) { _, _ in store.validateIdentity(); clearTransientContent() }
+        .onChange(of: env.session.resolvedBaseURL) { _, _ in store.validateIdentity(); clearTransientContent() }
+        .onChange(of: store.inaccessible) { _, revoked in
+            if revoked { clearTransientContent() }
+        }
+        .sheet(isPresented: Binding(get: { store.fileText != nil }, set: { if !$0 { store.closeFile() } })) {
+            AskFilePreview(store: store)
+        }
+        .sheet(item: $selection, onDismiss: { if quote != nil { focusRequest = UUID() } }) { item in
+            AskMessageSelectionView(selection: item) { reference in
+                guard reference.conversationID == store.conversation?.id else { return }
+                quote = reference
+            }
+        }
+        .sheet(isPresented: $finding) {
+            if let agentStore { AskConversationSearchView(store: agentStore) { id, context in locate(id, context: context) } }
+        }
+        .sheet(item: $exportFile, onDismiss: { exportFile?.remove(); exportFile = nil }) { item in
+            AskMarkdownShareView(file: item) { item.remove(); if exportFile?.id == item.id { exportFile = nil } }
+        }
+        .alert(L10n.string(toolsError ?? "service.unsupported", locale: locale), isPresented: Binding(get: { toolsError != nil }, set: { if !$0 { toolsError = nil } })) {
+            Button(L10n.string("common.done", locale: locale), role: .cancel) {}
+        }
+        .fullScreenCover(item: $browser) { InAppBrowser(url: $0.url).ignoresSafeArea() }
+        .alert(L10n.string("agent.discardPending", locale: locale), isPresented: Binding(get: { discardingPending != nil }, set: { if !$0 { discardingPending = nil } }), presenting: discardingPending) { item in
+            Button(L10n.string("common.cancel", locale: locale), role: .cancel) {}
+            Button(L10n.string("agent.discardPending", locale: locale), role: .destructive) { store.discardLocalPending(item) }
+        } message: { _ in Text(L10n.string("agent.discardPending.confirm", locale: locale)) }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-view")
     }
 
-    // MARK: 会话
+    private var timelineItems: [AskTimelineItem] {
+        var items = AskTimelineBuilder.build(
+            AskTimelineInput(
+                messages: store.messages,
+                executions: store.executions,
+                activities: store.activities,
+                proposals: store.proposals,
+                artifacts: store.artifacts,
+                pending: store.pending,
+                transientRunningProposals: store.transientRunningProposals,
+                decidingIDs: store.decidingIDs,
+                supportsApprovalV2: store.supportsApprovalV2,
+                briefChannelID: brief?.channelID,
+                visibleMessageCount: visibleMessageCount,
+                approveLabel: L10n.string("ask.v2.allow", locale: locale),
+                rejectLabel: L10n.string("ask.private.reject", locale: locale)
+            ),
+            canDecide: { proposal, date in store.canDecide(proposal, at: date) }
+        )
+        items.removeAll { if case .replyActions = $0 { return true }; return false }
+        if let state = agentState {
+            items.removeAll { if case .status = $0 { return true }; return false }
+            if let status = AskLiveStatus.active(agentState: state) {
+                items.append(.status(status))
+            } else if state.phase == "error" {
+                items.append(.note(id: "agent-error", key: state.lastError == "interrupted" ? "ask.private.interrupted" : "ask.private.status.failed"))
+            }
+            for artifact in store.artifacts where artifact.executionId == nil { items.append(.artifact(artifact)) }
+        }
+        return items
+    }
+
+    /// Pure: whether the visible rect counts as "at the bottom" for the 80pt
+    /// scroll threshold.
+    static func isNearBottom(visibleMaxY: CGFloat, contentHeight: CGFloat) -> Bool {
+        visibleMaxY >= contentHeight - 80
+    }
+
+    private var timelineSignature: String {
+        store.messages.map { $0.id }.joined(separator: "|")
+            + store.executions.map { $0.id + $0.status + ($0.cancelRequestedAt ?? "") }.joined(separator: "|")
+            + store.activities.map { $0.id + $0.status }.joined(separator: "|")
+            + store.proposals.map { $0.id + $0.status + ($0.actionStatus ?? "") }.joined(separator: "|")
+            + store.artifacts.map { $0.id }.joined(separator: "|")
+            + store.pending.map { $0.id }.joined(separator: "|")
+    }
 
     private var conversation: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if store.isLoadingHistory {
-                        LoadingLine(text: L10n.string("common.loading", locale: locale))
-                    } else if let error = store.error, store.turns.isEmpty {
-                        MessageStateView(
-                            title: L10n.string(error.messageKey, locale: locale),
-                            message: error.isOffline ? L10n.string("error.offline.detail", locale: locale) : nil,
-                            kind: .error(error),
-                            actionTitle: L10n.string("common.retry", locale: locale),
-                            action: { Task { await store.loadHistory() } }
-                        )
-                    } else if store.isEmpty {
-                        MessageStateView(
-                            title: L10n.string("ask.empty.title", locale: locale),
-                            message: L10n.string("ask.empty.message", locale: locale),
-                            kind: .empty
-                        )
-                    } else {
-                        if store.hasMore {
-                            Button(L10n.string("ask.loadEarlier", locale: locale)) {
-                                Task { await store.loadMore() }
+            ZStack {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        if let error = store.errorKey {
+                            InlineNotice(text: L10n.string(error, locale: locale), kind: .error)
+                            Button(L10n.string("common.retry", locale: locale)) { Task { await store.activate() } }
+                        }
+                        if timelineItems.isEmpty && store.errorKey == nil {
+                            if store.hasCompletedInitialRefresh {
+                                AskEmptyState(isGeneralAgent: store.isAgentContext && (brief == nil || sourceRemoved)) { text in
+                                    // A non-empty draft is never overwritten:
+                                    // the suggestion is appended to it and
+                                    // left for the user to send.
+                                    if store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        store.draft = text
+                                        Task { await store.send(sourceBriefID: sourceRemoved ? nil : brief?.id) }
+                                    } else {
+                                        store.draft += "\n" + text
+                                    }
+                                }
+                            } else {
+                                AskLoadingSkeleton()
                             }
-                            .font(TypeFace.label(11.5))
-                            .foregroundStyle(Palette.inkSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Space.s)
                         }
-
-                        ForEach(Array(store.turns.enumerated()), id: \.element.id) { index, turn in
-                            if showsDateDivider(at: index) {
-                                Text(DisplayTime.monthDayTime(turn.createdAt, locale: locale))
-                                    .font(TypeFace.condensed(10.5, weight: .medium))
-                                    .foregroundStyle(Palette.inkTertiary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, Space.m)
-                            }
-
-                            AskBubble(turn: turn, isLast: index == store.turns.count - 1)
-                                .id(turn.id)
+                        ForEach(timelineItems) { item in
+                            timelineRow(for: item, proxy: proxy)
                         }
-
-                        // 引用素材卡：服务端不返回引用关系，按稿子留位并标开发中。
-                        if store.turns.last?.role == .assistant {
-                            // 读者端不再展示分组，原来的「看这期分组」动作已移除。
-                            citedMaterialsCard
-                                .padding(.top, Space.xs)
-                                .padding(.bottom, Space.m)
-                        }
+                        Color.clear.frame(height: 1).id("ask-bottom")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, floatingHeaderHeight + 8)
+                    .padding(.bottom, composerHeight + 12)
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: timelineSignature)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollEdgeEffectHidden(true, for: .bottom)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    Self.isNearBottom(visibleMaxY: geometry.visibleRect.maxY, contentHeight: geometry.contentSize.height)
+                } action: { _, nearBottom in
+                    atBottom = nearBottom
+                    if nearBottom { hasNewMessages = false }
+                }
+                .onChange(of: store.pending.count) { oldCount, newCount in
+                    // An own send always scrolls to the bottom, even when the
+                    // user had scrolled up: a new pending item only appears
+                    // from an own send.
+                    if newCount > oldCount {
+                        if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
+                        else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, Space.l)
-            }
-            .onChange(of: store.turns.count) { _, _ in
-                if let last = store.turns.last {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        proxy.scrollTo(last.id, anchor: .bottom)
+                .onChange(of: timelineSignature) { old, _ in
+                    if !jumping && (old.isEmpty || atBottom) {
+                        if reduceMotion { proxy.scrollTo("ask-bottom", anchor: .bottom) }
+                        else { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("ask-bottom", anchor: .bottom) } }
+                    } else { hasNewMessages = true }
+                }
+
+                Color.clear.frame(width: 0, height: 0)
+                    .onChange(of: jumpTarget) { _, target in
+                        guard let target else { return }
+                        Task { @MainActor in
+                            await Task.yield()
+                            proxy.scrollTo(target, anchor: .center)
+                            jumping = false; jumpTarget = nil; atBottom = false
+                        }
                     }
+
+                if hasNewMessages {
+                    Button {
+                        proxy.scrollTo("ask-bottom", anchor: .bottom); hasNewMessages = false
+                    } label: {
+                        Image(systemName: "arrow.down")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 44, height: 44)
+                            .background(Theme.surface(for: env.appearance.style, mode: env.appearance.mode), in: Circle())
+                            .overlay(Circle().stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5))
+                            .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.string("ask.scroll.toBottom", locale: locale))
+                    .accessibilityIdentifier("ask-scroll-bottom")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 16)
+                    .padding(.bottom, composerHeight + 12)
                 }
             }
         }
     }
 
-    private func showsDateDivider(at index: Int) -> Bool {
-        guard index > 0 else { return true }
-        return !Calendar.shanghai.isDate(
-            store.turns[index].createdAt,
-            inSameDayAs: store.turns[index - 1].createdAt
-        )
-    }
-
-    /// 「引用的素材 · N 条」内嵌卡。
-    /// 服务端从本期 sections 汇总 `citedItemIds`，这里如实呈现，不伪造归属。
-    private var citedMaterialsCard: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.xs) {
-                Text(L10n.string("ask.cited.heading", locale: locale))
-                    .font(TypeFace.label(11))
-                    .foregroundStyle(Palette.inkTertiary)
-                Spacer(minLength: 0)
-                Text(L10n.format("ask.cited.count", locale: locale, store.lastCitedItemIDs.count))
-                    .font(TypeFace.condensed(10.5, weight: .medium))
-                    .foregroundStyle(Palette.inkTertiary)
-            }
-
-            if store.lastCitedItemIDs.isEmpty {
-                Text(L10n.string("ask.cited.empty", locale: locale))
-                    .font(TypeFace.body(11.5))
-                    .foregroundStyle(Palette.inkTertiary)
-            } else {
-                ForEach(Array(store.lastCitedItemIDs.enumerated()), id: \.offset) { index, itemID in
-                    HStack(alignment: .top, spacing: Space.s) {
-                        Text(Self.indexLabel(index))
-                            .font(TypeFace.condensed(10, weight: .bold))
-                            .foregroundStyle(Palette.inkTertiary)
-                            .frame(width: 11, alignment: .leading)
-                            .padding(.top, 2)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(store.materialTitle(for: itemID))
-                                .font(TypeFace.body(12.5))
-                                .foregroundStyle(Palette.ink)
-                                .lineLimit(1)
-                            if let host = store.materialHost(for: itemID) {
-                                Text(host)
-                                    .font(TypeFace.condensed(10, weight: .medium))
-                                    .foregroundStyle(Palette.inkTertiary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-            }
-
-            if store.lastAnswerWasDeterministic {
-                Text(L10n.string("ask.cited.deterministic", locale: locale))
-                    .font(TypeFace.body(10.5))
-                    .foregroundStyle(Palette.inkTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
-            }
-        }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .accessibilityIdentifier("ask-cited-card")
-    }
-
-    /// A、B、C… 序号，与稿子一致。
-    private static func indexLabel(_ index: Int) -> String {
-        guard let scalar = UnicodeScalar(65 + index % 26) else { return "A" }
-        return String(Character(scalar))
-    }
-
-    // MARK: 输入栏
-
-    private var composer: some View {
-        VStack(spacing: Space.s) {
-            if let failureKey = store.sendFailureMessage {
-                InlineNotice(
-                    text: L10n.string(failureKey, locale: locale),
-                    kind: .error
-                )
-                .padding(.horizontal, Space.m)
-            }
-
-            HStack(spacing: Space.s) {
-                Button {
-                    // 稿子里的「+」：暂未定义动作，保持位置。
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(width: 36, height: 36)
-                        .background(Palette.askSurface, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(String(localized: "ask.composer.add")))
-                .accessibilityIdentifier("ask-composer-add")
-
-                @Bindable var store = store
-                TextField(String(localized: "ask.composer.placeholder"), text: $store.draft, axis: .vertical)
-                    .font(TypeFace.body(13))
-                    .lineLimit(1...4)
-                    .focused($isComposerFocused)
-                    .padding(.horizontal, Space.l)
-                    .padding(.vertical, 10)
-                    .background(Palette.askSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .accessibilityIdentifier("ask-composer-field")
-
-                Button {
-                    Task { await store.send() }
-                } label: {
-                    Image(systemName: store.isSending ? "ellipsis" : "arrow.up")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(store.canSend ? Palette.canvas : Palette.inkTertiary)
-                        .frame(width: 36, height: 36)
-                        .background(store.canSend ? Palette.ink : Palette.askSurface, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!store.canSend)
-                .accessibilityLabel(Text(String(localized: "ask.composer.send")))
-                .accessibilityIdentifier("ask-composer-send")
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, Space.m)
-            .padding(.bottom, Space.xxs)
-        }
-        .background(Palette.askBackground)
-    }
-}
-
-// MARK: - 气泡
-
-struct AskBubble: View {
-    let turn: AskTurn
-    var isLast: Bool
-
-    var body: some View {
-        HStack {
-            if turn.role == .user { Spacer(minLength: 40) }
-
-            Text(turn.message)
-                .font(TypeFace.body(13.5))
-                .foregroundStyle(turn.role == .user ? Palette.askUserText : Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Space.l)
-                .padding(.vertical, 13)
-                .background(
-                    turn.role == .user ? Palette.askUser : Palette.askBubble,
-                    in: UnevenRoundedRectangle(
-                        topLeadingRadius: 19,
-                        bottomLeadingRadius: turn.role == .user ? 19 : 6,
-                        bottomTrailingRadius: turn.role == .user ? 6 : 19,
-                        topTrailingRadius: 19,
-                        style: .continuous
+    @ViewBuilder
+    private func timelineRow(for item: AskTimelineItem, proxy: ScrollViewProxy) -> some View {
+        switch item {
+        case .user(let message):
+            AskUserBubble(text: message.text, messageID: message.id,
+                          onSelectText: { chooseText(message) }, onReply: { reply(to: message) })
+                .id(message.id)
+        case .assistant(let message):
+            AskAssistantDocument(message: message, usesMessageIdentity: store.isAgentContext,
+                                 onSelectText: { chooseText(message) }, onReply: { reply(to: message) }) { url in browser = InAppBrowserDestination(validating: url) }
+                .id(message.id)
+        case .replyActions:
+            EmptyView()
+        case .question(let model):
+            AskQuestionCard(model: model, store: store, briefChannelID: brief?.channelID ?? "")
+        case .artifact(let artifact):
+            Button { Task { await store.preview(artifact) } } label: {
+                Label(artifact.name, systemImage: "doc.text")
+                    .font(typography.body(15)).padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
                     )
-                )
-                .accessibilityIdentifier("ask-bubble-\(turn.role.rawValue)")
-
-            if turn.role == .assistant { Spacer(minLength: 40) }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Theme.cardStroke(for: env.appearance.style), lineWidth: 0.5)
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isDownloading)
+            .accessibilityIdentifier("ask-file-\(artifact.id)")
+        case .note(_, let key):
+            Text(L10n.string(key, locale: locale))
+                .font(typography.label(12)).foregroundStyle(Palette.failedForeground)
+        case .status(let status):
+            AskLiveStatusLine(status: status)
+        case .pending(let item):
+            AskPendingBubble(item: item, sending: store.sendingIDs.contains(item.id),
+                             onSelectText: { selection = AskMessageSelection(quote: pendingReference(item)) },
+                             onReply: { usePendingQuote(item) }) {
+                Task { await store.retry(item) }
+            }
+            .contextMenu {
+                AskReplyActions(messageID: item.id, text: item.text,
+                                onSelectText: { selection = AskMessageSelection(quote: pendingReference(item)) },
+                                onReply: { usePendingQuote(item) })
+                if store.isAgentContext && !store.sendingIDs.contains(item.id) {
+                    Button(L10n.string("agent.discardPending", locale: locale), role: .destructive) { discardingPending = item }
+                }
+            }
+        case .loadEarlier:
+            Button(L10n.string("ask.loadEarlier", locale: locale)) {
+                let anchor = store.messages.suffix(visibleMessageCount).first?.id
+                visibleMessageCount += 80
+                if let anchor {
+                    Task { @MainActor in
+                        await Task.yield()
+                        proxy.scrollTo(anchor, anchor: .top)
+                    }
+                }
+            }
+            .font(typography.label(12))
         }
-        .padding(.bottom, turn.role == .user ? Space.l : 10)
-        .accessibilityElement(children: .combine)
     }
+    private func pendingReference(_ item: AskPendingMessage) -> AskMessageQuote {
+        AskMessageQuote(conversationID: item.expectedConversationId ?? "", messageID: item.id,
+                        title: String(format: L10n.string("ask.quote.title", locale: locale), L10n.string("ask.quote.you", locale: locale)), text: item.text)
+    }
+    private func usePendingQuote(_ item: AskPendingMessage) {
+        let reference = pendingReference(item)
+        guard reference.conversationID == store.conversation?.id else { toolsError = "ask.quote.expired"; return }
+        quote = reference; focusRequest = UUID()
+    }
+    private func reference(_ message: AskMessage) -> AskMessageQuote? {
+        guard let context = store.conversation?.id, context == message.conversationId, !store.inaccessible else { return nil }
+        let author = L10n.string(message.role == "assistant" ? "ask.agent.name" : "ask.quote.you", locale: locale)
+        return AskMessageQuote(conversationID: context, messageID: message.id,
+                               title: String(format: L10n.string("ask.quote.title", locale: locale), author), text: message.text)
+    }
+    private func chooseText(_ message: AskMessage) { if let reference = reference(message) { selection = AskMessageSelection(quote: reference) } }
+    private func reply(to message: AskMessage) { if let reference = reference(message) { quote = reference; focusRequest = UUID() } }
+    private func clearTransientContent() {
+        readTask?.cancel(); exportFile?.remove(); exportFile = nil; selection = nil; finding = false; quote = nil; browser = nil
+    }
+    private func locate(_ id: String, context: String) {
+        jumping = true
+        readTask?.cancel()
+        readTask = Task {
+            await store.refresh()
+            guard !Task.isCancelled, context == store.conversation?.id, store.messages.contains(where: { $0.id == id }) else { jumping = false; return }
+            visibleMessageCount = store.messages.count
+            hasNewMessages = false
+            jumpTarget = id
+        }
+    }
+    private func exportCurrent() {
+        guard let agentStore else { toolsError = "service.unsupported"; return }
+        guard !exporting else { return }
+        let context = store.conversation?.id
+        exporting = true
+        readTask?.cancel()
+        readTask = Task {
+            defer { exporting = false }
+            do {
+                let record = try await agentStore.readCurrentRecord()
+                try Task.checkCancellation()
+                guard context == store.conversation?.id, !store.inaccessible else { throw AskChatReadError.changed }
+                let text = try record.markdown(title: L10n.string("ask.export.chat", locale: locale),
+                                               userLabel: L10n.string("ask.quote.you", locale: locale), assistantLabel: L10n.string("ask.agent.name", locale: locale))
+                try Task.checkCancellation()
+                agentStore.validateIdentity()
+                guard context == agentStore.agent?.activeConversationId, !agentStore.restricted else { throw AskChatReadError.changed }
+                exportFile = try AskMarkdownFile(text: text)
+            } catch { if !Task.isCancelled && !(error is CancellationError) { toolsError = askFeatureErrorKey(error) } }
+        }
+    }
+
 }
