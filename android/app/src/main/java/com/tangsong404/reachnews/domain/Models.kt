@@ -267,10 +267,43 @@ data class Material(
 
 // MARK: - 连接器
 
+data class ConnectorKey(
+    val key: String,
+    val configured: Boolean
+) {
+    val id: String get() = key
+    val displayName: String get() = key
+}
+
 data class Connector(
     val id: String,
     val name: String,
-    val kind: String
+    val kind: String = "skill",
+    val description: String = "",
+    val iconURLPath: String? = null,
+    val version: String = "",
+    val keys: List<ConnectorKey> = emptyList()
+) {
+    /// 没有 keys 的连接器恒为已连接；全部 keys 都 configured 才为已连接。
+    val connected: Boolean get() = keys.isEmpty() || keys.all { it.configured }
+    val hasKeys: Boolean get() = keys.isNotEmpty()
+    val allKeysConfigured: Boolean get() = keys.isEmpty() || keys.all { it.configured }
+    val requiresConnection: Boolean get() = hasKeys && !allKeysConfigured
+}
+
+data class ConnectorCredentials(
+    val id: String,
+    val name: String,
+    val keys: List<ConnectorKey>
+) {
+    val connected: Boolean get() = keys.isEmpty() || keys.all { it.configured }
+    val requiresConnection: Boolean get() = keys.isNotEmpty() && !connected
+}
+
+data class ConnectorCredentialChange(
+    val key: String,
+    val configured: Boolean,
+    val changed: Boolean
 )
 
 data class ChannelConnector(

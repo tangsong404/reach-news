@@ -99,6 +99,17 @@ sealed class APIErrorCode {
     data object CollectorSkillRequired : APIErrorCode()
     data object InvalidCollectorSkill : APIErrorCode()
     data object ChannelQuotaExceeded : APIErrorCode()
+    data object InvalidCredential : APIErrorCode()
+    data object CredentialNotPermitted : APIErrorCode()
+    data object InvalidCredentialKey : APIErrorCode()
+    data object SkillDisabled : APIErrorCode()
+    data object SkillDeleted : APIErrorCode()
+    data object CollectorRoleRequired : APIErrorCode()
+    data object ShellEntrypointRequired : APIErrorCode()
+    data object CollectorUnavailable : APIErrorCode()
+    data object SkillApprovalRequired : APIErrorCode()
+    data object SkillNotFound : APIErrorCode()
+    data object MethodNotAllowed : APIErrorCode()
     data class Unknown(val value: String) : APIErrorCode()
 
     val rawValue: String
@@ -119,6 +130,17 @@ sealed class APIErrorCode {
             CollectorSkillRequired -> "collector_skill_required"
             InvalidCollectorSkill -> "invalid_collector_skill"
             ChannelQuotaExceeded -> "channel_quota_exceeded"
+            InvalidCredential -> "invalid_credential"
+            CredentialNotPermitted -> "credential_not_permitted"
+            InvalidCredentialKey -> "invalid_credential_key"
+            SkillDisabled -> "skill_disabled"
+            SkillDeleted -> "skill_deleted"
+            CollectorRoleRequired -> "collector_role_required"
+            ShellEntrypointRequired -> "shell_entrypoint_required"
+            CollectorUnavailable -> "collector_unavailable"
+            SkillApprovalRequired -> "skill_approval_required"
+            SkillNotFound -> "skill_not_found"
+            MethodNotAllowed -> "method_not_allowed"
             is Unknown -> value
         }
 
@@ -140,6 +162,17 @@ sealed class APIErrorCode {
             "collector_skill_required" -> CollectorSkillRequired
             "invalid_collector_skill" -> InvalidCollectorSkill
             "channel_quota_exceeded" -> ChannelQuotaExceeded
+            "invalid_credential" -> InvalidCredential
+            "credential_not_permitted" -> CredentialNotPermitted
+            "invalid_credential_key" -> InvalidCredentialKey
+            "skill_disabled" -> SkillDisabled
+            "skill_deleted" -> SkillDeleted
+            "collector_role_required" -> CollectorRoleRequired
+            "shell_entrypoint_required" -> ShellEntrypointRequired
+            "collector_unavailable" -> CollectorUnavailable
+            "skill_approval_required" -> SkillApprovalRequired
+            "skill_not_found" -> SkillNotFound
+            "method_not_allowed" -> MethodNotAllowed
             else -> Unknown(raw)
         }
     }
@@ -197,6 +230,17 @@ sealed class APIError(override val message: String? = null) : Exception(message)
     data class CollectorSkillRequired(val detail: String) : APIError(detail)
     data class InvalidCollectorSkill(val detail: String) : APIError(detail)
     data class ChannelQuotaExceeded(val detail: String) : APIError(detail)
+    data class InvalidCredential(val detail: String) : APIError(detail)
+    data class CredentialNotPermitted(val detail: String) : APIError(detail)
+    data class InvalidCredentialKey(val detail: String) : APIError(detail)
+    data class SkillDisabled(val detail: String) : APIError(detail)
+    data class SkillDeleted(val detail: String) : APIError(detail)
+    data class CollectorRoleRequired(val detail: String) : APIError(detail)
+    data class ShellEntrypointRequired(val detail: String) : APIError(detail)
+    data class CollectorUnavailable(val detail: String) : APIError(detail)
+    data class SkillApprovalRequired(val detail: String) : APIError(detail)
+    data class SkillNotFound(val detail: String) : APIError(detail)
+    data class MethodNotAllowed(val detail: String) : APIError(detail)
 
     val errorCode: APIErrorCode?
         get() = when (this) {
@@ -216,6 +260,17 @@ sealed class APIError(override val message: String? = null) : Exception(message)
             is CollectorSkillRequired -> APIErrorCode.CollectorSkillRequired
             is InvalidCollectorSkill -> APIErrorCode.InvalidCollectorSkill
             is ChannelQuotaExceeded -> APIErrorCode.ChannelQuotaExceeded
+            is InvalidCredential -> APIErrorCode.InvalidCredential
+            is CredentialNotPermitted -> APIErrorCode.CredentialNotPermitted
+            is InvalidCredentialKey -> APIErrorCode.InvalidCredentialKey
+            is SkillDisabled -> APIErrorCode.SkillDisabled
+            is SkillDeleted -> APIErrorCode.SkillDeleted
+            is CollectorRoleRequired -> APIErrorCode.CollectorRoleRequired
+            is ShellEntrypointRequired -> APIErrorCode.ShellEntrypointRequired
+            is CollectorUnavailable -> APIErrorCode.CollectorUnavailable
+            is SkillApprovalRequired -> APIErrorCode.SkillApprovalRequired
+            is SkillNotFound -> APIErrorCode.SkillNotFound
+            is MethodNotAllowed -> APIErrorCode.MethodNotAllowed
             Offline, is Transport, DecodingFailed, InvalidConfiguration -> null
         }
 
@@ -245,6 +300,17 @@ sealed class APIError(override val message: String? = null) : Exception(message)
             is CollectorSkillRequired -> "error.collectorSkillRequired"
             is InvalidCollectorSkill -> "error.invalidCollectorSkill"
             is ChannelQuotaExceeded -> "error.channelQuotaExceeded"
+            is InvalidCredential -> "error.invalidCredential"
+            is CredentialNotPermitted -> "error.credentialNotPermitted"
+            is InvalidCredentialKey -> "error.invalidCredentialKey"
+            is SkillDisabled -> "error.skillDisabled"
+            is SkillDeleted -> "error.skillDeleted"
+            is CollectorRoleRequired -> "error.collectorRoleRequired"
+            is ShellEntrypointRequired -> "error.shellEntrypointRequired"
+            is CollectorUnavailable -> "error.collectorUnavailable"
+            is SkillApprovalRequired -> "error.skillApprovalRequired"
+            is SkillNotFound -> "error.skillNotFound"
+            is MethodNotAllowed -> "error.methodNotAllowed"
         }
 
     val detailText: String?
@@ -261,6 +327,17 @@ sealed class APIError(override val message: String? = null) : Exception(message)
             is CollectorSkillRequired -> detail.takeIf { it.isNotEmpty() }
             is InvalidCollectorSkill -> detail.takeIf { it.isNotEmpty() }
             is ChannelQuotaExceeded -> detail.takeIf { it.isNotEmpty() }
+            is InvalidCredential -> detail.takeIf { it.isNotEmpty() }
+            is CredentialNotPermitted -> detail.takeIf { it.isNotEmpty() }
+            is InvalidCredentialKey -> detail.takeIf { it.isNotEmpty() }
+            is SkillDisabled -> detail.takeIf { it.isNotEmpty() }
+            is SkillDeleted -> detail.takeIf { it.isNotEmpty() }
+            is CollectorRoleRequired -> detail.takeIf { it.isNotEmpty() }
+            is ShellEntrypointRequired -> detail.takeIf { it.isNotEmpty() }
+            is CollectorUnavailable -> detail.takeIf { it.isNotEmpty() }
+            is SkillApprovalRequired -> detail.takeIf { it.isNotEmpty() }
+            is SkillNotFound -> detail.takeIf { it.isNotEmpty() }
+            is MethodNotAllowed -> detail.takeIf { it.isNotEmpty() }
             is Transport -> detail.takeIf { it.isNotEmpty() }
             Offline, Unauthorized, TooManyAttempts, NotFound, DecodingFailed, InvalidConfiguration,
             CollectorMigrationRequired -> null

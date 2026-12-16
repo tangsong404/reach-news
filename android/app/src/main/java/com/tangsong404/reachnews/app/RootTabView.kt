@@ -50,6 +50,7 @@ import com.tangsong404.reachnews.features.channels.ChannelListView
 import com.tangsong404.reachnews.features.channels.DiscoverChannelDetail
 import com.tangsong404.reachnews.features.channels.SubscribedChannelDetail
 import com.tangsong404.reachnews.features.connection.ConnectionView
+import com.tangsong404.reachnews.features.connectors.ConnectorSettingsScreen
 import com.tangsong404.reachnews.features.me.AppearanceView
 import com.tangsong404.reachnews.features.me.ConnectionInfoView
 import com.tangsong404.reachnews.features.me.HelpAboutView
@@ -71,6 +72,7 @@ sealed class AppRoute {
     data class SubscribedDetail(val channel: Channel) : AppRoute()
     data class DiscoverDetail(val channel: Channel) : AppRoute()
     data object MeSaved : AppRoute()
+    data object MeConnectors : AppRoute()
     data object MeAppearance : AppRoute()
     data object MeHelpAbout : AppRoute()
     data object MeConnection : AppRoute()
@@ -146,6 +148,7 @@ fun RootTabView() {
                 )
                 RootTab.ME -> MeView(
                     onOpenSaved = { meStack.add(AppRoute.MeSaved) },
+                    onOpenConnectors = { meStack.add(AppRoute.MeConnectors) },
                     onOpenAppearance = { meStack.add(AppRoute.MeAppearance) },
                     onOpenHelpAbout = { meStack.add(AppRoute.MeHelpAbout) },
                     onOpenConnection = { meStack.add(AppRoute.MeConnection) }
@@ -219,6 +222,11 @@ fun RootTabView() {
 
             AppRoute.MeSaved -> SavedBriefsView(
                 onSelectBrief = { brief -> meStack.add(AppRoute.BriefDetail(brief)) },
+                onBack = { currentStack.removeAt(currentStack.lastIndex) }
+            )
+
+            AppRoute.MeConnectors -> ConnectorSettingsScreen(
+                store = env.connectors,
                 onBack = { currentStack.removeAt(currentStack.lastIndex) }
             )
 

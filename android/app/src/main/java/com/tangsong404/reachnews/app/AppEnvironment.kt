@@ -30,6 +30,7 @@ import com.tangsong404.reachnews.state.BriefFeedStore
 import com.tangsong404.reachnews.state.ChannelColorStore
 import com.tangsong404.reachnews.state.ChannelEditor
 import com.tangsong404.reachnews.state.ChannelStore
+import com.tangsong404.reachnews.state.ConnectorStore
 import com.tangsong404.reachnews.state.SavedStore
 import com.tangsong404.reachnews.state.SessionStore
 import com.tangsong404.reachnews.state.SettingsStore
@@ -47,6 +48,8 @@ class AppEnvironment(
         private set
     val feed: BriefFeedStore
     val channels: ChannelStore
+    private var connectorStoreRef: ConnectorStore? = null
+    val connectors: ConnectorStore get() = connectorStoreRef ?: error("ConnectorStore not ready")
     val saved: SavedStore
     val settings: SettingsStore
     val channelColors: ChannelColorStore
@@ -99,6 +102,9 @@ class AppEnvironment(
                 baseClient.withBaseURL(url).withUnauthorizedHandler {
                     session.handleUnauthorized()
                 }
+            },
+            onScopeChanged = {
+                connectorStoreRef?.clear()
             }
         )
         client = baseClient.withUnauthorizedHandler {
@@ -106,6 +112,9 @@ class AppEnvironment(
         }
         feed = BriefFeedStore(client = client, preferences = preferences)
         channels = ChannelStore(client = client)
+        connectorStoreRef = ConnectorStore {
+            client.withBaseURL(session.resolvedBaseURL)
+        }
         saved = SavedStore(storage = savedStorage)
         settings = SettingsStore(client = client)
         channelColors = ChannelColorStore(storage = channelColorStorage)

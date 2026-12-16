@@ -73,11 +73,9 @@ struct ConnectorListView: View {
                 Text(connector.name)
                     .font(typography.body(15))
                     .foregroundStyle(Palette.ink)
-                if connector.hasKeys {
-                    Text(L10n.string(connector.connected ? "connector.connected" : "connector.notConnected", locale: locale))
-                        .font(typography.footnote)
-                        .foregroundStyle(connector.connected ? Palette.inkSecondary : Palette.failedForeground)
-                }
+                Text(L10n.string(connector.connected ? "connector.connected" : "connector.notConnected", locale: locale))
+                    .font(typography.footnote)
+                    .foregroundStyle(connector.connected ? Palette.inkSecondary : Palette.failedForeground)
             }
             Spacer(minLength: 8)
         }

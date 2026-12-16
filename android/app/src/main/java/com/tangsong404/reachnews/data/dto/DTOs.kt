@@ -20,6 +20,9 @@ import com.tangsong404.reachnews.domain.ChannelOwner
 import com.tangsong404.reachnews.domain.CollectionStatus
 import com.tangsong404.reachnews.domain.CollectorSkill
 import com.tangsong404.reachnews.domain.Connector
+import com.tangsong404.reachnews.domain.ConnectorCredentialChange
+import com.tangsong404.reachnews.domain.ConnectorCredentials
+import com.tangsong404.reachnews.domain.ConnectorKey
 import com.tangsong404.reachnews.domain.CursorBrief
 import com.tangsong404.reachnews.domain.CursorChannel
 import com.tangsong404.reachnews.domain.CursorPayload
@@ -117,6 +120,17 @@ data class ErrorEnvelope(
             APIErrorCode.CollectorSkillRequired -> APIError.CollectorSkillRequired(error.message)
             APIErrorCode.InvalidCollectorSkill -> APIError.InvalidCollectorSkill(error.message)
             APIErrorCode.ChannelQuotaExceeded -> APIError.ChannelQuotaExceeded(error.message)
+            APIErrorCode.InvalidCredential -> APIError.InvalidCredential(error.message)
+            APIErrorCode.CredentialNotPermitted -> APIError.CredentialNotPermitted(error.message)
+            APIErrorCode.InvalidCredentialKey -> APIError.InvalidCredentialKey(error.message)
+            APIErrorCode.SkillDisabled -> APIError.SkillDisabled(error.message)
+            APIErrorCode.SkillDeleted -> APIError.SkillDeleted(error.message)
+            APIErrorCode.CollectorRoleRequired -> APIError.CollectorRoleRequired(error.message)
+            APIErrorCode.ShellEntrypointRequired -> APIError.ShellEntrypointRequired(error.message)
+            APIErrorCode.CollectorUnavailable -> APIError.CollectorUnavailable(error.message)
+            APIErrorCode.SkillApprovalRequired -> APIError.SkillApprovalRequired(error.message)
+            APIErrorCode.SkillNotFound -> APIError.SkillNotFound(error.message)
+            APIErrorCode.MethodNotAllowed -> APIError.MethodNotAllowed(error.message)
             is APIErrorCode.Unknown -> APIError.Server(error.message)
         }
 }
@@ -342,12 +356,70 @@ data class BriefDTO(
 // MARK: - 连接器
 
 @Serializable
+data class ConnectorKeyDTO(
+    val key: String,
+    val configured: Boolean = false
+) {
+    fun toDomain(): ConnectorKey = ConnectorKey(key = key, configured = configured)
+}
+
+@Serializable
 data class ConnectorDTO(
     val id: String,
     val name: String,
-    val kind: String? = null
+    val kind: String? = null,
+    val description: String? = null,
+    val iconUrl: String? = null,
+    val version: String? = null,
+    val keys: List<ConnectorKeyDTO>? = null,
+    val connected: Boolean? = null
 ) {
-    fun toDomain(): Connector = Connector(id = id, name = name, kind = kind.orEmpty())
+    fun toDomain(): Connector {
+        val mappedKeys = keys.orEmpty().map { it.toDomain() }
+        return Connector(
+            id = id,
+            name = name,
+            kind = kind ?: "skill",
+            description = description.orEmpty(),
+            iconURLPath = iconUrl,
+            version = version.orEmpty(),
+            keys = mappedKeys
+        )
+    }
+}
+
+@Serializable
+data class ConnectorCredentialsDTO(
+    val id: String,
+    val name: String,
+    val keys: List<ConnectorKeyDTO>? = null
+) {
+    fun toDomain(): ConnectorCredentials = ConnectorCredentials(
+        id = id,
+        name = name,
+        keys = keys.orEmpty().map { it.toDomain() }
+    )
+}
+
+@Serializable
+data class ConnectorCredentialDeleteDTO(
+    val key: String,
+    val configured: Boolean = false,
+    val changed: Boolean? = null
+) {
+    fun toDomain(): ConnectorCredentialChange = ConnectorCredentialChange(
+        key = key,
+        configured = configured,
+        changed = changed ?: false
+    )
+}
+
+@Serializable
+data class ConnectorCredentialBody(
+    val key: String,
+    val value: String
+) {
+    override fun toString(): String = "ConnectorCredentialBody(key=$key, value=***)"
 }
 
 // MARK: - 素材

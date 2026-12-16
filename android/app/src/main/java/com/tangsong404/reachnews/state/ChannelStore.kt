@@ -11,7 +11,6 @@ import com.tangsong404.reachnews.domain.Channel
 import com.tangsong404.reachnews.domain.ChannelChanges
 import com.tangsong404.reachnews.domain.ChannelDraft
 import com.tangsong404.reachnews.domain.CollectorSkill
-import com.tangsong404.reachnews.domain.Connector
 import com.tangsong404.reachnews.domain.Pagination
 import com.tangsong404.reachnews.domain.Run
 import com.tangsong404.reachnews.domain.Schedule
@@ -46,8 +45,6 @@ class ChannelStore(
     var visibleChannelIDs by mutableStateOf<Set<String>>(emptySet())
         private set
 
-    var connectors by mutableStateOf<List<Connector>>(emptyList())
-        private set
     var collectorSkills by mutableStateOf<List<CollectorSkill>>(emptyList())
         private set
     var isCreating by mutableStateOf(false)

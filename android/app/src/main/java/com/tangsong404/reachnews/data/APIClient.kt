@@ -10,7 +10,11 @@ import com.tangsong404.reachnews.data.dto.ChangePasswordRequest
 import com.tangsong404.reachnews.data.dto.ChannelDTO
 import com.tangsong404.reachnews.data.dto.ChannelPatchBody
 import com.tangsong404.reachnews.data.dto.CollectorSkillDTO
+import com.tangsong404.reachnews.data.dto.ConnectorCredentialBody
+import com.tangsong404.reachnews.data.dto.ConnectorCredentialDeleteDTO
+import com.tangsong404.reachnews.data.dto.ConnectorCredentialsDTO
 import com.tangsong404.reachnews.data.dto.ConnectorDTO
+import com.tangsong404.reachnews.data.dto.ConnectorKeyDTO
 import com.tangsong404.reachnews.data.dto.CreateChannelBody
 import com.tangsong404.reachnews.data.dto.CursorDTO
 import com.tangsong404.reachnews.data.dto.DeleteChannelResponseDTO
@@ -44,6 +48,9 @@ import com.tangsong404.reachnews.domain.Channel
 import com.tangsong404.reachnews.domain.ChannelChanges
 import com.tangsong404.reachnews.domain.CollectorSkill
 import com.tangsong404.reachnews.domain.Connector
+import com.tangsong404.reachnews.domain.ConnectorCredentialChange
+import com.tangsong404.reachnews.domain.ConnectorCredentials
+import com.tangsong404.reachnews.domain.ConnectorKey
 import com.tangsong404.reachnews.domain.CursorPayload
 import com.tangsong404.reachnews.domain.EmailCodeFailure
 import com.tangsong404.reachnews.domain.EmailCodeOutcome
@@ -227,7 +234,10 @@ sealed class Endpoint {
     data class Ask(val briefID: String) : Endpoint()
     data class Cursor(val since: Instant? = null) : Endpoint()
     data class AllBriefs(val cursor: String? = null, val limit: Int = Pagination.DEFAULT_LIMIT) : Endpoint()
-    data object Connectors : Endpoint()
+    data class Connectors(val cursor: String? = null, val limit: Int = Pagination.DEFAULT_LIMIT) : Endpoint()
+    data class ConnectorCredentialStatus(val id: String) : Endpoint()
+    data class ConnectorCredentialUpdate(val id: String) : Endpoint()
+    data class ConnectorCredentialDelete(val id: String, val key: String) : Endpoint()
     data class CollectorSkills(val cursor: String? = null, val limit: Int = Pagination.MAX_LIMIT) : Endpoint()
     data class Subscribe(val channelID: String) : Endpoint()
     data class Fork(val channelID: String) : Endpoint()
@@ -256,7 +266,10 @@ sealed class Endpoint {
             is Ask -> "/api/v1/briefs/$briefID/ask"
             is Cursor -> "/api/v1/cursor"
             is AllBriefs -> "/api/v1/briefs"
-            Connectors -> "/api/v1/connectors"
+            is Connectors -> "/api/v1/connectors"
+            is ConnectorCredentialStatus -> "/api/v1/connectors/$id/credentials"
+            is ConnectorCredentialUpdate -> "/api/v1/connectors/$id/credentials"
+            is ConnectorCredentialDelete -> "/api/v1/connectors/$id/credentials/$key"
             is CollectorSkills -> "/api/v1/collector-skills"
             is Subscribe -> "/api/v1/channels/$channelID/subscribe"
             is Fork -> "/api/v1/channels/$channelID/fork"
@@ -277,6 +290,7 @@ sealed class Endpoint {
                 if (discover) add("discover" to "1")
             }
             is CollectorSkills -> Pagination.queryItems(cursor, limit)
+            is Connectors -> Pagination.queryItems(cursor, limit)
             is AskHistory -> Pagination.queryItems(cursor, limit)
             is Briefs -> Pagination.queryItems(cursor, limit)
             is Runs -> Pagination.queryItems(cursor, limit)
@@ -518,9 +532,35 @@ class APIClient(
         return dto.id
     }
 
-    suspend fun connectors(): List<Connector> {
-        val envelope: PageEnvelope<ConnectorDTO> = get(Endpoint.Connectors)
-        return envelope.items.map { it.toDomain() }
+    suspend fun connectors(
+        cursor: String? = null,
+        limit: Int = Pagination.DEFAULT_LIMIT
+    ): Page<Connector> {
+        val envelope: PageEnvelope<ConnectorDTO> = get(Endpoint.Connectors(cursor, limit))
+        return Page(
+            items = envelope.items.map { it.toDomain() },
+            nextCursor = Pagination.sanitizedCursor(envelope.nextCursor)
+        )
+    }
+
+    suspend fun connectorCredentials(id: String): ConnectorCredentials {
+        val dto: ConnectorCredentialsDTO = get(Endpoint.ConnectorCredentialStatus(id))
+        return dto.toDomain()
+    }
+
+    suspend fun saveConnectorCredential(id: String, key: String, value: String): ConnectorKey {
+        val body = json.encodeToString(ConnectorCredentialBody(key = key, value = value))
+        val dto: ConnectorKeyDTO = send(Endpoint.ConnectorCredentialUpdate(id), method = "POST", body = body)
+        return dto.toDomain()
+    }
+
+    suspend fun deleteConnectorCredential(id: String, key: String): ConnectorCredentialChange {
+        val dto: ConnectorCredentialDeleteDTO = send(
+            Endpoint.ConnectorCredentialDelete(id = id, key = key),
+            method = "DELETE",
+            body = null
+        )
+        return dto.toDomain()
     }
 
     suspend fun subscribe(channelID: String, color: String): SubscriptionDTO {
@@ -605,7 +645,9 @@ class APIClient(
             }.getOrNull()
             if (envelope != null) {
                 val normalized = envelope.normalized
-                if (normalized == APIError.Unauthorized && endpoint.requiresAuthorization) {
+                if (endpoint.requiresAuthorization &&
+                    (response.statusCode == 401 || normalized == APIError.Unauthorized)
+                ) {
                     onUnauthorized?.invoke()
                 }
                 throw normalized

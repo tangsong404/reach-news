@@ -62,15 +62,23 @@ import com.tangsong404.reachnews.design.StatusChip
 import com.tangsong404.reachnews.design.StatusChipStyle
 import com.tangsong404.reachnews.design.TypeFace
 import com.tangsong404.reachnews.domain.Channel
+import com.tangsong404.reachnews.domain.Connector
 import com.tangsong404.reachnews.domain.L10n
 import com.tangsong404.reachnews.domain.Run
 import com.tangsong404.reachnews.domain.RunState
 import com.tangsong404.reachnews.domain.Schedule
+import com.tangsong404.reachnews.features.connectors.ConnectorSettingsScreen
 import com.tangsong404.reachnews.state.ChannelStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+private data class PendingChannelToggle(
+    val channel: Channel,
+    val enabled: Boolean,
+    val missing: List<Connector>
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,9 +95,12 @@ fun ChannelListView(
     val listState = rememberLazyListState()
     var selectedSegment by remember { mutableIntStateOf(0) } // 0 = Mine, 1 = Discover
     var pendingUnsubscribe by remember { mutableStateOf<Channel?>(null) }
+    var pendingToggle by remember { mutableStateOf<PendingChannelToggle?>(null) }
+    var connectorDetailID by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         store.load()
+        env.connectors.load()
         while (true) {
             delay(60_000L)
             if (store.visibleChannelIDs.isNotEmpty()) {
@@ -116,6 +127,16 @@ fun ChannelListView(
                 store.refreshVisibleRuns()
             }
         }
+    }
+
+    val activeConnectorDetailID = connectorDetailID
+    if (activeConnectorDetailID != null) {
+        ConnectorSettingsScreen(
+            store = env.connectors,
+            initialConnectorID = activeConnectorDetailID,
+            onBack = { connectorDetailID = null }
+        )
+        return
     }
 
     Column(
@@ -168,6 +189,7 @@ fun ChannelListView(
             if (selectedSegment == 0 && store.channels.isNotEmpty()) {
                 InlineNotice(
                     text = L10n.string(err.messageKey, locale),
+                    detail = err.detailText,
                     modifier = Modifier
                         .padding(horizontal = Space.xl)
                         .padding(bottom = Space.s)
@@ -228,8 +250,18 @@ fun ChannelListView(
                                     isPending = store.pendingChannelIDs.contains(channel.id),
                                     colorIndex = env.channelColors.displayIndex(channel),
                                     onToggle = { enabled ->
-                                        scope.launch { store.setEnabled(enabled, channel.id) }
+                                        val missing = env.connectors.unconfiguredConnectors(channel.collectorSkillIDs)
+                                        if (missing.isNotEmpty()) {
+                                            pendingToggle = PendingChannelToggle(
+                                                channel = channel,
+                                                enabled = enabled,
+                                                missing = missing
+                                            )
+                                        } else {
+                                            scope.launch { store.setEnabled(enabled, channel.id) }
+                                        }
                                     },
+                                    onConfigureConnector = { connectorID -> connectorDetailID = connectorID },
                                     onClick = { onEditChannel(channel) }
                                 )
                             }
@@ -313,6 +345,21 @@ fun ChannelListView(
                 }
             }
         }
+    }
+
+    pendingToggle?.let { pending ->
+        UnconfiguredConnectorAlertDialog(
+            connectors = pending.missing,
+            onGoConnect = {
+                pendingToggle = null
+                pending.missing.firstOrNull()?.let { connectorDetailID = it.id }
+            },
+            onContinue = {
+                pendingToggle = null
+                scope.launch { store.setEnabled(pending.enabled, pending.channel.id) }
+            },
+            onCancel = { pendingToggle = null }
+        )
     }
 
     pendingUnsubscribe?.let { target ->
@@ -413,11 +460,14 @@ fun ChannelCard(
     isPending: Boolean,
     colorIndex: Int?,
     onToggle: (Boolean) -> Unit,
+    onConfigureConnector: (String) -> Unit = {},
     onClick: () -> Unit
 ) {
+    val env = LocalAppEnvironment.current
     val locale = LocalAppLocale.current
     val shape = RoundedCornerShape(16.dp)
     val isZh = locale.language.equals("zh", ignoreCase = true)
+    val unconfiguredConnectors = env.connectors.unconfiguredConnectors(channel.collectorSkillIDs)
 
     Column(
         modifier = Modifier
@@ -508,6 +558,12 @@ fun ChannelCard(
                 modifier = Modifier.padding(top = Space.s)
             )
         }
+
+        UnconfiguredConnectorRows(
+            connectors = unconfiguredConnectors,
+            onOpenConnector = onConfigureConnector,
+            modifier = Modifier.padding(top = Space.s)
+        )
     }
 }
 

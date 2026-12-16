@@ -23,7 +23,8 @@ import kotlin.math.ceil
 class SessionStore(
     private val credentials: CredentialProviding,
     private val preferences: PreferencesStoring,
-    private val makeClient: (String) -> APIClient
+    private val makeClient: (String) -> APIClient,
+    private val onScopeChanged: () -> Unit = {}
 ) {
     sealed class State {
         data object SignedOut : State()
@@ -42,7 +43,15 @@ class SessionStore(
         private set
     var isRegistering by mutableStateOf(false)
         private set
-    var baseURLString by mutableStateOf(preferences.baseURLString)
+    private var _baseURLString by mutableStateOf(preferences.baseURLString)
+    var baseURLString: String
+        get() = _baseURLString
+        set(value) {
+            if (_baseURLString != value) {
+                _baseURLString = value
+                onScopeChanged()
+            }
+        }
     var username by mutableStateOf("")
     var password by mutableStateOf("")
 
@@ -117,6 +126,7 @@ class SessionStore(
             password = ""
             blockedUntil = null
             state = State.SignedIn
+            onScopeChanged()
             refreshProfile()
             true
         } catch (error: APIError) {
@@ -178,6 +188,7 @@ class SessionStore(
         session = null
         profile = null
         capabilities = UserCapabilities.UNKNOWN
+        onScopeChanged()
     }
 
     suspend fun refreshProfile() {
@@ -258,6 +269,7 @@ class SessionStore(
                     profile = outcome.profile
                     capabilities = outcome.capabilities
                     state = State.SignedIn
+                    onScopeChanged()
                     null
                 }
             }

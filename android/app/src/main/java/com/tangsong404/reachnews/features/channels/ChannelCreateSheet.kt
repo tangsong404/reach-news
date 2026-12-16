@@ -41,6 +41,7 @@ import com.tangsong404.reachnews.design.TypeFace
 import com.tangsong404.reachnews.domain.Channel
 import com.tangsong404.reachnews.domain.L10n
 import com.tangsong404.reachnews.domain.Schedule
+import com.tangsong404.reachnews.features.connectors.ConnectorSettingsScreen
 import com.tangsong404.reachnews.state.ChannelStore
 import kotlinx.coroutines.launch
 
@@ -69,13 +70,48 @@ fun ChannelCreateSheet(
     var showsSkillPicker by remember { mutableStateOf(false) }
     var selectedColorIndex by remember { mutableIntStateOf(0) }
     var showSkillValidation by remember { mutableStateOf(false) }
+    var showsCredentialConfirm by remember { mutableStateOf(false) }
+    var connectorDetailID by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         store.loadCreationOptions()
+        env.connectors.load()
         selectedColorIndex = env.channelColors.suggestedIndex()
     }
 
+    val activeConnectorDetailID = connectorDetailID
+    if (activeConnectorDetailID != null) {
+        ConnectorSettingsScreen(
+            store = env.connectors,
+            initialConnectorID = activeConnectorDetailID,
+            onBack = { connectorDetailID = null }
+        )
+        return
+    }
+
     val canSubmit = name.trim().isNotEmpty() && prompt.trim().isNotEmpty() && !store.isCreating
+
+    val unconfiguredConnectors = env.connectors.unconfiguredConnectors(selectedSkillIDs)
+
+    fun submitCreate() {
+        if (store.isCreating) return
+        if (name.trim().isEmpty() || prompt.trim().isEmpty()) return
+        scope.launch {
+            val created = store.create(
+                name = name.trim(),
+                prompt = prompt.trim(),
+                tone = tone,
+                schedule = schedule,
+                collectorSkillIDs = selectedSkillIDs.toList(),
+                enabled = enabled
+            )
+            if (created != null) {
+                env.channelColors.setColorIndex(selectedColorIndex, created.id)
+                onCreated(created)
+                onBack()
+            }
+        }
+    }
 
     val selectedNames = store.collectorSkills
         .filter { selectedSkillIDs.contains(it.id) }
@@ -105,21 +141,11 @@ fun ChannelCreateSheet(
                                 showSkillValidation = true
                                 return@GlassPillButton
                             }
-                            scope.launch {
-                                val created = store.create(
-                                    name = name.trim(),
-                                    prompt = prompt.trim(),
-                                    tone = tone,
-                                    schedule = schedule,
-                                    collectorSkillIDs = selectedSkillIDs.toList(),
-                                    enabled = enabled
-                                )
-                                if (created != null) {
-                                    env.channelColors.setColorIndex(selectedColorIndex, created.id)
-                                    onCreated(created)
-                                    onBack()
-                                }
+                            if (unconfiguredConnectors.isNotEmpty()) {
+                                showsCredentialConfirm = true
+                                return@GlassPillButton
                             }
+                            submitCreate()
                         }
                     )
                 }
@@ -195,6 +221,10 @@ fun ChannelCreateSheet(
                         store.collectorSkills.filter { selectedSkillIDs.contains(it.id) }
                     }
                     ConnectorIconStack(skills = selectedSkills)
+                    UnconfiguredConnectorRows(
+                        connectors = unconfiguredConnectors,
+                        onOpenConnector = { connectorID -> connectorDetailID = connectorID }
+                    )
                     if (showSkillValidation && selectedSkillIDs.isEmpty()) {
                         Text(
                             text = L10n.string("collector.bindingRequired", locale),
@@ -238,6 +268,21 @@ fun ChannelCreateSheet(
                 )
             }
         }
+    }
+
+    if (showsCredentialConfirm && unconfiguredConnectors.isNotEmpty()) {
+        UnconfiguredConnectorAlertDialog(
+            connectors = unconfiguredConnectors,
+            onGoConnect = {
+                showsCredentialConfirm = false
+                unconfiguredConnectors.firstOrNull()?.let { connectorDetailID = it.id }
+            },
+            onContinue = {
+                showsCredentialConfirm = false
+                submitCreate()
+            },
+            onCancel = { showsCredentialConfirm = false }
+        )
     }
 
     if (showsSkillPicker) {

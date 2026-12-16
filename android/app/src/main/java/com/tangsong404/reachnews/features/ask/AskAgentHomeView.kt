@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,6 +100,7 @@ import com.tangsong404.reachnews.domain.AskProposal
 import com.tangsong404.reachnews.domain.Brief
 import com.tangsong404.reachnews.domain.L10n
 import com.tangsong404.reachnews.features.briefdetail.MarkdownBodyView
+import com.tangsong404.reachnews.features.connectors.ConnectorSettingsScreen
 import com.tangsong404.reachnews.state.AskAgentStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -117,6 +120,7 @@ fun AskAgentHomeView(
 
     var attachedBrief by remember(sourceBrief?.id) { mutableStateOf(sourceBrief) }
     var showsManagement by remember { mutableStateOf(false) }
+    var showsConnectors by remember { mutableStateOf(false) }
     var showsSearch by remember { mutableStateOf(false) }
     var editingPrompt by remember { mutableStateOf(false) }
     var initialHandled by remember(initialQuestion) { mutableStateOf(false) }
@@ -165,6 +169,14 @@ fun AskAgentHomeView(
         return
     }
 
+    if (showsConnectors) {
+        ConnectorSettingsScreen(
+            store = env.connectors,
+            onBack = { showsConnectors = false }
+        )
+        return
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -180,13 +192,29 @@ fun AskAgentHomeView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!isRoot) {
-                    NavCircleButton(
-                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        label = "Back",
-                        onClick = onBack
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NavCircleButton(
+                            icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            label = "Back",
+                            onClick = onBack
+                        )
+                        NavCircleButton(
+                            icon = Icons.Outlined.Tune,
+                            label = L10n.string("me.connectors", locale),
+                            onClick = { showsConnectors = true },
+                            modifier = Modifier.testTag("ask_connector_settings")
+                        )
+                    }
                 } else {
-                    Spacer(modifier = Modifier.size(38.dp))
+                    NavCircleButton(
+                        icon = Icons.Outlined.Tune,
+                        label = L10n.string("me.connectors", locale),
+                        onClick = { showsConnectors = true },
+                        modifier = Modifier.testTag("ask_connector_settings")
+                    )
                 }
 
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {

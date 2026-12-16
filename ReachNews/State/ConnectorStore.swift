@@ -80,6 +80,7 @@ final class ConnectorStore {
                 connectors.removeAll { $0.id == id }
                 detail = nil
             } else if shouldRefresh(normalized) {
+                detail = nil
                 await load()
             }
         }
@@ -148,11 +149,13 @@ final class ConnectorStore {
         switch code {
         case .invalidCredential:
             return // 保留用户输入，等待修正。
-        case .credentialNotPermitted, .invalidCredentialKey, .skillDisabled, .skillDeleted,
-             .collectorRoleRequired, .shellEntrypointRequired, .collectorUnavailable,
-             .skillApprovalRequired:
+        case .credentialNotPermitted, .invalidCredentialKey:
             await load()
             if detail?.id == connectorID { await loadDetail(id: connectorID) }
+        case .skillDisabled, .skillDeleted, .collectorRoleRequired, .shellEntrypointRequired,
+             .collectorUnavailable, .skillApprovalRequired:
+            detail = nil
+            await load()
         case .skillNotFound, .notFound:
             connectors.removeAll { $0.id == connectorID }
             if detail?.id == connectorID { detail = nil }

@@ -1,0 +1,48 @@
+{
+  "errors": [
+    {
+      "status": 400,
+      "error": { "code": "invalid_credential", "message": "凭据值不能为空" }
+    },
+    {
+      "status": 400,
+      "error": { "code": "credential_not_permitted", "message": "该键不在连接器许可列表" }
+    },
+    {
+      "status": 400,
+      "error": { "code": "invalid_credential_key", "message": "凭据键格式不合法" }
+    },
+    {
+      "status": 403,
+      "error": { "code": "skill_disabled", "message": "连接器已停用" }
+    },
+    {
+      "status": 403,
+      "error": { "code": "skill_deleted", "message": "连接器已删除" }
+    },
+    {
+      "status": 403,
+      "error": { "code": "collector_role_required", "message": "需要采集角色" }
+    },
+    {
+      "status": 403,
+      "error": { "code": "shell_entrypoint_required", "message": "连接器入口不满足" }
+    },
+    {
+      "status": 403,
+      "error": { "code": "collector_unavailable", "message": "连接器暂不可用" }
+    },
+    {
+      "status": 403,
+      "error": { "code": "skill_approval_required", "message": "连接器版本尚未批准" }
+    },
+    {
+      "status": 404,
+      "error": { "code": "skill_not_found", "message": "连接器不存在" }
+    },
+    {
+      "status": 405,
+      "error": { "code": "method_not_allowed", "message": "不支持的请求方法" }
+    }
+  ]
+}

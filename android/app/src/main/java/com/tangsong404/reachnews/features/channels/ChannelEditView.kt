@@ -79,6 +79,7 @@ import com.tangsong404.reachnews.domain.APIError
 import com.tangsong404.reachnews.domain.Channel
 import com.tangsong404.reachnews.domain.L10n
 import com.tangsong404.reachnews.domain.Schedule
+import com.tangsong404.reachnews.features.connectors.ConnectorSettingsScreen
 import com.tangsong404.reachnews.state.ChannelEditor
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -100,6 +101,8 @@ fun ChannelEditView(
     var isDeleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<APIError?>(null) }
     var showsConnectorPicker by remember { mutableStateOf(false) }
+    var showsCredentialConfirm by remember { mutableStateOf(false) }
+    var connectorDetailID by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(channel.id) {
         val stored = env.channelColors.effectiveIndex(channel.id)
@@ -107,6 +110,28 @@ fun ChannelEditView(
         editor.currentColorIndex = stored
         if (env.channels.collectorSkills.isEmpty()) {
             env.channels.loadCreationOptions()
+        }
+        env.connectors.load()
+    }
+
+    val activeConnectorDetailID = connectorDetailID
+    if (activeConnectorDetailID != null) {
+        ConnectorSettingsScreen(
+            store = env.connectors,
+            initialConnectorID = activeConnectorDetailID,
+            onBack = { connectorDetailID = null }
+        )
+        return
+    }
+
+    val unconfiguredConnectors = env.connectors.unconfiguredConnectors(editor.draft.collectorSkillIDs)
+
+    fun saveChannel() {
+        scope.launch {
+            editor.save()?.let { updated ->
+                onSaved(updated)
+                onBack()
+            }
         }
     }
 
@@ -166,11 +191,10 @@ fun ChannelEditView(
                         enabled = editor.hasChanges,
                         loading = editor.isSaving,
                         onClick = {
-                            scope.launch {
-                                editor.save()?.let { updated ->
-                                    onSaved(updated)
-                                    onBack()
-                                }
+                            if (unconfiguredConnectors.isNotEmpty()) {
+                                showsCredentialConfirm = true
+                            } else {
+                                saveChannel()
                             }
                         }
                     )
@@ -262,6 +286,10 @@ fun ChannelEditView(
                         pool.filter { editor.draft.collectorSkillIDs.contains(it.id) }
                     }
                     ConnectorIconStack(skills = selectedSkills)
+                    UnconfiguredConnectorRows(
+                        connectors = unconfiguredConnectors,
+                        onOpenConnector = { connectorID -> connectorDetailID = connectorID }
+                    )
                     if (editor.draft.collectorSkillIDs.isEmpty() && channel.collectorSkillIDs.isNotEmpty()) {
                         Text(
                             text = L10n.string("collector.bindingRequired", locale),
@@ -297,6 +325,21 @@ fun ChannelEditView(
             selection = editor.draft.collectorSkillIDs,
             onSelectionChange = { editor.draft = editor.draft.copy(collectorSkillIDs = it) },
             onDismiss = { showsConnectorPicker = false }
+        )
+    }
+
+    if (showsCredentialConfirm && unconfiguredConnectors.isNotEmpty()) {
+        UnconfiguredConnectorAlertDialog(
+            connectors = unconfiguredConnectors,
+            onGoConnect = {
+                showsCredentialConfirm = false
+                unconfiguredConnectors.firstOrNull()?.let { connectorDetailID = it.id }
+            },
+            onContinue = {
+                showsCredentialConfirm = false
+                saveChannel()
+            },
+            onCancel = { showsCredentialConfirm = false }
         )
     }
 

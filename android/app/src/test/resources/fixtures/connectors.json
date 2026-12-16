@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "id": "skl_x",
+      "name": "x-research",
+      "kind": "skill",
+      "description": "X research collector",
+      "iconUrl": null,
+      "version": "abc123",
+      "keys": [
+        { "key": "X_COOKIE", "configured": false }
+      ],
+      "connected": false
+    },
+    {
+      "id": "skl_dev",
+      "name": "dev-news",
+      "kind": "skill",
+      "description": "Developer news collector",
+      "iconUrl": "https://reachapi.niuma.art/icons/dev.svg",
+      "version": "def456",
+      "keys": [],
+      "connected": true
+    },
+    {
+      "id": "skl_fin",
+      "name": "finance-news",
+      "kind": "skill",
+      "description": "Finance collector",
+      "iconUrl": null,
+      "version": "ghi789",
+      "keys": [
+        { "key": "HEYBOX_COOKIE", "configured": true },
+        { "key": "XHS_COOKIE", "configured": true }
+      ],
+      "connected": true
+    }
+  ],
+  "nextCursor": "3"
+}

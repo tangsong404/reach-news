@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.AlertDialog
@@ -87,6 +88,7 @@ import kotlin.math.roundToInt
 @Composable
 fun MeView(
     onOpenSaved: () -> Unit,
+    onOpenConnectors: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenHelpAbout: () -> Unit,
     onOpenConnection: () -> Unit
@@ -207,6 +209,12 @@ fun MeView(
                     title = L10n.string("me.saved", locale),
                     badge = env.saved.savedIDs.size.takeIf { it > 0 }?.toString(),
                     onClick = onOpenSaved
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = Palette.line, modifier = Modifier.padding(start = 48.dp))
+                MeRow(
+                    icon = Icons.Outlined.Link,
+                    title = L10n.string("me.connectors", locale),
+                    onClick = onOpenConnectors
                 )
                 HorizontalDivider(thickness = 0.5.dp, color = Palette.line, modifier = Modifier.padding(start = 48.dp))
                 MeRow(
