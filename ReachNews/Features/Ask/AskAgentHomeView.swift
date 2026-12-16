@@ -23,6 +23,7 @@ struct AskAgentHomeView: View {
     @State private var visible = false
     @State private var floatingHeaderHeight: CGFloat = 60
     @State private var identityFrame: CGRect = .zero
+    @State private var showsConnectorSettings = false
 
     var body: some View {
         ZStack {
@@ -51,15 +52,34 @@ struct AskAgentHomeView: View {
         // The identity is an owner-level control, not part of a context's .id.
         // A legitimate refresh can retire old chat content while a tap is down.
         .overlay(alignment: .top) {
-            if agentStore.available && !agentStore.restricted {
-                AskIdentityButton {
-                    guard agentStore.available, !agentStore.restricted else { return }
-                    managementDestination = .management
+            ZStack(alignment: .top) {
+                if agentStore.available && !agentStore.restricted {
+                    AskIdentityButton {
+                        guard agentStore.available, !agentStore.restricted else { return }
+                        managementDestination = .management
+                    }
+                    .background(KeyboardDismissExclusionFrame(frame: $identityFrame))
+                    .padding(.horizontal, 12).padding(.vertical, 4)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { floatingHeaderHeight = $0 }
                 }
-                .background(KeyboardDismissExclusionFrame(frame: $identityFrame))
-                .padding(.horizontal, 12).padding(.vertical, 4)
-                .fixedSize(horizontal: true, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { floatingHeaderHeight = $0 }
+                HStack {
+                    Button {
+                        showsConnectorSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Palette.ink)
+                            .frame(width: 44, height: 44)
+                            .glassEffect(.regular, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(L10n.string("ask.openConnectorSettings", locale: locale)))
+                    .accessibilityIdentifier("agent-open-settings")
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
@@ -84,6 +104,11 @@ struct AskAgentHomeView: View {
             agentStore.setSceneActive(phase == .active)
             if phase == .active && visible { Task { await activateAgent() } }
             else if phase != .active { agentStore.suspend() }
+        }
+        .sheet(isPresented: $showsConnectorSettings) {
+            NavigationStack {
+                ConnectorListView(onClose: { showsConnectorSettings = false })
+            }
         }
         .navigationDestination(item: $managementDestination) { destination in
             switch destination {

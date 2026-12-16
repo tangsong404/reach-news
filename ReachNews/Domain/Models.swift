@@ -389,10 +389,42 @@ struct Material: Identifiable, Equatable, Hashable {
 
 // MARK: - 连接器
 
+struct ConnectorKey: Identifiable, Equatable, Hashable {
+    let key: String
+    var configured: Bool
+
+    var id: String { key }
+    var displayName: String { key }
+}
+
 struct Connector: Identifiable, Equatable, Hashable {
     let id: String
     let name: String
-    let kind: String
+    var kind: String = "skill"
+    var description: String = ""
+    var iconURLPath: String? = nil
+    var version: String = ""
+    var keys: [ConnectorKey] = []
+    var connected: Bool = true
+
+    var hasKeys: Bool { !keys.isEmpty }
+    var allKeysConfigured: Bool { keys.isEmpty || keys.allSatisfy(\.configured) }
+    var requiresConnection: Bool { hasKeys && !allKeysConfigured }
+}
+
+struct ConnectorCredentials: Equatable {
+    let id: String
+    var name: String
+    var keys: [ConnectorKey]
+
+    var connected: Bool { keys.isEmpty || keys.allSatisfy(\.configured) }
+    var requiresConnection: Bool { !keys.isEmpty && !connected }
+}
+
+struct ConnectorCredentialChange: Equatable {
+    let key: String
+    let configured: Bool
+    let changed: Bool
 }
 
 /// 频道内嵌的连接器条目。`name` 可能为 null（已从代码移除），此时提示失效而不是显示 UUID。

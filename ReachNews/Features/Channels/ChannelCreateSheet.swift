@@ -41,6 +41,9 @@ struct ChannelCreateSheet: View {
     @State private var selectedColorIndex: Int = 0
     @State private var showCollectorValidation = false
     @State private var enabled = false
+    @State private var connectorTarget: Connector?
+    @State private var pendingSubmit = false
+    @State private var pendingUnconfigured: [Connector] = []
 
     /// 只校验必填文本；连接器缺失在提交时提示，不提前禁用按钮。
     private var canSubmit: Bool {
@@ -116,7 +119,7 @@ struct ChannelCreateSheet: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        Task { await submit() }
+                        Task { await requestSubmit() }
                     } label: {
                         if store.isCreating {
                             ProgressView().controlSize(.small)
@@ -145,9 +148,32 @@ struct ChannelCreateSheet: View {
         }
         .task {
             await store.loadCreationOptions()
+            await env.connectorStore.load()
             // 默认挑一个当前用得最少的颜色。
             selectedColorIndex = env.channelColors.suggestedIndex()
             applyEventDraftIfNeeded()
+        }
+        .alert(
+            L10n.string("connector.unconfigured.title", locale: locale),
+            isPresented: Binding(get: { pendingSubmit }, set: { if !$0 { pendingSubmit = false } })
+        ) {
+            Button(L10n.string("connector.action.goConnect", locale: locale)) {
+                connectorTarget = pendingUnconfigured.first
+                pendingSubmit = false
+            }
+            Button(L10n.string("connector.action.continue", locale: locale)) {
+                pendingSubmit = false
+                Task { await performSubmit() }
+            }
+            Button(L10n.string("common.cancel", locale: locale), role: .cancel) { pendingSubmit = false }
+        } message: {
+            Text(L10n.format("connector.unconfigured.message", locale: locale,
+                             pendingUnconfigured.map(\.name).joined(separator: "、")))
+        }
+        .sheet(item: $connectorTarget, onDismiss: { Task { await env.connectorStore.load() } }) { connector in
+            NavigationStack {
+                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectorTarget = nil })
+            }
         }
         .accessibilityIdentifier("channel-create-sheet")
     }
@@ -160,7 +186,7 @@ struct ChannelCreateSheet: View {
         prompt = TrackedEventDraft.prompt(heading: eventHeading, locale: locale)
     }
 
-    private func submit() async {
+    private func requestSubmit() async {
         guard !store.isCreating else { return }
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
               !prompt.trimmingCharacters(in: .whitespaces).isEmpty else { return }
@@ -169,6 +195,17 @@ struct ChannelCreateSheet: View {
             showCollectorValidation = true
             return
         }
+        let unconfigured = env.connectorStore.unconfiguredConnectors(for: Array(selectedCollectorSkillIDs))
+        guard unconfigured.isEmpty else {
+            pendingUnconfigured = unconfigured
+            pendingSubmit = true
+            return
+        }
+        await performSubmit()
+    }
+
+    private func performSubmit() async {
+        guard !store.isCreating else { return }
         if let created = await store.create(
             name: name.trimmingCharacters(in: .whitespaces),
             prompt: prompt.trimmingCharacters(in: .whitespaces),
@@ -203,6 +240,21 @@ struct ChannelCreateSheet: View {
                 ids: selectedCollectorSkillIDs.sorted(), skills: store.collectorSkills
             ))
             .accessibilityIdentifier("channel-create-connector-preview")
+
+            let unconfigured = env.connectorStore.unconfiguredConnectors(for: selectedCollectorSkillIDs.sorted())
+            if !unconfigured.isEmpty {
+                HStack(spacing: 8) {
+                    Text(L10n.string("connector.notConnected", locale: locale))
+                        .font(typography.footnote)
+                        .foregroundStyle(Palette.failedForeground)
+                    Button(L10n.string("connector.action.goConnect", locale: locale)) {
+                        connectorTarget = unconfigured.first
+                    }
+                    .font(typography.heading(12))
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("channel-create-go-connect")
+                }
+            }
 
             // 用户还没提交时不报错；只有点了创建仍为空才提示。
             if showCollectorValidation && enabled && !hasAvailableSelection {

@@ -76,6 +76,10 @@ struct ErrorEnvelope: Decodable {
         case .channelQuotaExceeded: return .channelQuotaExceeded(error.message)
         case .collectorMigrationRequired, .collectorSkillRequired, .invalidCollectorSkill:
             return .collectorConfiguration(APIErrorCode.parse(error.code), error.message)
+        case .invalidCredential, .credentialNotPermitted, .invalidCredentialKey,
+             .skillDisabled, .skillDeleted, .collectorRoleRequired, .shellEntrypointRequired,
+             .collectorUnavailable, .skillApprovalRequired, .skillNotFound, .methodNotAllowed:
+            return .connectorCredential(APIErrorCode.parse(error.code), error.message)
         case .unknown: return .server(error.message)
         }
     }
@@ -306,14 +310,63 @@ struct BriefDTO: Decodable {
 
 // MARK: - 连接器
 
+struct ConnectorKeyDTO: Decodable {
+    let key: String
+    let configured: Bool
+
+    func toDomain() -> ConnectorKey {
+        ConnectorKey(key: key, configured: configured)
+    }
+}
+
 struct ConnectorDTO: Decodable {
     let id: String
     let name: String
     let kind: String?
+    let description: String?
+    let iconUrl: String?
+    let version: String?
+    let keys: [ConnectorKeyDTO]?
+    let connected: Bool?
 
     func toDomain() -> Connector {
-        Connector(id: id, name: name, kind: kind ?? "")
+        let mapped = (keys ?? []).map { $0.toDomain() }
+        return Connector(
+            id: id,
+            name: name,
+            kind: kind ?? "skill",
+            description: description ?? "",
+            iconURLPath: iconUrl,
+            version: version ?? "",
+            keys: mapped,
+            connected: connected ?? (mapped.isEmpty || mapped.allSatisfy(\.configured))
+        )
     }
+}
+
+struct ConnectorCredentialsDTO: Decodable {
+    let id: String
+    let name: String
+    let keys: [ConnectorKeyDTO]
+
+    func toDomain() -> ConnectorCredentials {
+        ConnectorCredentials(id: id, name: name, keys: keys.map { $0.toDomain() })
+    }
+}
+
+struct ConnectorCredentialDeleteDTO: Decodable {
+    let key: String
+    let configured: Bool
+    let changed: Bool?
+
+    func toDomain() -> ConnectorCredentialChange {
+        ConnectorCredentialChange(key: key, configured: configured, changed: changed ?? false)
+    }
+}
+
+struct ConnectorCredentialBody: Encodable {
+    let key: String
+    let value: String
 }
 
 // MARK: - 素材

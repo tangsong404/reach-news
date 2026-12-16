@@ -7,6 +7,11 @@ import SwiftUI
 struct ChannelEditView: View {
     @AppTypography private var typography
 
+    private enum PendingOperation: Equatable {
+        case save
+        case setEnabled(Bool)
+    }
+
     let channel: Channel
     @State private var editor: ChannelEditor
     var onSaved: (Channel) -> Void
@@ -24,6 +29,9 @@ struct ChannelEditView: View {
     @State private var isDeleting = false
     @State private var deleteError: APIError?
     @State private var showsCollectorPicker = false
+    @State private var connectorTarget: Connector?
+    @State private var pendingOperation: PendingOperation?
+    @State private var pendingUnconfigured: [Connector] = []
 
     var body: some View {
         content
@@ -60,6 +68,30 @@ struct ChannelEditView: View {
                 editor.currentColorIndex = stored
                 if env.channels.collectorSkills.isEmpty {
                     await env.channels.loadCreationOptions()
+                }
+                await env.connectorStore.load()
+            }
+            .alert(
+                L10n.string("connector.unconfigured.title", locale: locale),
+                isPresented: Binding(get: { pendingOperation != nil }, set: { if !$0 { pendingOperation = nil } })
+            ) {
+                Button(L10n.string("connector.action.goConnect", locale: locale)) {
+                    connectorTarget = pendingUnconfigured.first
+                    pendingOperation = nil
+                }
+                Button(L10n.string("connector.action.continue", locale: locale)) {
+                    let operation = pendingOperation
+                    pendingOperation = nil
+                    if let operation { Task { await perform(operation) } }
+                }
+                Button(L10n.string("common.cancel", locale: locale), role: .cancel) { pendingOperation = nil }
+            } message: {
+                Text(L10n.format("connector.unconfigured.message", locale: locale,
+                                 pendingUnconfigured.map(\.name).joined(separator: "、")))
+            }
+            .sheet(item: $connectorTarget, onDismiss: { Task { await env.connectorStore.load() } }) { connector in
+                NavigationStack {
+                    ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectorTarget = nil })
                 }
             }
             .accessibilityIdentifier("channel-edit-view")
@@ -149,12 +181,7 @@ struct ChannelEditView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button {
-                    Task {
-                        if let updated = await editor.setEnabled(!editor.original.enabled) {
-                            env.channels.replace(updated)
-                            onSaved(updated)
-                        }
-                    }
+                    Task { await requestToggle(!editor.original.enabled) }
                 } label: {
                     Label(L10n.string(editor.original.enabled ? "channel.action.disable" : "channel.action.enable", locale: locale),
                           systemImage: editor.original.enabled ? "pause.circle" : "play.circle")
@@ -175,12 +202,7 @@ struct ChannelEditView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button {
-                Task {
-                    if let updated = await editor.save() {
-                        onSaved(updated)
-                        dismiss()
-                    }
-                }
+                Task { await requestSave() }
             } label: {
                 if editor.isSaving {
                     ProgressView().controlSize(.small)
@@ -192,6 +214,42 @@ struct ChannelEditView: View {
             }
             .disabled(!editor.hasChanges || editor.isSaving || editor.isSettingEnabled || (editor.draft.enabled && !hasAvailableSelection))
             .accessibilityIdentifier("channel-edit-save")
+        }
+    }
+
+    private func requestSave() async {
+        guard editor.hasChanges else { return }
+        let unconfigured = env.connectorStore.unconfiguredConnectors(for: editor.draft.collectorSkillIDs)
+        guard unconfigured.isEmpty else {
+            pendingUnconfigured = unconfigured
+            pendingOperation = .save
+            return
+        }
+        await perform(.save)
+    }
+
+    private func requestToggle(_ enabled: Bool) async {
+        let unconfigured = env.connectorStore.unconfiguredConnectors(for: editor.draft.collectorSkillIDs)
+        guard unconfigured.isEmpty else {
+            pendingUnconfigured = unconfigured
+            pendingOperation = .setEnabled(enabled)
+            return
+        }
+        await perform(.setEnabled(enabled))
+    }
+
+    private func perform(_ operation: PendingOperation) async {
+        switch operation {
+        case .save:
+            if let updated = await editor.save() {
+                onSaved(updated)
+                dismiss()
+            }
+        case .setEnabled(let enabled):
+            if let updated = await editor.setEnabled(enabled) {
+                env.channels.replace(updated)
+                onSaved(updated)
+            }
         }
     }
 
@@ -242,6 +300,21 @@ struct ChannelEditView: View {
                 skills: env.channels.collectorSkills + channel.collectorSkills
             ))
             .accessibilityIdentifier("channel-edit-connector-preview")
+
+            let unconfigured = env.connectorStore.unconfiguredConnectors(for: editor.draft.collectorSkillIDs)
+            if !unconfigured.isEmpty {
+                HStack(spacing: 8) {
+                    Text(L10n.string("connector.notConnected", locale: locale))
+                        .font(typography.footnote)
+                        .foregroundStyle(Palette.failedForeground)
+                    Button(L10n.string("connector.action.goConnect", locale: locale)) {
+                        connectorTarget = unconfigured.first
+                    }
+                    .font(typography.heading(12))
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("channel-edit-go-connect")
+                }
+            }
 
             // 仅当原本有连接器、被用户清空时提示；新频道本来就空，不该一进来就报错。
             if editor.draft.enabled && !hasAvailableSelection {

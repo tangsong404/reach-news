@@ -11,6 +11,7 @@ final class AppEnvironment {
     let session: SessionStore
     let feed: BriefFeedStore
     let channels: ChannelStore
+    let connectorStore: ConnectorStore
     let saved: SavedStore
     let settings: SettingsStore
     let channelColors: ChannelColorStore
@@ -36,6 +37,7 @@ final class AppEnvironment {
         self.preferences = preferences
         self.feed = BriefFeedStore(client: client, preferences: preferences)
         self.channels = ChannelStore(client: client)
+        self.connectorStore = ConnectorStore(client: client)
         self.saved = SavedStore(storage: savedStorage)
         self.settings = SettingsStore(client: client)
         self.channelColors = ChannelColorStore(storage: channelColorStorage)
@@ -47,6 +49,7 @@ final class AppEnvironment {
         self.profile = ProfileStore(session: session, preferences: preferences)
         self.appearance = AppearanceStore(preferences: preferences)
         self.savedFeed = SavedFeedStore(client: client)
+        self.connectorStore.onUnauthorized = { [weak self] in self?.session.handleUnauthorized() }
     }
 
     /// 正式运行时的装配。
@@ -75,6 +78,7 @@ final class AppEnvironment {
     func validateAskIdentity() {
         let current = client.makePrivateAskClient().identity
         guard askIdentity != current else { return }
+        connectorStore.reset()
         for store in askStores.values { store.validateIdentity(); store.suspendObservation() }
         askStores.removeAll()
         agentStore?.validateIdentity(); agentStore?.suspend(); agentStore = nil

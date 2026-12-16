@@ -1,0 +1,27 @@
+{
+  "items": [
+    {
+      "id": "skl_x_research",
+      "name": "x-research",
+      "kind": "skill",
+      "description": "X 搜索",
+      "iconUrl": null,
+      "version": "v1",
+      "keys": [
+        { "key": "X_COOKIE", "configured": false }
+      ],
+      "connected": false
+    },
+    {
+      "id": "skl_dev_news",
+      "name": "dev-news",
+      "kind": "skill",
+      "description": "无需凭据",
+      "iconUrl": null,
+      "version": "v1",
+      "keys": [],
+      "connected": true
+    }
+  ],
+  "nextCursor": null
+}

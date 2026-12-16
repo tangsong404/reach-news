@@ -85,7 +85,10 @@ enum Endpoint {
     case ask(briefID: String)
     case cursor(since: Date?)
     case allBriefs(cursor: String?, limit: Int)
-    case connectors
+    case connectors(cursor: String?, limit: Int)
+    case connectorCredentials(id: String)
+    case connectorCredential(id: String)
+    case connectorCredentialKey(id: String, key: String)
     case collectorSkills(cursor: String?, limit: Int)
     case subscribe(channelID: String)
     case fork(channelID: String)
@@ -130,6 +133,12 @@ enum Endpoint {
             return "/api/v1/briefs"
         case .connectors:
             return "/api/v1/connectors"
+        case .connectorCredentials(let id):
+            return "/api/v1/connectors/\(id)/credentials"
+        case .connectorCredential(let id):
+            return "/api/v1/connectors/\(id)/credentials"
+        case .connectorCredentialKey(let id, let key):
+            return "/api/v1/connectors/\(id)/credentials/\(key)"
         case .collectorSkills:
             return "/api/v1/collector-skills"
         case .subscribe(let channelID):
@@ -162,7 +171,7 @@ enum Endpoint {
             // discover 只接受 1 或 true；其他值等同于普通列表，因此只在这里显式加。
             if discover { items.append(URLQueryItem(name: "discover", value: "1")) }
             return items
-        case .collectorSkills(let cursor, let limit):
+        case .connectors(let cursor, let limit), .collectorSkills(let cursor, let limit):
             return Pagination.queryItems(cursor: cursor, limit: limit)
         case .askHistory(_, let cursor, let limit):
             return Pagination.queryItems(cursor: cursor, limit: limit)
@@ -173,7 +182,8 @@ enum Endpoint {
         case .cursor(let since):
             return [URLQueryItem(name: "since", value: PollingBaseline.sinceString(since))]
         case .health, .login, .logout, .createChannel, .channel, .brief, .material, .run, .ask,
-             .connectors, .subscribe, .fork, .settings, .register, .me, .mePassword, .avatar,
+             .connectorCredentials, .connectorCredential, .connectorCredentialKey,
+             .subscribe, .fork, .settings, .register, .me, .mePassword, .avatar,
              .captchaConfig, .emailCode, .resetPassword:
             return []
         }
@@ -537,9 +547,39 @@ final class APIClient {
         return dto.id
     }
 
+    func connectors(cursor: String? = nil, limit: Int = Pagination.maxLimit) async throws -> Page<Connector> {
+        let envelope: PageEnvelope<ConnectorDTO> = try await get(.connectors(cursor: cursor, limit: limit))
+        return Page(items: envelope.items.map { $0.toDomain() },
+                    nextCursor: Pagination.sanitizedCursor(envelope.nextCursor))
+    }
+
     func connectors() async throws -> [Connector] {
-        let envelope: PageEnvelope<ConnectorDTO> = try await get(Endpoint.connectors)
-        return envelope.items.map { $0.toDomain() }
+        var cursor: String?
+        var seen = Set<String>()
+        var items: [Connector] = []
+        repeat {
+            let page = try await connectors(cursor: cursor)
+            items.append(contentsOf: page.items)
+            cursor = page.nextCursor
+            if let cursor, !seen.insert(cursor).inserted { break }
+        } while cursor != nil
+        return items
+    }
+
+    func connectorCredentials(id: String) async throws -> ConnectorCredentials {
+        let dto: ConnectorCredentialsDTO = try await get(.connectorCredentials(id: id))
+        return dto.toDomain()
+    }
+
+    func updateConnectorCredential(id: String, key: String, value: String) async throws -> ConnectorKey {
+        let body = try JSONEncoder().encode(ConnectorCredentialBody(key: key, value: value))
+        let dto: ConnectorKeyDTO = try await send(.connectorCredential(id: id), method: "POST", body: body)
+        return dto.toDomain()
+    }
+
+    func deleteConnectorCredential(id: String, key: String) async throws -> ConnectorCredentialChange {
+        let dto: ConnectorCredentialDeleteDTO = try await send(.connectorCredentialKey(id: id, key: key), method: "DELETE", body: nil)
+        return dto.toDomain()
     }
 
     // MARK: 订阅

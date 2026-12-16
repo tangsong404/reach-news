@@ -551,6 +551,7 @@ extension APIError {
             case .collectorSkillRequired: return "error.collectorSkillRequired"
             default: return "error.invalidCollectorSkill"
             }
+        case .connectorCredential(_, _): return "error.connectorCredential"
         }
     }
 
@@ -560,7 +561,8 @@ extension APIError {
         case .invalidConnector(let message), .invalidInput(let message), .busy(let message),
              .badRequest(let message), .server(let message), .removed(let message),
              .notPublished(let message), .ownChannel(let message), .subscriberReadOnly(let message),
-             .channelQuotaExceeded(let message), .collectorConfiguration(_, let message):
+             .channelQuotaExceeded(let message), .collectorConfiguration(_, let message),
+             .connectorCredential(_, let message):
             return message.isEmpty ? nil : message
         case .transport(let message):
             return message.isEmpty ? nil : message

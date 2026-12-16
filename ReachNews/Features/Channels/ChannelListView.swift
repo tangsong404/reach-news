@@ -96,6 +96,7 @@ struct ChannelListView: View {
         }
         .task {
             await env.channels.load()
+            await env.connectorStore.load()
         }
         .onDisappear {
             env.channels.stopPolling()
@@ -318,6 +319,7 @@ private struct MineChannelCard: View {
     @Environment(\.appLocale) private var locale
     @Environment(AppEnvironment.self) private var env
     @AppTypography private var typography
+    @State private var connectTarget: Connector?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -352,11 +354,46 @@ private struct MineChannelCard: View {
                 .disabled(isPending)
                 .accessibilityIdentifier(channel.canEdit ? "channel-toggle-\(channel.id)" : "channel-unsubscribe-\(channel.id)")
             }
+            if channel.canEdit,
+               let missing = env.connectorStore.unconfiguredConnectors(for: channel.collectorSkillIDs).first {
+                InlineNotice(
+                    text: L10n.string("connector.notConnected", locale: locale),
+                    detail: missing.name,
+                    kind: .warning
+                )
+                Button(L10n.string("connector.action.goConnect", locale: locale)) {
+                    connectTarget = missing
+                }
+                .buttonStyle(.pressable)
+                .font(typography.heading(12))
+                .accessibilityIdentifier("channel-card-go-connect-\(channel.id)")
+            }
+            if let run, run.state == .failed,
+               let reason = run.missedReason?.rawValue, !reason.isEmpty {
+                InlineNotice(text: reason, kind: .error)
+                let credentialFailure = reason.contains("尚未连接")
+                    || reason.contains("凭据无法解密")
+                    || reason.contains("采集权限或版本已改变")
+                if channel.canEdit, credentialFailure,
+                   let target = env.connectorStore.connectors.first(where: { channel.collectorSkillIDs.contains($0.id) }) {
+                    Button(L10n.string("connector.action.goConnect", locale: locale)) {
+                        connectTarget = target
+                    }
+                    .buttonStyle(.pressable)
+                    .font(typography.heading(12))
+                    .accessibilityIdentifier("channel-run-go-connect-\(channel.id)")
+                }
+            }
         }
         .padding(.horizontal, 15).padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: Radius.medium).fill(surface))
         .overlay { RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(stroke, lineWidth: 1) }
         .accessibilityElement(children: .contain)
+        .sheet(item: $connectTarget, onDismiss: { Task { await env.connectorStore.load() } }) { connector in
+            NavigationStack {
+                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectTarget = nil })
+            }
+        }
     }
 }
 

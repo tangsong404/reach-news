@@ -46,6 +46,8 @@ struct MeView: View {
                     AppearanceReadingView(preferences: env.preferences)
                 case .account:
                     AccountDetailView(session: env.session)
+                case .connectors:
+                    ConnectorListView()
                 case .help:
                     HelpAboutView()
                 }
@@ -79,6 +81,17 @@ struct MeView: View {
 
             Section {
                 VStack(spacing: 0) {
+                    Button { path.append(MeDestination.connectors) } label: {
+                        SettingsRow(
+                            title: L10n.string("me.connectors", locale: locale),
+                            systemImage: "link"
+                        )
+                    }
+                    .accessibilityIdentifier("me-connectors")
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    Divider().padding(.leading, 58)
+
                     Button { path.append(MeDestination.saved) } label: {
                         SettingsRow(
                             title: L10n.string("me.saved", locale: locale),
@@ -131,6 +144,7 @@ enum MeDestination: Hashable {
     case saved
     case preferences
     case help
+    case connectors
     /// 账号卡片点进去的个人页：资料、头像、密码与退出登录都在这里。
     case account
 }
