@@ -40,7 +40,7 @@ struct ConnectorListView: View {
                     ForEach(store.connectors) { connector in
                         if connector.hasKeys {
                             NavigationLink {
-                                ConnectorDestinationView(connector: connector)
+                                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name)
                             } label: {
                                 connectorRow(connector)
                             }
@@ -89,21 +89,7 @@ struct ConnectorListView: View {
     }
 }
 
-// MARK: - 连接器详情
-
-/// 只有一个待填写键时直接展示凭据输入；需要逐键管理时进入详情。
-struct ConnectorDestinationView: View {
-    let connector: Connector
-    var onClose: (() -> Void)? = nil
-
-    var body: some View {
-        if let key = connector.singleUnconfiguredKey {
-            ConnectorCredentialEditorView(connectorID: connector.id, key: key)
-        } else {
-            ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: onClose)
-        }
-    }
-}
+// MARK: - 连接器详情与凭据输入
 
 struct ConnectorDetailView: View {
     let connectorID: String
@@ -114,9 +100,10 @@ struct ConnectorDetailView: View {
     @Environment(\.appLocale) private var locale
     @Environment(\.dismiss) private var dismiss
     @AppTypography private var typography
-    @State private var editingKey: ConnectorKey?
+    @State private var inputs: [String: String] = [:]
     @State private var pendingUnbind: ConnectorKey?
     @State private var leftUnavailable = false
+    @State private var showsConnected = false
 
     var body: some View {
         let store = env.connectorStore
@@ -124,31 +111,38 @@ struct ConnectorDetailView: View {
         let entryBlocked = store.detailError?.blocksConnectorEntry == true
             || store.saveError?.blocksConnectorEntry == true
             || store.unbindError?.blocksConnectorEntry == true
+        let entries = saveEntries(for: detail)
+        let canSave = !entries.isEmpty && !store.isSaving && !entryBlocked
+
         Group {
             if store.isLoadingDetail && detail == nil {
                 LoadingLine(text: L10n.string("common.loading", locale: locale))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let detail {
-                if let error = store.detailError ?? store.unbindError {
-                    InlineNotice(text: error.detailText ?? L10n.string(error.messageKey, locale: locale), kind: .error)
-                        .padding(.horizontal, Space.l)
-                        .padding(.top, Space.s)
-                }
-                if detail.keys.isEmpty {
-                    Text(L10n.string("connector.noKeys", locale: locale))
-                        .font(typography.body(15))
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List {
-                        ForEach(detail.keys) { key in
-                            keyRow(key, entryBlocked: entryBlocked)
-                                .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        if let error = store.saveError ?? store.detailError ?? store.unbindError {
+                            InlineNotice(
+                                text: error.detailText ?? L10n.string(error.messageKey, locale: locale),
+                                kind: .error
+                            )
+                        }
+                        if detail.keys.isEmpty {
+                            Text(L10n.string("connector.noKeys", locale: locale))
+                                .font(typography.body(15))
+                                .foregroundStyle(Palette.inkSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            ForEach(detail.keys) { key in
+                                keyField(key, entryBlocked: entryBlocked, saving: store.isSaving || store.isUnbinding)
+                            }
                         }
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, Space.l)
+                    .padding(.top, Space.l)
+                    .padding(.bottom, Space.xxl)
                 }
+                .scrollDismissesKeyboard(.interactively)
             } else if let error = store.detailError {
                 MessageStateView(
                     title: L10n.string(error.messageKey, locale: locale),
@@ -168,12 +162,29 @@ struct ConnectorDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let onClose {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(L10n.string("common.done", locale: locale)) { onClose() }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(L10n.string("common.cancel", locale: locale)) { onClose() }
+                        .font(typography.body(15))
+                        .foregroundStyle(Palette.inkSecondary)
                 }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task { await save(entries) }
+                } label: {
+                    if store.isSaving { ProgressView().controlSize(.small) }
+                    else {
+                        Text(L10n.string("common.save", locale: locale))
+                            .font(typography.heading(15))
+                            .foregroundStyle(canSave ? Palette.ink : Palette.inkTertiary)
+                    }
+                }
+                .disabled(!canSave)
+                .accessibilityIdentifier("connector-credential-save")
             }
         }
         .task(id: connectorID) {
+            inputs = [:]
             store.clearSaveError()
             store.clearUnbindError()
             store.clearDetailError()
@@ -183,11 +194,6 @@ struct ConnectorDetailView: View {
             if let error, error.isConnectorUnavailable { leaveUnavailable() }
         }
         .refreshable { await store.loadDetail(id: connectorID) }
-        .sheet(item: $editingKey) { key in
-            NavigationStack {
-                ConnectorCredentialEditorView(connectorID: connectorID, key: key)
-            }
-        }
         .alert(
             L10n.string("connector.disconnect.confirm.title", locale: locale),
             isPresented: Binding(get: { pendingUnbind != nil }, set: { if !$0 { pendingUnbind = nil } })
@@ -195,144 +201,91 @@ struct ConnectorDetailView: View {
             Button(L10n.string("connector.action.disconnect", locale: locale), role: .destructive) {
                 guard let key = pendingUnbind else { return }
                 pendingUnbind = nil
-                Task { _ = await store.unbindCredential(connectorID: connectorID, key: key.key) }
+                Task {
+                    if await store.unbindCredential(connectorID: connectorID, key: key.key) {
+                        inputs[key.key] = ""
+                    }
+                }
             }
             Button(L10n.string("common.cancel", locale: locale), role: .cancel) { pendingUnbind = nil }
         } message: {
             Text(L10n.string("connector.disconnect.confirm.message", locale: locale))
         }
+        .alert(L10n.string("connector.connected", locale: locale), isPresented: $showsConnected) {
+            Button(L10n.string("common.ok", locale: locale)) { close() }
+        }
         .accessibilityIdentifier("connector-detail-\(connectorID)")
     }
 
-    private func leaveUnavailable() {
-        guard !leftUnavailable else { return }
-        leftUnavailable = true
-        if let onClose { onClose() } else { dismiss() }
+    private func saveEntries(for detail: ConnectorCredentials?) -> [(ConnectorKey, String)] {
+        guard let detail else { return [] }
+        return detail.keys.compactMap { key in
+            let value = inputs[key.key] ?? ""
+            guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return (key, value)
+        }
     }
 
-    private func keyRow(_ key: ConnectorKey, entryBlocked: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func keyField(_ key: ConnectorKey, entryBlocked: Bool, saving: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: 8) {
                 Text(key.displayName)
-                    .font(typography.body(15))
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .font(typography.label(11))
+                    .tracking(1)
+                    .foregroundStyle(Palette.inkTertiary)
                 Spacer(minLength: 8)
                 Text(L10n.string(key.configured ? "connector.connected" : "connector.notConnected", locale: locale))
                     .font(typography.footnote)
                     .foregroundStyle(key.configured ? Palette.inkSecondary : Palette.failedForeground)
             }
-            HStack(spacing: 12) {
-                if key.configured {
-                    Button(L10n.string("connector.action.update", locale: locale)) {
-                        env.connectorStore.clearSaveError()
-                        editingKey = key
-                    }
-                        .disabled(entryBlocked)
-                        .accessibilityIdentifier("connector-key-update-\(key.key)")
-                    Button(L10n.string("connector.action.disconnect", locale: locale), role: .destructive) {
-                        env.connectorStore.clearUnbindError()
-                        pendingUnbind = key
-                    }
-                        .disabled(entryBlocked)
-                        .accessibilityIdentifier("connector-key-disconnect-\(key.key)")
-                } else {
-                    Button(L10n.string("connector.action.connect", locale: locale)) {
-                        env.connectorStore.clearSaveError()
-                        editingKey = key
-                    }
-                        .disabled(entryBlocked)
-                        .accessibilityIdentifier("connector-key-connect-\(key.key)")
-                }
+            FieldBox {
+                SecureField("", text: Binding(
+                    get: { inputs[key.key] ?? "" },
+                    set: { inputs[key.key] = $0 }
+                ))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .textContentType(.oneTimeCode)
+                .disabled(entryBlocked || saving)
+                .accessibilityIdentifier("connector-credential-value-\(key.key)")
             }
-            .font(typography.body(13))
-            .buttonStyle(.borderless)
+            if key.configured {
+                Button(L10n.string("connector.action.disconnect", locale: locale), role: .destructive) {
+                    env.connectorStore.clearUnbindError()
+                    pendingUnbind = key
+                }
+                .font(typography.body(13))
+                .buttonStyle(.borderless)
+                .disabled(entryBlocked || saving)
+                .accessibilityIdentifier("connector-key-disconnect-\(key.key)")
+            }
         }
         .frame(minHeight: 44)
         .accessibilityIdentifier("connector-key-\(key.key)")
     }
-}
 
-// MARK: - 凭据输入（只写）
-
-struct ConnectorCredentialEditorView: View {
-    let connectorID: String
-    let key: ConnectorKey
-
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.appLocale) private var locale
-    @AppTypography private var typography
-    @State private var value = ""
-    @State private var showsConnected = false
-    @FocusState private var focused: Bool
-
-    private var canSave: Bool {
-        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !env.connectorStore.isSaving
-            && env.connectorStore.saveError?.blocksConnectorEntry != true
+    private func save(_ entries: [(ConnectorKey, String)]) async {
+        guard !entries.isEmpty else { return }
+        let store = env.connectorStore
+        var allSaved = true
+        for (key, value) in entries {
+            let ok = await store.saveCredential(connectorID: connectorID, key: key.key, value: value)
+            if !ok {
+                allSaved = false
+                break
+            }
+            inputs[key.key] = ""
+        }
+        if allSaved { showsConnected = true }
     }
 
-    var body: some View {
-        let store = env.connectorStore
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.s) {
-                if let error = store.saveError {
-                    InlineNotice(
-                        text: error.detailText ?? L10n.string(error.messageKey, locale: locale),
-                        kind: .error
-                    )
-                    .accessibilityIdentifier("connector-editor-error")
-                }
-                Text(key.displayName)
-                    .font(typography.label(11))
-                    .tracking(1)
-                    .foregroundStyle(Palette.inkTertiary)
-                FieldBox {
-                    SecureField("", text: $value)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textContentType(.oneTimeCode)
-                        .focused($focused)
-                        .accessibilityIdentifier("connector-credential-value")
-                }
-            }
-            .padding(.horizontal, Space.l)
-            .padding(.top, Space.l)
-        }
-        .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
-        .navigationTitle(L10n.string("connector.credential.title", locale: locale))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(L10n.string("common.cancel", locale: locale)) { dismiss() }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    focused = false
-                    Task {
-                        if await store.saveCredential(connectorID: connectorID, key: key.key, value: value) {
-                            value = ""
-                            showsConnected = true
-                        }
-                    }
-                } label: {
-                    if store.isSaving { ProgressView().controlSize(.small) }
-                    else { Text(L10n.string("common.save", locale: locale)) }
-                }
-                .disabled(!canSave)
-                .accessibilityIdentifier("connector-credential-save")
-            }
-        }
-        .alert(L10n.string("connector.connected", locale: locale), isPresented: $showsConnected) {
-            Button(L10n.string("common.ok", locale: locale)) { dismiss() }
-        }
-        .onChange(of: store.saveError) { _, error in
-            guard let error else { return }
-            if error.isConnectorUnavailable || error.blocksConnectorEntry {
-                dismiss()
-            }
-        }
-        .accessibilityIdentifier("connector-credential-editor")
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
+
+    private func leaveUnavailable() {
+        guard !leftUnavailable else { return }
+        leftUnavailable = true
+        close()
     }
 }

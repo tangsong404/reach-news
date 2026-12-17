@@ -172,7 +172,7 @@ struct ChannelCreateSheet: View {
         }
         .sheet(item: $connectorTarget, onDismiss: { Task { await env.connectorStore.load() } }) { connector in
             NavigationStack {
-                ConnectorDestinationView(connector: connector, onClose: { connectorTarget = nil })
+                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectorTarget = nil })
             }
         }
         .accessibilityIdentifier("channel-create-sheet")

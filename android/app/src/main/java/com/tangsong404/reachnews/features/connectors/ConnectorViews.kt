@@ -79,17 +79,9 @@ fun ConnectorSettingsScreen(
     initialConnectorID: String? = null
 ) {
     var selectedID by remember(initialConnectorID) { mutableStateOf(initialConnectorID) }
-    var selectedKey by remember(initialConnectorID) {
-        mutableStateOf(initialConnectorID?.let { store.connector(it)?.singleUnconfiguredKey?.key })
-    }
     val currentID = selectedID
     val leaveDetail: () -> Unit = {
-        if (initialConnectorID != null) {
-            onBack()
-        } else {
-            selectedID = null
-            selectedKey = null
-        }
+        if (initialConnectorID != null) onBack() else selectedID = null
     }
     BackHandler {
         if (currentID != null) leaveDetail() else onBack()
@@ -97,31 +89,16 @@ fun ConnectorSettingsScreen(
     if (currentID == null) {
         ConnectorListView(
             store = store,
-            onSelectConnector = { connector ->
-                selectedID = connector.id
-                selectedKey = connector.singleUnconfiguredKey?.key
-            },
+            onSelectConnector = { connector -> selectedID = connector.id },
             onBack = onBack
         )
     } else {
-        val pendingKey = selectedKey
-        if (pendingKey != null) {
-            ConnectorCredentialInputView(
-                connectorID = currentID,
-                key = pendingKey,
-                store = store,
-                onBack = leaveDetail,
-                onSaved = leaveDetail,
-                onUnavailable = leaveDetail
-            )
-        } else {
-            ConnectorDetailView(
-                connectorID = currentID,
-                store = store,
-                onBack = leaveDetail,
-                onUnavailable = leaveDetail
-            )
-        }
+        ConnectorDetailView(
+            connectorID = currentID,
+            store = store,
+            onBack = leaveDetail,
+            onUnavailable = leaveDetail
+        )
     }
 }
 
@@ -281,11 +258,13 @@ fun ConnectorDetailView(
     onUnavailable: () -> Unit = onBack
 ) {
     val locale = LocalAppLocale.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var editingKey by remember(connectorID) { mutableStateOf<String?>(null) }
+    var inputs by remember(connectorID) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var pendingUnbindKey by remember(connectorID) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(connectorID) {
+        inputs = emptyMap()
         store.clearSaveError()
         store.clearUnbindError()
         store.clearDetailError()
@@ -303,18 +282,43 @@ fun ConnectorDetailView(
     val title = store.connector(connectorID)?.name
         ?: store.detail?.name
         ?: L10n.string("me.connectors", locale)
+    val loadedDetail = store.detail?.takeIf { it.id == connectorID }
+    val entryBlocked = store.detailError?.blocksConnectorEntry() == true ||
+        store.saveError?.blocksConnectorEntry() == true ||
+        store.unbindError?.blocksConnectorEntry() == true
+    val busy = store.isSaving || store.isUnbinding || entryBlocked
+    val entries = loadedDetail?.keys?.mapNotNull { key ->
+        val value = inputs[key.key].orEmpty()
+        if (value.trim().isEmpty()) null else key.key to value
+    }.orEmpty()
+    val canSave = entries.isNotEmpty() && !store.isSaving && !entryBlocked
 
-    val currentEditingKey = editingKey
-    if (currentEditingKey != null) {
-        ConnectorCredentialInputView(
-            connectorID = connectorID,
-            key = currentEditingKey,
-            store = store,
-            onBack = { editingKey = null },
-            onSaved = { editingKey = null },
-            onUnavailable = onUnavailable
-        )
-        return
+    fun saveAll() {
+        if (entries.isEmpty() || store.isSaving || entryBlocked) return
+        scope.launch {
+            var allSaved = true
+            for ((key, value) in entries) {
+                val ok = store.saveCredential(connectorID, key, value)
+                if (!ok) {
+                    allSaved = false
+                    break
+                }
+                inputs = inputs - key
+            }
+            if (allSaved) {
+                Toast.makeText(
+                    context,
+                    L10n.string("connector.connected", locale),
+                    Toast.LENGTH_SHORT
+                ).show()
+                onBack()
+            } else {
+                val error = store.saveError
+                if (error == APIError.NotFound || error is APIError.SkillNotFound) {
+                    onUnavailable()
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -322,37 +326,37 @@ fun ConnectorDetailView(
         topBar = {
             EditorialBackTopBar(
                 title = title,
-                onBack = onBack
+                onBack = onBack,
+                trailing = {
+                    GlassPillButton(
+                        text = L10n.string("common.save", locale),
+                        enabled = canSave,
+                        loading = store.isSaving,
+                        onClick = { saveAll() },
+                        modifier = Modifier.testTag("connector_credential_save")
+                    )
+                }
             )
         }
     ) { innerPadding ->
-        val entryBlocked = store.detailError?.blocksConnectorEntry() == true ||
-            store.saveError?.blocksConnectorEntry() == true ||
-            store.unbindError?.blocksConnectorEntry() == true
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Space.l)
                 .padding(top = Space.l, bottom = Space.xxl),
-            verticalArrangement = Arrangement.spacedBy(Space.m)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            store.detailError?.let { error ->
+            (store.saveError ?: store.detailError ?: store.unbindError)?.let { error ->
                 InlineNotice(
                     text = error.detailText ?: L10n.string(error.messageKey, locale),
-                    kind = InlineNoticeKind.ERROR
-                )
-            }
-            store.unbindError?.let { error ->
-                InlineNotice(
-                    text = error.detailText ?: L10n.string(error.messageKey, locale),
-                    kind = InlineNoticeKind.ERROR
+                    kind = InlineNoticeKind.ERROR,
+                    modifier = Modifier.testTag("connector_credential_error")
                 )
             }
 
-            val detail = store.detail
-            val loadedDetail = if (detail?.id == connectorID) detail else null
             if (store.isLoadingDetail && loadedDetail == null) {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     LoadingLine(text = L10n.string("common.loading", locale))
@@ -374,24 +378,18 @@ fun ConnectorDetailView(
                 }
             } else if (loadedDetail.keys.isEmpty()) {
                 Text(
-                    text = L10n.string("connector.connected", locale),
+                    text = L10n.string("connector.noKeys", locale),
                     style = TypeFace.body(14f),
                     color = Palette.inkSecondary
                 )
             } else {
                 loadedDetail.keys.forEach { key ->
-                    ConnectorKeyRow(
+                    KeyCredentialField(
                         key = key,
+                        value = inputs[key.key].orEmpty(),
                         locale = locale,
-                        busy = store.isSaving || store.isUnbinding || entryBlocked,
-                        onFill = {
-                            store.clearSaveError()
-                            editingKey = key.key
-                        },
-                        onUpdate = {
-                            store.clearSaveError()
-                            editingKey = key.key
-                        },
+                        enabled = !busy,
+                        onValueChange = { value -> inputs = inputs + (key.key to value) },
                         onUnbind = {
                             store.clearUnbindError()
                             pendingUnbindKey = key.key
@@ -428,7 +426,9 @@ fun ConnectorDetailView(
                         pendingUnbindKey = null
                         scope.launch {
                             val ok = store.unbindCredential(connectorID, key)
-                            if (!ok) {
+                            if (ok) {
+                                inputs = inputs - key
+                            } else {
                                 val error = store.unbindError
                                 if (error == APIError.NotFound || error is APIError.SkillNotFound) {
                                     onUnavailable()
@@ -461,34 +461,30 @@ fun ConnectorDetailView(
 }
 
 @Composable
-private fun ConnectorKeyRow(
+private fun KeyCredentialField(
     key: ConnectorKey,
+    value: String,
     locale: Locale,
-    busy: Boolean,
-    onFill: () -> Unit,
-    onUpdate: () -> Unit,
+    enabled: Boolean,
+    onValueChange: (String) -> Unit,
     onUnbind: () -> Unit
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(Palette.surface)
-            .border(0.5.dp, Palette.line, shape)
-            .padding(horizontal = Space.l, vertical = 12.dp)
             .testTag("connector_key_${key.key}"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.xs)
+        verticalArrangement = Arrangement.spacedBy(Space.s)
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.s)
         ) {
             Text(
-                text = key.key,
-                style = TypeFace.body(15f),
-                color = Palette.ink,
+                text = key.displayName,
+                style = TypeFace.label(11f).copy(letterSpacing = 1.sp),
+                color = Palette.inkTertiary,
+                modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -501,20 +497,29 @@ private fun ConnectorKeyRow(
                 color = if (key.configured) Palette.inkSecondary else Palette.failedForeground
             )
         }
+        FieldBox {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                enabled = enabled,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                textStyle = TypeFace.body(15f).copy(color = Palette.ink),
+                cursorBrush = SolidColor(Palette.ink),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("connector_credential_input_${key.key}")
+            )
+        }
         if (key.configured) {
             TextButton(
-                enabled = !busy,
-                modifier = Modifier.testTag("connector_key_update_${key.key}"),
-                onClick = onUpdate
-            ) {
-                Text(
-                    text = L10n.string("connector.update", locale),
-                    style = TypeFace.label(12f),
-                    color = Palette.ink
-                )
-            }
-            TextButton(
-                enabled = !busy,
+                enabled = enabled,
                 modifier = Modifier.testTag("connector_key_unbind_${key.key}"),
                 onClick = onUnbind
             ) {
@@ -523,138 +528,6 @@ private fun ConnectorKeyRow(
                     style = TypeFace.label(12f),
                     color = Palette.failedForeground
                 )
-            }
-        } else {
-            TextButton(
-                enabled = !busy,
-                modifier = Modifier.testTag("connector_key_fill_${key.key}"),
-                onClick = onFill
-            ) {
-                Text(
-                    text = L10n.string("connector.fill", locale),
-                    style = TypeFace.label(12f),
-                    color = Palette.ink
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun ConnectorCredentialInputView(
-    connectorID: String,
-    key: String,
-    store: ConnectorStore,
-    onBack: () -> Unit,
-    onSaved: () -> Unit,
-    onUnavailable: () -> Unit = onBack
-) {
-    val locale = LocalAppLocale.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var value by remember(connectorID, key) { mutableStateOf("") }
-
-    BackHandler(enabled = !store.isSaving) {
-        onBack()
-    }
-
-    LaunchedEffect(connectorID, key) {
-        store.clearSaveError()
-    }
-
-    val entryDisabled = store.saveError?.blocksConnectorEntry() == true
-    val canSave = value.trim().isNotEmpty() && !store.isSaving && !entryDisabled
-
-    fun save() {
-        if (!canSave) return
-        val submitted = value
-        scope.launch {
-            val ok = store.saveCredential(connectorID, key, submitted)
-            if (ok) {
-                value = ""
-                Toast.makeText(
-                    context,
-                    L10n.string("connector.connected", locale),
-                    Toast.LENGTH_SHORT
-                ).show()
-                onSaved()
-            } else {
-                val error = store.saveError
-                if (error != null && error.blocksConnectorEntry()) {
-                    onBack()
-                } else if (error == APIError.NotFound || error is APIError.SkillNotFound) {
-                    onUnavailable()
-                }
-            }
-        }
-    }
-
-    val title = store.connector(connectorID)?.name
-        ?: store.detail?.name
-        ?: L10n.string("me.connectors", locale)
-
-    Scaffold(
-        containerColor = Palette.canvas,
-        topBar = {
-            EditorialBackTopBar(
-                title = title,
-                onBack = onBack,
-                trailing = {
-                    GlassPillButton(
-                        text = L10n.string("common.save", locale),
-                        enabled = canSave,
-                        loading = store.isSaving,
-                        onClick = { save() },
-                        modifier = Modifier.testTag("connector_credential_save")
-                    )
-                }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.l)
-                .padding(top = Space.l, bottom = Space.xxl),
-            verticalArrangement = Arrangement.spacedBy(Space.l)
-        ) {
-            store.saveError?.let { error ->
-                InlineNotice(
-                    text = error.detailText ?: L10n.string(error.messageKey, locale),
-                    kind = InlineNoticeKind.ERROR,
-                    modifier = Modifier.testTag("connector_credential_error")
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                Text(
-                    text = key,
-                    style = TypeFace.label(11f).copy(letterSpacing = 1.sp),
-                    color = Palette.inkTertiary
-                )
-                FieldBox {
-                    BasicTextField(
-                        value = value,
-                        onValueChange = { value = it },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.None,
-                            autoCorrectEnabled = false,
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { save() }),
-                        textStyle = TypeFace.body(15f).copy(color = Palette.ink),
-                        cursorBrush = SolidColor(Palette.ink),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("connector_credential_input")
-                    )
-                }
             }
         }
     }

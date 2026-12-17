@@ -550,32 +550,6 @@ class ConnectorTests {
     }
 
     @Test
-    fun connectorSingleUnconfiguredKeyOnlyWhenExactlyOneMissing() {
-        assertEquals(
-            "A",
-            Connector(
-                "x",
-                "x-research",
-                keys = listOf(ConnectorKey("A", false), ConnectorKey("B", true))
-            ).singleUnconfiguredKey?.key
-        )
-        assertNull(
-            Connector(
-                "x",
-                "x-research",
-                keys = listOf(ConnectorKey("A", false), ConnectorKey("B", false))
-            ).singleUnconfiguredKey
-        )
-        assertNull(
-            Connector(
-                "x",
-                "x-research",
-                keys = listOf(ConnectorKey("A", true))
-            ).singleUnconfiguredKey
-        )
-    }
-
-    @Test
     fun channelConnectorFailureMatcherIdentifiesCredentialFailuresAndTargets() {
         val channel = Channel(
             id = "chn_x",

@@ -24,6 +24,7 @@ struct AskAgentHomeView: View {
     @State private var visible = false
     @State private var floatingHeaderHeight: CGFloat = 60
     @State private var identityFrame: CGRect = .zero
+    @State private var leadingControlsFrame: CGRect = .zero
     @State private var showsConnectorSettings = false
 
     var body: some View {
@@ -65,32 +66,35 @@ struct AskAgentHomeView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { floatingHeaderHeight = $0 }
                 }
                 HStack(spacing: 8) {
-                    if !isRoot {
+                    HStack(spacing: 8) {
+                        if !isRoot {
+                            Button {
+                                dismiss()
+                            } label: {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(Palette.ink)
+                                    .frame(width: 44, height: 44)
+                                    .glassEffect(.regular, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(L10n.string("ask.nav.back", locale: locale)))
+                            .accessibilityIdentifier("agent-back")
+                        }
                         Button {
-                            dismiss()
+                            showsConnectorSettings = true
                         } label: {
-                            Image(systemName: "chevron.left")
+                            Image(systemName: "link")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Palette.ink)
                                 .frame(width: 44, height: 44)
                                 .glassEffect(.regular, in: Circle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(L10n.string("ask.nav.back", locale: locale)))
-                        .accessibilityIdentifier("agent-back")
+                        .accessibilityLabel(Text(L10n.string("me.connectors", locale: locale)))
+                        .accessibilityIdentifier("agent-open-settings")
                     }
-                    Button {
-                        showsConnectorSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Palette.ink)
-                            .frame(width: 44, height: 44)
-                            .glassEffect(.regular, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(L10n.string("ask.openConnectorSettings", locale: locale)))
-                    .accessibilityIdentifier("agent-open-settings")
+                    .background(KeyboardDismissExclusionFrame(frame: $leadingControlsFrame))
                     Spacer()
                 }
                 .padding(.horizontal, 12)
@@ -98,7 +102,7 @@ struct AskAgentHomeView: View {
             }
         }
         .background(Theme.canvas(for: env.appearance.style, mode: env.appearance.mode))
-        .dismissKeyboardOnBackgroundTap(excluding: [identityFrame])
+        .dismissKeyboardOnBackgroundTap(excluding: [identityFrame, leadingControlsFrame])
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)

@@ -104,6 +104,12 @@ class ConnectorUiTest {
         }
     }
 
+    private fun waitForTagAbsent(tag: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
     @Test
     fun connectorListDetailSavesAndUnbinds() {
         var configured = false
@@ -142,10 +148,9 @@ class ConnectorUiTest {
         compose.onNodeWithTag("connector_connect_skl_dev", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("connector_connect_skl_x", useUnmergedTree = true).performClick()
 
-        waitForTag("connector_credential_input")
-        compose.onNodeWithTag("connector_key_fill_X_COOKIE", useUnmergedTree = true).assertDoesNotExist()
+        waitForTag("connector_credential_input_X_COOKIE")
         compose.onNodeWithTag("connector_credential_save", useUnmergedTree = true).assertIsNotEnabled()
-        compose.onNodeWithTag("connector_credential_input", useUnmergedTree = true)
+        compose.onNodeWithTag("connector_credential_input_X_COOKIE", useUnmergedTree = true)
             .performTextInput("auth_token=a; ct0=b")
         compose.onNodeWithTag("connector_credential_save", useUnmergedTree = true).performClick()
 
@@ -154,12 +159,48 @@ class ConnectorUiTest {
         compose.onNodeWithTag("connector_row_skl_x", useUnmergedTree = true).performClick()
 
         waitForTag("connector_key_unbind_X_COOKIE")
-        compose.onNodeWithTag("connector_key_update_X_COOKIE", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("connector_credential_input_X_COOKIE", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("connector_key_unbind_X_COOKIE", useUnmergedTree = true).performClick()
 
         waitForTag("connector_unbind_confirm")
         compose.onNodeWithTag("connector_unbind_confirm", useUnmergedTree = true).performClick()
-        waitForTag("connector_key_fill_X_COOKIE")
+        waitForTagAbsent("connector_key_unbind_X_COOKIE")
+    }
+
+    @Test
+    fun connectorWithTwoKeysShowsBothCredentialInputsTogether() {
+        val directory = """{"items":[
+            {"id":"skl_two","name":"two-keys","kind":"skill","description":"","iconUrl":null,"version":"v1",
+             "keys":[{"key":"A_COOKIE","configured":false},{"key":"B_COOKIE","configured":false}],"connected":false}
+        ],"nextCursor":null}"""
+        val detail = """{"id":"skl_two","name":"two-keys",
+            "keys":[{"key":"A_COOKIE","configured":false},{"key":"B_COOKIE","configured":false}]}"""
+        val transport = UiTransport { request ->
+            val path = request.url.substringAfter("reachapi.niuma.art")
+            when {
+                request.method == "GET" && path == "/api/v1/connectors/skl_two/credentials" ->
+                    HttpResponseData(200, detail)
+                request.method == "GET" && path.startsWith("/api/v1/connectors") ->
+                    HttpResponseData(200, directory)
+                else -> HttpResponseData(404, """{"error":{"code":"not_found","message":"unexpected"}}""")
+            }
+        }
+        val env = makeEnvironment(transport)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalAppEnvironment provides env,
+                LocalAppLocale provides Locale.SIMPLIFIED_CHINESE
+            ) {
+                MaterialTheme {
+                    ConnectorSettingsScreen(store = env.connectors, onBack = {})
+                }
+            }
+        }
+
+        waitForTag("connector_row_skl_two")
+        compose.onNodeWithTag("connector_connect_skl_two", useUnmergedTree = true).performClick()
+        waitForTag("connector_credential_input_A_COOKIE")
+        compose.onNodeWithTag("connector_credential_input_B_COOKIE", useUnmergedTree = true).assertExists()
     }
 
     @Test

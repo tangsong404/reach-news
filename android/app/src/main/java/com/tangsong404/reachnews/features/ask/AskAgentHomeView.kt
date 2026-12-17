@@ -45,8 +45,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -202,7 +202,7 @@ fun AskAgentHomeView(
                             onClick = onBack
                         )
                         NavCircleButton(
-                            icon = Icons.Outlined.Tune,
+                            icon = Icons.Outlined.Link,
                             label = L10n.string("me.connectors", locale),
                             onClick = { showsConnectors = true },
                             modifier = Modifier.testTag("ask_connector_settings")
@@ -210,7 +210,7 @@ fun AskAgentHomeView(
                     }
                 } else {
                     NavCircleButton(
-                        icon = Icons.Outlined.Tune,
+                        icon = Icons.Outlined.Link,
                         label = L10n.string("me.connectors", locale),
                         onClick = { showsConnectors = true },
                         modifier = Modifier.testTag("ask_connector_settings")
