@@ -108,6 +108,22 @@ enum APIErrorCode: Equatable {
     case notPublished
     case ownChannel
     case subscriberReadOnly
+    /// 自建频道数超出档位上限（403）。
+    case channelQuotaExceeded
+    case collectorMigrationRequired
+    case collectorSkillRequired
+    case invalidCollectorSkill
+    case invalidCredential
+    case credentialNotPermitted
+    case invalidCredentialKey
+    case skillDisabled
+    case skillDeleted
+    case collectorRoleRequired
+    case shellEntrypointRequired
+    case collectorUnavailable
+    case skillApprovalRequired
+    case skillNotFound
+    case methodNotAllowed
     case unknown(String)
 
     static func parse(_ raw: String) -> APIErrorCode {
@@ -124,6 +140,21 @@ enum APIErrorCode: Equatable {
         case "not_published": return .notPublished
         case "own_channel": return .ownChannel
         case "subscriber_read_only": return .subscriberReadOnly
+        case "channel_quota_exceeded": return .channelQuotaExceeded
+        case "collector_migration_required": return .collectorMigrationRequired
+        case "collector_skill_required": return .collectorSkillRequired
+        case "invalid_collector_skill": return .invalidCollectorSkill
+        case "invalid_credential": return .invalidCredential
+        case "credential_not_permitted": return .credentialNotPermitted
+        case "invalid_credential_key": return .invalidCredentialKey
+        case "skill_disabled": return .skillDisabled
+        case "skill_deleted": return .skillDeleted
+        case "collector_role_required": return .collectorRoleRequired
+        case "shell_entrypoint_required": return .shellEntrypointRequired
+        case "collector_unavailable": return .collectorUnavailable
+        case "skill_approval_required": return .skillApprovalRequired
+        case "skill_not_found": return .skillNotFound
+        case "method_not_allowed": return .methodNotAllowed
         default: return .unknown(raw)
         }
     }
@@ -142,6 +173,21 @@ enum APIErrorCode: Equatable {
         case .notPublished: return "not_published"
         case .ownChannel: return "own_channel"
         case .subscriberReadOnly: return "subscriber_read_only"
+        case .channelQuotaExceeded: return "channel_quota_exceeded"
+        case .collectorMigrationRequired: return "collector_migration_required"
+        case .collectorSkillRequired: return "collector_skill_required"
+        case .invalidCollectorSkill: return "invalid_collector_skill"
+        case .invalidCredential: return "invalid_credential"
+        case .credentialNotPermitted: return "credential_not_permitted"
+        case .invalidCredentialKey: return "invalid_credential_key"
+        case .skillDisabled: return "skill_disabled"
+        case .skillDeleted: return "skill_deleted"
+        case .collectorRoleRequired: return "collector_role_required"
+        case .shellEntrypointRequired: return "shell_entrypoint_required"
+        case .collectorUnavailable: return "collector_unavailable"
+        case .skillApprovalRequired: return "skill_approval_required"
+        case .skillNotFound: return "skill_not_found"
+        case .methodNotAllowed: return "method_not_allowed"
         case .unknown(let value): return value
         }
     }
@@ -197,6 +243,12 @@ enum APIError: Error, Equatable {
     case ownChannel(String)
     /// 订阅频道只读：修改频道或触发运行被拒。
     case subscriberReadOnly(String)
+    /// 自建频道数已达档位上限；不是网络错误，界面应引导删除或升级。
+    case channelQuotaExceeded(String)
+    case collectorConfiguration(APIErrorCode, String)
+    case connectorCredential(APIErrorCode, String)
+
+    static var collectorMigrationRequired: APIError { .collectorConfiguration(.collectorMigrationRequired, "") }
 
     var errorCode: APIErrorCode? {
         switch self {
@@ -212,6 +264,8 @@ enum APIError: Error, Equatable {
         case .notPublished: return .notPublished
         case .ownChannel: return .ownChannel
         case .subscriberReadOnly: return .subscriberReadOnly
+        case .channelQuotaExceeded: return .channelQuotaExceeded
+        case .collectorConfiguration(let code, _), .connectorCredential(let code, _): return code
         case .offline, .transport, .decodingFailed, .invalidConfiguration: return nil
         }
     }

@@ -35,3 +35,6 @@ ReachNews.xcodeproj/
 .comet-state-transaction.json
 # <<< Comet managed project state <<<
 dist/
+
+# Local development credentials — never commit
+/docs/credentials.local.md

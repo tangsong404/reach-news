@@ -1,0 +1,4 @@
+schema: comet.native.delta.v1
+capability: ios-client
+base_version: 1
+operations: []

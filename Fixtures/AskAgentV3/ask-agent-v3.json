@@ -1,0 +1,1505 @@
+{
+  "fixtureVersion": 1,
+  "protocolVersion": 3,
+  "provenance": {
+    "kind": "normative-synthetic",
+    "productionObserved": false,
+    "realModelCalls": false,
+    "description": "Fixed fictional identifiers, timestamps and content; cases are independent source-aligned API examples, not production/model execution evidence."
+  },
+  "cases": [
+    {
+      "id": "save_continues",
+      "description": "SAVE leaves active context and generation intact; later message queues in the original context and cannot mutate snapshot.",
+      "steps": [
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/snapshots",
+          "body": {
+            "requestId": "save-demo-001",
+            "expectedConversationId": "aconv_demo_current",
+            "name": "资料讨论存档"
+          },
+          "status": 201,
+          "responseType": "SaveReceipt",
+          "response": {
+            "snapshot": {
+              "id": "asnap_00000000-0000-4000-8000-000000000001",
+              "name": "资料讨论存档",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "available": true,
+              "status": "available",
+              "fileCount": 0,
+              "bytes": 0,
+              "readOnly": true
+            },
+            "conversation": {
+              "id": "aconv_demo_current",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "agent": {
+              "id": "aagent_demo_owner",
+              "userId": "user_demo_owner",
+              "activeConversationId": "aconv_demo_current",
+              "userPrompt": "偏好简洁回答",
+              "promptVersion": 1,
+              "contextGeneration": 1,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z",
+              "contextStatus": "available"
+            },
+            "reused": false,
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_current",
+              "epoch": "aagent_demo_owner:1",
+              "revision": 1,
+              "phase": "idle",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/messages",
+          "body": {
+            "message": "继续讨论",
+            "requestId": "msg-demo-001",
+            "sourceBriefId": null
+          },
+          "status": 202,
+          "responseType": "AgentMessageReceipt",
+          "response": {
+            "agent": {
+              "id": "aagent_demo_owner",
+              "userId": "user_demo_owner",
+              "activeConversationId": "aconv_demo_current",
+              "userPrompt": "偏好简洁回答",
+              "promptVersion": 1,
+              "contextGeneration": 1,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z",
+              "contextStatus": "available"
+            },
+            "conversation": {
+              "id": "aconv_demo_current",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "execution": {
+              "id": "aexec_demo_turn",
+              "conversationId": "aconv_demo_current",
+              "messageId": "amsg_demo_user",
+              "requestId": "msg-demo-001",
+              "status": "queued",
+              "cancelRequestedAt": null,
+              "leaseUntil": null,
+              "error": null,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z",
+              "waitingRequestId": null,
+              "resumeReason": null,
+              "contextGeneration": 1,
+              "sourceBriefId": null,
+              "personalPromptVersion": 1
+            },
+            "message": {
+              "id": "amsg_demo_user",
+              "conversationId": "aconv_demo_current",
+              "executionId": "aexec_demo_turn",
+              "seq": 1,
+              "role": "user",
+              "text": "继续讨论",
+              "status": "completed",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "kind": "text",
+              "proposalId": null,
+              "decision": null,
+              "segmentSeq": null,
+              "isFinal": null
+            },
+            "reused": false,
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_current",
+              "epoch": "aagent_demo_owner:1",
+              "revision": 2,
+              "phase": "queued",
+              "queueCount": 1,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "clear_without_save",
+      "description": "CLEAR switches to empty independent context, preserving Agent identity and personal prompt; no snapshot in receipt.",
+      "steps": [
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/clear",
+          "body": {
+            "requestId": "clear-demo-001",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 200,
+          "responseType": "ClearReceipt",
+          "response": {
+            "conversation": {
+              "id": "aconv_demo_empty",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "agent": {
+              "id": "aagent_demo_owner",
+              "userId": "user_demo_owner",
+              "activeConversationId": "aconv_demo_empty",
+              "userPrompt": "偏好简洁回答",
+              "promptVersion": 1,
+              "contextGeneration": 2,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:01:00.000Z",
+              "contextStatus": "available"
+            },
+            "reused": false,
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_empty",
+              "epoch": "aagent_demo_owner:2",
+              "revision": 2,
+              "phase": "idle",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "archive_saves_and_clears",
+      "description": "ARCHIVE saves original context then activates a new empty context.",
+      "steps": [
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/archive",
+          "body": {
+            "requestId": "archive-demo-001",
+            "expectedConversationId": "aconv_demo_current",
+            "name": "资料讨论存档"
+          },
+          "status": 201,
+          "responseType": "SaveReceipt",
+          "response": {
+            "conversation": {
+              "id": "aconv_demo_empty",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "agent": {
+              "id": "aagent_demo_owner",
+              "userId": "user_demo_owner",
+              "activeConversationId": "aconv_demo_empty",
+              "userPrompt": "偏好简洁回答",
+              "promptVersion": 1,
+              "contextGeneration": 2,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:01:00.000Z",
+              "contextStatus": "available"
+            },
+            "reused": false,
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_empty",
+              "epoch": "aagent_demo_owner:2",
+              "revision": 2,
+              "phase": "idle",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            },
+            "snapshot": {
+              "id": "asnap_00000000-0000-4000-8000-000000000001",
+              "name": "资料讨论存档",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "available": true,
+              "status": "available",
+              "fileCount": 0,
+              "bytes": 0,
+              "readOnly": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "restore_saves_current_then_copies",
+      "description": "Nonempty current context first gets a safety snapshot; restored snapshot is copied to a new context, never merged or resumed.",
+      "steps": [
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/snapshots/asnap_00000000-0000-4000-8000-000000000001/restore",
+          "body": {
+            "requestId": "restore-demo-001",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 200,
+          "responseType": "RestoreReceipt",
+          "response": {
+            "snapshot": {
+              "id": "asnap_00000000-0000-4000-8000-000000000001",
+              "name": "资料讨论存档",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "available": true,
+              "status": "available",
+              "fileCount": 0,
+              "bytes": 0,
+              "readOnly": true
+            },
+            "conversation": {
+              "id": "aconv_demo_restored",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "safetySnapshotId": "asnap_00000000-0000-4000-8000-000000000002",
+            "agent": {
+              "id": "aagent_demo_owner",
+              "userId": "user_demo_owner",
+              "activeConversationId": "aconv_demo_restored",
+              "userPrompt": "偏好简洁回答",
+              "promptVersion": 1,
+              "contextGeneration": 2,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:01:00.000Z",
+              "contextStatus": "available"
+            },
+            "reused": false,
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_restored",
+              "epoch": "aagent_demo_owner:2",
+              "revision": 8,
+              "phase": "idle",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "busy_never_implicitly_cancels",
+      "description": "Queued, running and waiting_approval all block context operations; no auto-cancel and no successful context receipt.",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/state",
+          "status": 200,
+          "responseType": "AgentState",
+          "response": {
+            "agentId": "aagent_demo_owner",
+            "conversationId": "aconv_demo_current",
+            "epoch": "aagent_demo_owner:1",
+            "revision": 1,
+            "phase": "queued",
+            "queueCount": 1,
+            "activeExecutionId": null,
+            "waitingRequestId": null,
+            "runningActivity": null
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/snapshots",
+          "body": {
+            "requestId": "busy-queued-save",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 409,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "context_busy",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/state",
+          "status": 200,
+          "responseType": "AgentState",
+          "response": {
+            "agentId": "aagent_demo_owner",
+            "conversationId": "aconv_demo_current",
+            "epoch": "aagent_demo_owner:1",
+            "revision": 2,
+            "phase": "running",
+            "queueCount": 0,
+            "activeExecutionId": "aexec_demo_turn",
+            "waitingRequestId": null,
+            "runningActivity": null
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/clear",
+          "body": {
+            "requestId": "busy-running-clear",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 409,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "context_busy",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/state",
+          "status": 200,
+          "responseType": "AgentState",
+          "response": {
+            "agentId": "aagent_demo_owner",
+            "conversationId": "aconv_demo_current",
+            "epoch": "aagent_demo_owner:1",
+            "revision": 3,
+            "phase": "waiting_approval",
+            "queueCount": 0,
+            "activeExecutionId": "aexec_demo_turn",
+            "waitingRequestId": "aprop_demo_waiting",
+            "runningActivity": null
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/archive",
+          "body": {
+            "requestId": "busy-waiting-archive",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 409,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "context_busy",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/snapshots/asnap_00000000-0000-4000-8000-000000000001/restore",
+          "body": {
+            "requestId": "busy-waiting-restore",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 409,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "context_busy",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "source_restricted_profile_and_clear",
+      "description": "Revoked source hides context and snapshot content but not own Agent/profile metadata. SAVE/RESTORE fail; CLEAR may escape to a new empty context when not busy.",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/agent",
+          "status": 200,
+          "responseType": "Agent",
+          "response": {
+            "id": "aagent_demo_owner",
+            "userId": "user_demo_owner",
+            "activeConversationId": "aconv_demo_current",
+            "userPrompt": "偏好简洁回答",
+            "promptVersion": 1,
+            "contextGeneration": 1,
+            "createdAt": "2026-12-04T06:00:00.000Z",
+            "updatedAt": "2026-12-04T06:00:00.000Z",
+            "contextStatus": "restricted"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask",
+          "status": 200,
+          "responseType": "AgentBootstrap",
+          "response": {
+            "protocolVersion": 3,
+            "capabilities": {
+              "approvalContinuation": true,
+              "askPromptEditable": true,
+              "persistentAgent": true,
+              "contextSnapshots": true,
+              "messageSegments": true,
+              "personalPrompt": true
+            },
+            "agent": {
+              "id": "aagent_demo_owner",
+              "userId": "user_demo_owner",
+              "activeConversationId": "aconv_demo_current",
+              "userPrompt": "偏好简洁回答",
+              "promptVersion": 1,
+              "contextGeneration": 1,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z",
+              "contextStatus": "restricted"
+            },
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": null,
+              "epoch": "aagent_demo_owner:1",
+              "revision": 9,
+              "phase": "restricted",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            },
+            "context": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/conversations/aconv_demo_current",
+          "status": 403,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "source_access_revoked",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/snapshots",
+          "status": 200,
+          "responseType": "SnapshotList",
+          "response": {
+            "items": [
+              {
+                "id": "asnap_00000000-0000-4000-8000-000000000001",
+                "name": "资料讨论存档",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "available": false,
+                "status": "restricted",
+                "fileCount": 0,
+                "bytes": 0,
+                "readOnly": true
+              }
+            ],
+            "hasMore": false,
+            "nextCursor": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/snapshots/asnap_00000000-0000-4000-8000-000000000001",
+          "status": 403,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "source_access_revoked",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/snapshots",
+          "body": {
+            "requestId": "restricted-save",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 403,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "source_access_revoked",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/snapshots/asnap_00000000-0000-4000-8000-000000000001/restore",
+          "body": {
+            "requestId": "restricted-restore",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 403,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "source_access_revoked",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/ask/clear",
+          "body": {
+            "requestId": "restricted-clear",
+            "expectedConversationId": "aconv_demo_current"
+          },
+          "status": 200,
+          "responseType": "ClearReceipt",
+          "response": {
+            "conversation": {
+              "id": "aconv_demo_empty",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "agent": {
+              "id": "aagent_demo_owner",
+              "userId": "user_demo_owner",
+              "activeConversationId": "aconv_demo_empty",
+              "userPrompt": "偏好简洁回答",
+              "promptVersion": 1,
+              "contextGeneration": 2,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:01:00.000Z",
+              "contextStatus": "available"
+            },
+            "reused": false,
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_empty",
+              "epoch": "aagent_demo_owner:2",
+              "revision": 10,
+              "phase": "idle",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "state_sequence_and_two_bubbles",
+      "description": "Agent event cursor 301..305 is not conversation cursor 41..43 or message seq 1..3. Complete tool preamble + final have distinct IDs and explicit segmentSeq; multiline preamble is one bubble.",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/events",
+          "query": {
+            "after": 0,
+            "limit": 100
+          },
+          "status": 200,
+          "responseType": "AgentEventPage",
+          "response": {
+            "status": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_current",
+              "epoch": "aagent_demo_owner:1",
+              "revision": 5,
+              "phase": "idle",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            },
+            "events": [
+              {
+                "id": 301,
+                "type": "agent.status",
+                "payload": {
+                  "agentId": "aagent_demo_owner",
+                  "conversationId": "aconv_demo_current",
+                  "epoch": "aagent_demo_owner:1",
+                  "revision": 1,
+                  "phase": "queued",
+                  "queueCount": 1,
+                  "activeExecutionId": null,
+                  "waitingRequestId": null,
+                  "runningActivity": null
+                },
+                "createdAt": "2026-12-04T06:00:00.000Z"
+              },
+              {
+                "id": 302,
+                "type": "agent.status",
+                "payload": {
+                  "agentId": "aagent_demo_owner",
+                  "conversationId": "aconv_demo_current",
+                  "epoch": "aagent_demo_owner:1",
+                  "revision": 2,
+                  "phase": "running",
+                  "queueCount": 0,
+                  "activeExecutionId": "aexec_demo_turn",
+                  "waitingRequestId": null,
+                  "runningActivity": null
+                },
+                "createdAt": "2026-12-04T06:00:00.000Z"
+              },
+              {
+                "id": 303,
+                "type": "agent.status",
+                "payload": {
+                  "agentId": "aagent_demo_owner",
+                  "conversationId": "aconv_demo_current",
+                  "epoch": "aagent_demo_owner:1",
+                  "revision": 3,
+                  "phase": "tool_running",
+                  "queueCount": 0,
+                  "activeExecutionId": "aexec_demo_turn",
+                  "waitingRequestId": null,
+                  "runningActivity": {
+                    "id": "act_demo_read",
+                    "toolName": "read_file",
+                    "title": "读取对话文件",
+                    "status": "running"
+                  }
+                },
+                "createdAt": "2026-12-04T06:00:00.000Z"
+              },
+              {
+                "id": 304,
+                "type": "agent.status",
+                "payload": {
+                  "agentId": "aagent_demo_owner",
+                  "conversationId": "aconv_demo_current",
+                  "epoch": "aagent_demo_owner:1",
+                  "revision": 4,
+                  "phase": "running",
+                  "queueCount": 0,
+                  "activeExecutionId": "aexec_demo_turn",
+                  "waitingRequestId": null,
+                  "runningActivity": null
+                },
+                "createdAt": "2026-12-04T06:00:00.000Z"
+              },
+              {
+                "id": 305,
+                "type": "agent.status",
+                "payload": {
+                  "agentId": "aagent_demo_owner",
+                  "conversationId": "aconv_demo_current",
+                  "epoch": "aagent_demo_owner:1",
+                  "revision": 5,
+                  "phase": "idle",
+                  "queueCount": 0,
+                  "activeExecutionId": null,
+                  "waitingRequestId": null,
+                  "runningActivity": null
+                },
+                "createdAt": "2026-12-04T06:01:00.000Z"
+              }
+            ],
+            "nextEventId": 305,
+            "hasMore": false
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/conversations/aconv_demo_current",
+          "query": {
+            "after": 40,
+            "messageAfter": 0,
+            "executionAfter": 0,
+            "activityAfter": 0,
+            "proposalAfter": 0,
+            "artifactAfter": 0,
+            "limit": 100
+          },
+          "status": 200,
+          "responseType": "ContextSnapshot",
+          "response": {
+            "protocolVersion": 3,
+            "capabilities": {
+              "approvalContinuation": true,
+              "askPromptEditable": true,
+              "persistentAgent": true,
+              "contextSnapshots": true,
+              "messageSegments": true
+            },
+            "conversation": {
+              "id": "aconv_demo_current",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "messages": [
+              {
+                "id": "amsg_demo_user",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 1,
+                "role": "user",
+                "text": "继续讨论",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": null,
+                "isFinal": null
+              },
+              {
+                "id": "amsg_demo_preamble",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 2,
+                "role": "assistant",
+                "text": "我先读取已整理的资料。\n这仍是同一个完整气泡。",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": 1,
+                "isFinal": 0
+              },
+              {
+                "id": "amsg_demo_final",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 3,
+                "role": "assistant",
+                "text": "资料已核对，结论如下。",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:01:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": 2,
+                "isFinal": 1
+              }
+            ],
+            "events": [
+              {
+                "id": 41,
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "type": "message.created",
+                "payload": {
+                  "message": {
+                    "id": "amsg_demo_preamble",
+                    "conversationId": "aconv_demo_current",
+                    "executionId": "aexec_demo_turn",
+                    "seq": 2,
+                    "role": "assistant",
+                    "text": "我先读取已整理的资料。\n这仍是同一个完整气泡。",
+                    "status": "completed",
+                    "createdAt": "2026-12-04T06:00:00.000Z",
+                    "kind": "text",
+                    "proposalId": null,
+                    "decision": null,
+                    "segmentSeq": 1,
+                    "isFinal": 0
+                  }
+                },
+                "createdAt": "2026-12-04T06:00:00.000Z"
+              },
+              {
+                "id": 42,
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "type": "message.created",
+                "payload": {
+                  "message": {
+                    "id": "amsg_demo_final",
+                    "conversationId": "aconv_demo_current",
+                    "executionId": "aexec_demo_turn",
+                    "seq": 3,
+                    "role": "assistant",
+                    "text": "资料已核对，结论如下。",
+                    "status": "completed",
+                    "createdAt": "2026-12-04T06:01:00.000Z",
+                    "kind": "text",
+                    "proposalId": null,
+                    "decision": null,
+                    "segmentSeq": 2,
+                    "isFinal": 1
+                  }
+                },
+                "createdAt": "2026-12-04T06:01:00.000Z"
+              },
+              {
+                "id": 43,
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "type": "execution.completed",
+                "payload": {
+                  "executionId": "aexec_demo_turn",
+                  "status": "completed",
+                  "error": null
+                },
+                "createdAt": "2026-12-04T06:01:00.000Z"
+              }
+            ],
+            "executions": [
+              {
+                "id": "aexec_demo_turn",
+                "conversationId": "aconv_demo_current",
+                "messageId": "amsg_demo_user",
+                "requestId": "msg-demo-001",
+                "status": "completed",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "updatedAt": "2026-12-04T06:01:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null,
+                "contextGeneration": 1,
+                "sourceBriefId": null,
+                "personalPromptVersion": 1
+              }
+            ],
+            "activities": [],
+            "proposals": [],
+            "artifacts": [],
+            "nextEventId": 43,
+            "nextMessageSeq": 3,
+            "nextExecutionCursor": 1,
+            "nextActivityCursor": 0,
+            "nextProposalCursor": 0,
+            "nextArtifactCursor": 0,
+            "hasMore": {
+              "messages": false,
+              "events": false,
+              "executions": false,
+              "activities": false,
+              "proposals": false,
+              "artifacts": false
+            },
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_current",
+              "epoch": "aagent_demo_owner:1",
+              "revision": 5,
+              "phase": "idle",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "personal_prompt_owner_version_conflict",
+      "description": "Owner edits Agent-level personal prompt with expectedVersion. Reusing old version conflicts; queued executions keep their frozen prior personalPromptVersion.",
+      "steps": [
+        {
+          "method": "PATCH",
+          "path": "/api/v1/ask/agent",
+          "body": {
+            "prompt": "偏好详细回答",
+            "expectedVersion": 1
+          },
+          "status": 200,
+          "responseType": "Agent",
+          "response": {
+            "id": "aagent_demo_owner",
+            "userId": "user_demo_owner",
+            "activeConversationId": "aconv_demo_current",
+            "userPrompt": "偏好详细回答",
+            "promptVersion": 2,
+            "contextGeneration": 1,
+            "createdAt": "2026-12-04T06:00:00.000Z",
+            "updatedAt": "2026-12-04T06:01:00.000Z",
+            "contextStatus": "available"
+          }
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/ask/agent",
+          "body": {
+            "prompt": "另一设备的旧编辑",
+            "expectedVersion": 1
+          },
+          "status": 409,
+          "responseType": "ErrorResponse",
+          "response": {
+            "error": {
+              "code": "prompt_version_conflict",
+              "message": "Ask请求未完成，请核对当前上下文、权限及操作状态"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/agent",
+          "status": 200,
+          "responseType": "Agent",
+          "response": {
+            "id": "aagent_demo_owner",
+            "userId": "user_demo_owner",
+            "activeConversationId": "aconv_demo_current",
+            "userPrompt": "偏好详细回答",
+            "promptVersion": 2,
+            "contextGeneration": 1,
+            "createdAt": "2026-12-04T06:00:00.000Z",
+            "updatedAt": "2026-12-04T06:01:00.000Z",
+            "contextStatus": "available"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/conversations/aconv_demo_current",
+          "query": {
+            "after": 40,
+            "messageAfter": 0,
+            "executionAfter": 0,
+            "activityAfter": 0,
+            "proposalAfter": 0,
+            "artifactAfter": 0,
+            "limit": 100
+          },
+          "status": 200,
+          "responseType": "ContextSnapshot",
+          "response": {
+            "protocolVersion": 3,
+            "capabilities": {
+              "approvalContinuation": true,
+              "askPromptEditable": true,
+              "persistentAgent": true,
+              "contextSnapshots": true,
+              "messageSegments": true
+            },
+            "conversation": {
+              "id": "aconv_demo_current",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "messages": [
+              {
+                "id": "amsg_demo_user",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 1,
+                "role": "user",
+                "text": "继续讨论",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": null,
+                "isFinal": null
+              }
+            ],
+            "events": [],
+            "executions": [
+              {
+                "id": "aexec_demo_turn",
+                "conversationId": "aconv_demo_current",
+                "messageId": "amsg_demo_user",
+                "requestId": "msg-demo-001",
+                "status": "queued",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "updatedAt": "2026-12-04T06:00:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null,
+                "contextGeneration": 1,
+                "sourceBriefId": null,
+                "personalPromptVersion": 1
+              }
+            ],
+            "activities": [],
+            "proposals": [],
+            "artifacts": [],
+            "nextEventId": 0,
+            "nextMessageSeq": 1,
+            "nextExecutionCursor": 1,
+            "nextActivityCursor": 0,
+            "nextProposalCursor": 0,
+            "nextArtifactCursor": 0,
+            "hasMore": {
+              "messages": false,
+              "events": false,
+              "executions": false,
+              "activities": false,
+              "proposals": false,
+              "artifacts": false
+            },
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_current",
+              "epoch": "aagent_demo_owner:1",
+              "revision": 1,
+              "phase": "queued",
+              "queueCount": 1,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "snapshot_string_cursor_and_safe_detail",
+      "description": "Snapshot cursor is an opaque string ID ordered lexicographically. Detail contains relative file manifest and sanitized text materials, no raw model/private context or host roots.",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/snapshots",
+          "query": {
+            "limit": 1
+          },
+          "status": 200,
+          "responseType": "SnapshotList",
+          "response": {
+            "items": [
+              {
+                "id": "asnap_00000000-0000-4000-8000-000000000001",
+                "name": "资料讨论存档",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "available": true,
+                "status": "available",
+                "fileCount": 0,
+                "bytes": 0,
+                "readOnly": true
+              }
+            ],
+            "hasMore": true,
+            "nextCursor": "asnap_00000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/snapshots",
+          "query": {
+            "after": "asnap_00000000-0000-4000-8000-000000000001",
+            "limit": 1
+          },
+          "status": 200,
+          "responseType": "SnapshotList",
+          "response": {
+            "items": [
+              {
+                "id": "asnap_00000000-0000-4000-8000-000000000002",
+                "name": "Before restore",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "available": true,
+                "status": "available",
+                "fileCount": 0,
+                "bytes": 0,
+                "readOnly": true
+              }
+            ],
+            "hasMore": false,
+            "nextCursor": null
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ask/snapshots/asnap_00000000-0000-4000-8000-000000000001",
+          "status": 200,
+          "responseType": "SnapshotDetail",
+          "response": {
+            "id": "asnap_00000000-0000-4000-8000-000000000001",
+            "name": "资料讨论存档",
+            "createdAt": "2026-12-04T06:00:00.000Z",
+            "available": true,
+            "status": "available",
+            "fileCount": 1,
+            "bytes": 5,
+            "readOnly": true,
+            "files": [
+              {
+                "path": "note.txt",
+                "type": "file",
+                "bytes": 5,
+                "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+              }
+            ],
+            "version": 1,
+            "messages": [
+              {
+                "id": "amsg_demo_saved",
+                "seq": 1,
+                "role": "assistant",
+                "text": "已保存的公开文本。",
+                "status": "completed",
+                "kind": "text",
+                "createdAt": "2026-12-04T06:00:00.000Z"
+              }
+            ],
+            "activities": [],
+            "auditReceipts": [],
+            "transcript": [
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "已保存的公开文本。"
+                  }
+                ]
+              }
+            ],
+            "origins": [],
+            "eventHighWater": 12,
+            "artifacts": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "brief_alias_uses_main_agent",
+      "description": "Source-scoped legacy URL now reads and enqueues in the same main Agent, without importing old per-brief history. Alias POST receipt includes agent but not state; GET adds items text aliases.",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/v1/briefs/brief_demo_source/ask",
+          "query": {
+            "after": 40,
+            "messageAfter": 0,
+            "executionAfter": 0,
+            "activityAfter": 0,
+            "proposalAfter": 0,
+            "artifactAfter": 0,
+            "limit": 100
+          },
+          "status": 200,
+          "responseType": "BriefContextSnapshot",
+          "response": {
+            "protocolVersion": 3,
+            "capabilities": {
+              "approvalContinuation": true,
+              "askPromptEditable": true,
+              "persistentAgent": true,
+              "contextSnapshots": true,
+              "messageSegments": true
+            },
+            "conversation": {
+              "id": "aconv_demo_current",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "messages": [
+              {
+                "id": "amsg_demo_user",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 1,
+                "role": "user",
+                "text": "继续讨论",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": null,
+                "isFinal": null
+              },
+              {
+                "id": "amsg_demo_preamble",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 2,
+                "role": "assistant",
+                "text": "我先读取已整理的资料。\n这仍是同一个完整气泡。",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": 1,
+                "isFinal": 0
+              },
+              {
+                "id": "amsg_demo_final",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 3,
+                "role": "assistant",
+                "text": "资料已核对，结论如下。",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:01:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": 2,
+                "isFinal": 1
+              }
+            ],
+            "events": [
+              {
+                "id": 41,
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "type": "message.created",
+                "payload": {
+                  "message": {
+                    "id": "amsg_demo_preamble",
+                    "conversationId": "aconv_demo_current",
+                    "executionId": "aexec_demo_turn",
+                    "seq": 2,
+                    "role": "assistant",
+                    "text": "我先读取已整理的资料。\n这仍是同一个完整气泡。",
+                    "status": "completed",
+                    "createdAt": "2026-12-04T06:00:00.000Z",
+                    "kind": "text",
+                    "proposalId": null,
+                    "decision": null,
+                    "segmentSeq": 1,
+                    "isFinal": 0
+                  }
+                },
+                "createdAt": "2026-12-04T06:00:00.000Z"
+              },
+              {
+                "id": 42,
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "type": "message.created",
+                "payload": {
+                  "message": {
+                    "id": "amsg_demo_final",
+                    "conversationId": "aconv_demo_current",
+                    "executionId": "aexec_demo_turn",
+                    "seq": 3,
+                    "role": "assistant",
+                    "text": "资料已核对，结论如下。",
+                    "status": "completed",
+                    "createdAt": "2026-12-04T06:01:00.000Z",
+                    "kind": "text",
+                    "proposalId": null,
+                    "decision": null,
+                    "segmentSeq": 2,
+                    "isFinal": 1
+                  }
+                },
+                "createdAt": "2026-12-04T06:01:00.000Z"
+              },
+              {
+                "id": 43,
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "type": "execution.completed",
+                "payload": {
+                  "executionId": "aexec_demo_turn",
+                  "status": "completed",
+                  "error": null
+                },
+                "createdAt": "2026-12-04T06:01:00.000Z"
+              }
+            ],
+            "executions": [
+              {
+                "id": "aexec_demo_turn",
+                "conversationId": "aconv_demo_current",
+                "messageId": "amsg_demo_user",
+                "requestId": "msg-demo-001",
+                "status": "completed",
+                "cancelRequestedAt": null,
+                "leaseUntil": null,
+                "error": null,
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "updatedAt": "2026-12-04T06:01:00.000Z",
+                "waitingRequestId": null,
+                "resumeReason": null,
+                "contextGeneration": 1,
+                "sourceBriefId": null,
+                "personalPromptVersion": 1
+              }
+            ],
+            "activities": [],
+            "proposals": [],
+            "artifacts": [],
+            "nextEventId": 43,
+            "nextMessageSeq": 3,
+            "nextExecutionCursor": 1,
+            "nextActivityCursor": 0,
+            "nextProposalCursor": 0,
+            "nextArtifactCursor": 0,
+            "hasMore": {
+              "messages": false,
+              "events": false,
+              "executions": false,
+              "activities": false,
+              "proposals": false,
+              "artifacts": false
+            },
+            "state": {
+              "agentId": "aagent_demo_owner",
+              "conversationId": "aconv_demo_current",
+              "epoch": "aagent_demo_owner:1",
+              "revision": 5,
+              "phase": "idle",
+              "queueCount": 0,
+              "activeExecutionId": null,
+              "waitingRequestId": null,
+              "runningActivity": null
+            },
+            "items": [
+              {
+                "id": "amsg_demo_user",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 1,
+                "role": "user",
+                "text": "继续讨论",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": null,
+                "isFinal": null,
+                "message": "继续讨论"
+              },
+              {
+                "id": "amsg_demo_preamble",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 2,
+                "role": "assistant",
+                "text": "我先读取已整理的资料。\n这仍是同一个完整气泡。",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:00:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": 1,
+                "isFinal": 0,
+                "message": "我先读取已整理的资料。\n这仍是同一个完整气泡。"
+              },
+              {
+                "id": "amsg_demo_final",
+                "conversationId": "aconv_demo_current",
+                "executionId": "aexec_demo_turn",
+                "seq": 3,
+                "role": "assistant",
+                "text": "资料已核对，结论如下。",
+                "status": "completed",
+                "createdAt": "2026-12-04T06:01:00.000Z",
+                "kind": "text",
+                "proposalId": null,
+                "decision": null,
+                "segmentSeq": 2,
+                "isFinal": 1,
+                "message": "资料已核对，结论如下。"
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/briefs/brief_demo_source/ask",
+          "body": {
+            "message": "继续讨论",
+            "requestId": "brief-alias-demo-001"
+          },
+          "status": 202,
+          "responseType": "BriefMessageReceipt",
+          "response": {
+            "agent": {
+              "id": "aagent_demo_owner",
+              "userId": "user_demo_owner",
+              "activeConversationId": "aconv_demo_current",
+              "userPrompt": "偏好简洁回答",
+              "promptVersion": 1,
+              "contextGeneration": 1,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z",
+              "contextStatus": "available"
+            },
+            "conversation": {
+              "id": "aconv_demo_current",
+              "userId": "user_demo_owner",
+              "briefId": null,
+              "kind": "agent",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z"
+            },
+            "execution": {
+              "id": "aexec_demo_brief_alias",
+              "conversationId": "aconv_demo_current",
+              "messageId": "amsg_demo_user",
+              "requestId": "brief-alias-demo-001",
+              "status": "queued",
+              "cancelRequestedAt": null,
+              "leaseUntil": null,
+              "error": null,
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "updatedAt": "2026-12-04T06:00:00.000Z",
+              "waitingRequestId": null,
+              "resumeReason": null,
+              "contextGeneration": 1,
+              "sourceBriefId": "brief_demo_source",
+              "personalPromptVersion": 1
+            },
+            "message": {
+              "id": "amsg_demo_user",
+              "conversationId": "aconv_demo_current",
+              "executionId": "aexec_demo_brief_alias",
+              "seq": 1,
+              "role": "user",
+              "text": "继续讨论",
+              "status": "completed",
+              "createdAt": "2026-12-04T06:00:00.000Z",
+              "kind": "text",
+              "proposalId": null,
+              "decision": null,
+              "segmentSeq": null,
+              "isFinal": null
+            },
+            "reused": false
+          }
+        }
+      ]
+    }
+  ]
+}

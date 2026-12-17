@@ -135,6 +135,8 @@ return { items: rows.slice(offset, offset + size),
 
 ## P2｜无法枚举连接器，手机端不能创建频道
 
+> **已被 2026-12-16 契约取代**：`GET /api/v1/connectors` 现在返回已批准采集连接器与当前用户凭据状态，完整要求见 [backend-api-connector-credentials.md](backend-api-connector-credentials.md)。以下为历史记录。
+
 **现状**：`GET /api/v1/connectors` 与 `/api/v1/presets` 实测 404；`POST /api/v1/channels`、`DELETE /api/v1/channels/:id` 也 404。连接器只能在 `/admin/api/connectors`（管理员 Cookie）枚举。
 
 **对客户端的影响**：手机端创建的频道必然 `connectorIds: []`，启用后每次运行都 `missed`（`no-material`）。ADR 0004 因此决定暂不提供创建保存，`+` 入口只提示不可用。
