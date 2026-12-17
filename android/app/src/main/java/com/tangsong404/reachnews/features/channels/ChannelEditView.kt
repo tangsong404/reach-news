@@ -128,9 +128,12 @@ fun ChannelEditView(
 
     fun saveChannel() {
         scope.launch {
-            editor.save()?.let { updated ->
+            val updated = editor.save()
+            if (updated != null) {
                 onSaved(updated)
                 onBack()
+            } else {
+                env.connectors.load()
             }
         }
     }

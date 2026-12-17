@@ -549,6 +549,8 @@ class APIClient(
     }
 
     suspend fun saveConnectorCredential(id: String, key: String, value: String): ConnectorKey {
+        val parsed = baseURL.toHttpUrlOrNull() ?: throw APIError.InvalidConfiguration
+        if (!parsed.isHttps) throw APIError.InvalidConfiguration
         val body = json.encodeToString(ConnectorCredentialBody(key = key, value = value))
         val dto: ConnectorKeyDTO = send(Endpoint.ConnectorCredentialUpdate(id), method = "POST", body = body)
         return dto.toDomain()

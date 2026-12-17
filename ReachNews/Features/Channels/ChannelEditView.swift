@@ -244,11 +244,15 @@ struct ChannelEditView: View {
             if let updated = await editor.save() {
                 onSaved(updated)
                 dismiss()
+            } else {
+                await env.connectorStore.load()
             }
         case .setEnabled(let enabled):
             if let updated = await editor.setEnabled(enabled) {
                 env.channels.replace(updated)
                 onSaved(updated)
+            } else {
+                await env.connectorStore.load()
             }
         }
     }

@@ -10,9 +10,15 @@ import com.tangsong404.reachnews.data.dto.ErrorEnvelope
 import com.tangsong404.reachnews.data.dto.PageEnvelope
 import com.tangsong404.reachnews.domain.APIError
 import com.tangsong404.reachnews.domain.APIErrorCode
+import com.tangsong404.reachnews.domain.Channel
+import com.tangsong404.reachnews.domain.ChannelKind
 import com.tangsong404.reachnews.domain.Connector
 import com.tangsong404.reachnews.domain.ConnectorKey
+import com.tangsong404.reachnews.domain.Schedule
+import com.tangsong404.reachnews.features.channels.ChannelConnectorFailureMatcher
+import com.tangsong404.reachnews.state.ChannelStore
 import com.tangsong404.reachnews.state.ConnectorStore
+import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -510,5 +516,132 @@ class ConnectorTests {
         env.session.signOut()
         assertFalse(env.session.isSignedIn)
         assertTrue(env.connectors.connectors.isEmpty())
+    }
+
+    @Test
+    fun connectorSaveRejectsNonHttpsBaseUrl() = runTest {
+        val transport = StubTransport(
+            """{"key":"X_COOKIE","configured":true}""",
+            status = 200
+        )
+        val client = APIClient(
+            baseURL = "http://example.com",
+            transport = transport,
+            credentials = InMemoryCredentials()
+        )
+        val failure = runCatching {
+            client.saveConnectorCredential("skl_x", "X_COOKIE", "secret-value")
+        }.exceptionOrNull()
+        assertEquals(APIError.InvalidConfiguration, failure)
+        assertTrue(transport.recorded.isEmpty())
+    }
+
+    @Test
+    fun connectorStoreUnconfiguredOnlyIncludesIncompleteKeys() = runTest {
+        val payload = """{"items":[
+            {"id":"skl_x","name":"x-research","keys":[{"key":"X_COOKIE","configured":false},{"key":"HEYBOX_COOKIE","configured":true}],"connected":false},
+            {"id":"skl_dev","name":"dev-news","keys":[],"connected":true}
+        ],"nextCursor":null}"""
+        val store = ConnectorStore(TestClient.make(StubTransport(payload)))
+        store.load()
+        assertEquals(listOf("skl_x"), store.unconfiguredConnectors(listOf("skl_x", "skl_dev", "unknown")).map { it.id })
+        assertEquals(false, store.connector("skl_x")!!.connected)
+        assertTrue(store.connector("skl_dev")!!.connected)
+    }
+
+    @Test
+    fun channelConnectorFailureMatcherIdentifiesCredentialFailuresAndTargets() {
+        val channel = Channel(
+            id = "chn_x",
+            name = "X",
+            prompt = "",
+            tone = "",
+            schedule = Schedule(),
+            enabled = true,
+            connectorIDs = emptyList(),
+            connectors = emptyList(),
+            lastBriefAt = null,
+            kind = ChannelKind.CHANNEL,
+            createdAt = Instant.EPOCH,
+            updatedAt = Instant.EPOCH,
+            collectorSkillIDs = listOf("skl_x", "skl_other")
+        )
+        val connectors = listOf(
+            Connector("skl_x", "x-research", keys = listOf(ConnectorKey("X_COOKIE", false))),
+            Connector("skl_other", "other", keys = emptyList())
+        )
+
+        assertTrue(ChannelConnectorFailureMatcher.isCredentialFailure("尚未连接「x-research」：请在客户端填写 X_COOKIE 后重试"))
+        assertTrue(ChannelConnectorFailureMatcher.isCredentialFailure("Credential cannot be decrypted"))
+        assertTrue(ChannelConnectorFailureMatcher.isCredentialFailure("采集权限或版本已改变，请重新运行"))
+        assertFalse(ChannelConnectorFailureMatcher.isCredentialFailure(""))
+        assertFalse(ChannelConnectorFailureMatcher.isCredentialFailure("no material"))
+
+        assertEquals(
+            "skl_x",
+            ChannelConnectorFailureMatcher.connectorFor(
+                "尚未连接「x-research」：请在客户端填写 X_COOKIE 后重试",
+                channel,
+                connectors
+            )?.id
+        )
+        assertEquals(
+            "skl_x",
+            ChannelConnectorFailureMatcher.connectorFor(
+                "凭据无法解密：X_COOKIE，请在客户端重新填写",
+                channel,
+                connectors
+            )?.id
+        )
+        assertEquals(
+            "skl_x",
+            ChannelConnectorFailureMatcher.connectorFor(
+                "采集权限或版本已改变，请重新运行",
+                channel,
+                connectors
+            )?.id
+        )
+        assertNull(ChannelConnectorFailureMatcher.connectorFor("  ", channel, connectors))
+    }
+
+    @Test
+    fun channelStoreSetEnabledReturnsResultAndRollsBack() = runTest {
+        val channelJSON = """{"items":[{"id":"chn_x","name":"X","prompt":"p","tone":"","schedule":{},"enabled":true,
+            "connectorIds":[],"collectorSkillIds":["skl_x"],"lastBriefAt":null,"kind":"channel",
+            "createdAt":"2026-11-20T02:01:50.774Z","updatedAt":"2026-11-20T02:01:50.774Z"}],"nextCursor":null}"""
+        val updatedJSON = """{"id":"chn_x","name":"X","prompt":"p","tone":"","schedule":{},"enabled":false,
+            "connectorIds":[],"collectorSkillIds":["skl_x"],"lastBriefAt":null,"kind":"channel",
+            "createdAt":"2026-11-20T02:01:50.774Z","updatedAt":"2026-11-20T02:01:50.774Z"}"""
+        var failPatch = true
+        val transport = StubTransport { request ->
+            when {
+                request.method == "GET" && request.url.contains("discover=1") ->
+                    HttpResponseData(200, """{"items":[],"nextCursor":null}""")
+                request.method == "GET" && request.url.contains("/api/v1/channels") ->
+                    HttpResponseData(200, channelJSON)
+                request.method == "PATCH" &&
+                    request.url == "https://reachapi.niuma.art/api/v1/channels/chn_x" -> {
+                    if (failPatch) {
+                        HttpResponseData(403, errorBody("skill_approval_required", "connect first"))
+                    } else {
+                        HttpResponseData(200, updatedJSON)
+                    }
+                }
+                else -> HttpResponseData(404, errorBody("not_found", "unexpected"))
+            }
+        }
+        val store = ChannelStore(TestClient.make(transport))
+        store.load()
+        assertTrue(store.channel("chn_x")!!.enabled)
+
+        val failed = store.setEnabled(false, "chn_x")
+        assertFalse(failed)
+        assertTrue(store.channel("chn_x")!!.enabled)
+        assertEquals(APIErrorCode.SkillApprovalRequired, store.error?.errorCode)
+
+        failPatch = false
+        val succeeded = store.setEnabled(false, "chn_x")
+        assertTrue(succeeded)
+        assertFalse(store.channel("chn_x")!!.enabled)
     }
 }

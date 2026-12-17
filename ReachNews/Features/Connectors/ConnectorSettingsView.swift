@@ -38,13 +38,19 @@ struct ConnectorListView: View {
                             .listRowBackground(Color.clear)
                     }
                     ForEach(store.connectors) { connector in
-                        NavigationLink {
-                            ConnectorDetailView(connectorID: connector.id, connectorName: connector.name)
-                        } label: {
+                        if connector.hasKeys {
+                            NavigationLink {
+                                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name)
+                            } label: {
+                                connectorRow(connector)
+                            }
+                            .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
+                            .accessibilityIdentifier("connector-row-\(connector.id)")
+                        } else {
                             connectorRow(connector)
+                                .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
+                                .accessibilityIdentifier("connector-row-\(connector.id)")
                         }
-                        .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
-                        .accessibilityIdentifier("connector-row-\(connector.id)")
                     }
                 }
                 .listStyle(.plain)
@@ -92,13 +98,18 @@ struct ConnectorDetailView: View {
 
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
+    @Environment(\.dismiss) private var dismiss
     @AppTypography private var typography
     @State private var editingKey: ConnectorKey?
     @State private var pendingUnbind: ConnectorKey?
+    @State private var leftUnavailable = false
 
     var body: some View {
         let store = env.connectorStore
         let detail = store.detail?.id == connectorID ? store.detail : nil
+        let entryBlocked = store.detailError?.blocksConnectorEntry == true
+            || store.saveError?.blocksConnectorEntry == true
+            || store.unbindError?.blocksConnectorEntry == true
         Group {
             if store.isLoadingDetail && detail == nil {
                 LoadingLine(text: L10n.string("common.loading", locale: locale))
@@ -117,7 +128,7 @@ struct ConnectorDetailView: View {
                 } else {
                     List {
                         ForEach(detail.keys) { key in
-                            keyRow(key)
+                            keyRow(key, entryBlocked: entryBlocked)
                                 .listRowBackground(Theme.surface(for: env.appearance.style, mode: env.appearance.mode))
                         }
                     }
@@ -148,7 +159,15 @@ struct ConnectorDetailView: View {
                 }
             }
         }
-        .task(id: connectorID) { await store.loadDetail(id: connectorID) }
+        .task(id: connectorID) {
+            store.clearSaveError()
+            store.clearUnbindError()
+            store.clearDetailError()
+            await store.loadDetail(id: connectorID)
+        }
+        .onChange(of: store.detailError) { _, error in
+            if let error, error.isConnectorUnavailable { leaveUnavailable() }
+        }
         .refreshable { await store.loadDetail(id: connectorID) }
         .sheet(item: $editingKey) { key in
             NavigationStack {
@@ -171,7 +190,13 @@ struct ConnectorDetailView: View {
         .accessibilityIdentifier("connector-detail-\(connectorID)")
     }
 
-    private func keyRow(_ key: ConnectorKey) -> some View {
+    private func leaveUnavailable() {
+        guard !leftUnavailable else { return }
+        leftUnavailable = true
+        if let onClose { onClose() } else { dismiss() }
+    }
+
+    private func keyRow(_ key: ConnectorKey, entryBlocked: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(key.displayName)
@@ -185,12 +210,24 @@ struct ConnectorDetailView: View {
             }
             HStack(spacing: 12) {
                 if key.configured {
-                    Button(L10n.string("connector.action.update", locale: locale)) { editingKey = key }
+                    Button(L10n.string("connector.action.update", locale: locale)) {
+                        env.connectorStore.clearSaveError()
+                        editingKey = key
+                    }
+                        .disabled(entryBlocked)
                         .accessibilityIdentifier("connector-key-update-\(key.key)")
-                    Button(L10n.string("connector.action.disconnect", locale: locale), role: .destructive) { pendingUnbind = key }
+                    Button(L10n.string("connector.action.disconnect", locale: locale), role: .destructive) {
+                        env.connectorStore.clearUnbindError()
+                        pendingUnbind = key
+                    }
+                        .disabled(entryBlocked)
                         .accessibilityIdentifier("connector-key-disconnect-\(key.key)")
                 } else {
-                    Button(L10n.string("connector.action.connect", locale: locale)) { editingKey = key }
+                    Button(L10n.string("connector.action.connect", locale: locale)) {
+                        env.connectorStore.clearSaveError()
+                        editingKey = key
+                    }
+                        .disabled(entryBlocked)
                         .accessibilityIdentifier("connector-key-connect-\(key.key)")
                 }
             }
@@ -213,10 +250,13 @@ struct ConnectorCredentialEditorView: View {
     @Environment(\.appLocale) private var locale
     @AppTypography private var typography
     @State private var value = ""
+    @State private var showsConnected = false
     @FocusState private var focused: Bool
 
     private var canSave: Bool {
-        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !env.connectorStore.isSaving
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !env.connectorStore.isSaving
+            && env.connectorStore.saveError?.blocksConnectorEntry != true
     }
 
     var body: some View {
@@ -258,7 +298,8 @@ struct ConnectorCredentialEditorView: View {
                     focused = false
                     Task {
                         if await store.saveCredential(connectorID: connectorID, key: key.key, value: value) {
-                            dismiss()
+                            value = ""
+                            showsConnected = true
                         }
                     }
                 } label: {
@@ -267,6 +308,15 @@ struct ConnectorCredentialEditorView: View {
                 }
                 .disabled(!canSave)
                 .accessibilityIdentifier("connector-credential-save")
+            }
+        }
+        .alert(L10n.string("connector.connected", locale: locale), isPresented: $showsConnected) {
+            Button(L10n.string("common.ok", locale: locale)) { dismiss() }
+        }
+        .onChange(of: store.saveError) { _, error in
+            guard let error else { return }
+            if error.isConnectorUnavailable || error.blocksConnectorEntry {
+                dismiss()
             }
         }
         .accessibilityIdentifier("connector-credential-editor")

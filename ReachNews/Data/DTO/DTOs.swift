@@ -339,7 +339,7 @@ struct ConnectorDTO: Decodable {
             iconURLPath: iconUrl,
             version: version ?? "",
             keys: mapped,
-            connected: connected ?? (mapped.isEmpty || mapped.allSatisfy(\.configured))
+            connected: mapped.isEmpty || mapped.allSatisfy(\.configured)
         )
     }
 }
@@ -364,9 +364,12 @@ struct ConnectorCredentialDeleteDTO: Decodable {
     }
 }
 
-struct ConnectorCredentialBody: Encodable {
+struct ConnectorCredentialBody: Encodable, CustomStringConvertible, CustomDebugStringConvertible {
     let key: String
     let value: String
+
+    var description: String { "ConnectorCredentialBody(key: \(key), value: ***)" }
+    var debugDescription: String { description }
 }
 
 // MARK: - 素材

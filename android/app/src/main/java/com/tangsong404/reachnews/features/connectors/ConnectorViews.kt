@@ -303,6 +303,9 @@ fun ConnectorDetailView(
             )
         }
     ) { innerPadding ->
+        val entryBlocked = store.detailError?.blocksConnectorEntry() == true ||
+            store.saveError?.blocksConnectorEntry() == true ||
+            store.unbindError?.blocksConnectorEntry() == true
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -312,6 +315,12 @@ fun ConnectorDetailView(
                 .padding(top = Space.l, bottom = Space.xxl),
             verticalArrangement = Arrangement.spacedBy(Space.m)
         ) {
+            store.detailError?.let { error ->
+                InlineNotice(
+                    text = error.detailText ?: L10n.string(error.messageKey, locale),
+                    kind = InlineNoticeKind.ERROR
+                )
+            }
             store.unbindError?.let { error ->
                 InlineNotice(
                     text = error.detailText ?: L10n.string(error.messageKey, locale),
@@ -351,7 +360,7 @@ fun ConnectorDetailView(
                     ConnectorKeyRow(
                         key = key,
                         locale = locale,
-                        busy = store.isSaving || store.isUnbinding,
+                        busy = store.isSaving || store.isUnbinding || entryBlocked,
                         onFill = {
                             store.clearSaveError()
                             editingKey = key.key
@@ -548,7 +557,9 @@ fun ConnectorCredentialInputView(
                 onSaved()
             } else {
                 val error = store.saveError
-                if (error == APIError.NotFound || error is APIError.SkillNotFound) {
+                if (error != null && error.blocksConnectorEntry()) {
+                    onBack()
+                } else if (error == APIError.NotFound || error is APIError.SkillNotFound) {
                     onUnavailable()
                 }
             }

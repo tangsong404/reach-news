@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -214,6 +215,7 @@ fun MeView(
                 MeRow(
                     icon = Icons.Outlined.Link,
                     title = L10n.string("me.connectors", locale),
+                    modifier = Modifier.testTag("me_connectors"),
                     onClick = onOpenConnectors
                 )
                 HorizontalDivider(thickness = 0.5.dp, color = Palette.line, modifier = Modifier.padding(start = 48.dp))
@@ -238,10 +240,11 @@ private fun MeRow(
     icon: ImageVector,
     title: String,
     badge: String? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = Space.l, vertical = 15.dp),

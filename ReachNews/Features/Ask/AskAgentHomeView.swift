@@ -10,6 +10,7 @@ struct AskAgentHomeView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.appLocale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
     private enum Destination: String, Identifiable, Hashable {
         case management
         var id: String { rawValue }
@@ -63,7 +64,21 @@ struct AskAgentHomeView: View {
                     .fixedSize(horizontal: true, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { floatingHeaderHeight = $0 }
                 }
-                HStack {
+                HStack(spacing: 8) {
+                    if !isRoot {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Palette.ink)
+                                .frame(width: 44, height: 44)
+                                .glassEffect(.regular, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(L10n.string("ask.nav.back", locale: locale)))
+                        .accessibilityIdentifier("agent-back")
+                    }
                     Button {
                         showsConnectorSettings = true
                     } label: {

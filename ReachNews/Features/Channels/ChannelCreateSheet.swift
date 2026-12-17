@@ -219,6 +219,8 @@ struct ChannelCreateSheet: View {
             // 作为导航页时用 dismiss 回退，而不是翻转 sheet 绑定。
             isPresented = false
             dismiss()
+        } else {
+            await env.connectorStore.load()
         }
     }
 

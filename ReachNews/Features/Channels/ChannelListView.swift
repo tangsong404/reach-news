@@ -6,6 +6,12 @@ import SwiftUI
 // 可写性一律看 owner：订阅卡只读，「发现更多」只用「订阅」一个动作。
 // enabled 行上直接切换、失败回滚；运行状态只轮询可见行。
 
+private struct PendingChannelToggle {
+    let channel: Channel
+    let enabled: Bool
+    let missing: [Connector]
+}
+
 struct ChannelListView: View {
     @AppTypography private var typography
 
@@ -15,6 +21,8 @@ struct ChannelListView: View {
     @State private var path = NavigationPath()
     @State private var showsCreateSheet = false
     @State private var pendingUnsubscribe: Channel?
+    @State private var pendingToggle: PendingChannelToggle?
+    @State private var connectorTarget: Connector?
 
     /// 同一个 NavigationStack 里有两种目的地，用枚举区分，避免同类型 item 互相覆盖。
     enum Route: Hashable {
@@ -120,6 +128,34 @@ struct ChannelListView: View {
         } message: {
             Text(L10n.string("subscribed.unsubscribe.confirm.message", locale: locale))
         }
+        .alert(
+            L10n.string("connector.unconfigured.title", locale: locale),
+            isPresented: Binding(get: { pendingToggle != nil }, set: { if !$0 { pendingToggle = nil } })
+        ) {
+            Button(L10n.string("connector.action.goConnect", locale: locale)) {
+                let pending = pendingToggle
+                pendingToggle = nil
+                connectorTarget = pending?.missing.first
+            }
+            Button(L10n.string("connector.action.continue", locale: locale)) {
+                let pending = pendingToggle
+                pendingToggle = nil
+                guard let pending else { return }
+                Task {
+                    let changed = await env.channels.setEnabled(pending.enabled, for: pending.channel.id)
+                    if !changed { await env.connectorStore.load() }
+                }
+            }
+            Button(L10n.string("common.cancel", locale: locale), role: .cancel) { pendingToggle = nil }
+        } message: {
+            let names = pendingToggle?.missing.map(\.name).joined(separator: "、") ?? ""
+            Text(L10n.format("connector.unconfigured.message", locale: locale, names))
+        }
+        .sheet(item: $connectorTarget, onDismiss: { Task { await env.connectorStore.load() } }) { connector in
+            NavigationStack {
+                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectorTarget = nil })
+            }
+        }
     }
 
     private func content(_ store: ChannelStore) -> some View {
@@ -188,7 +224,17 @@ struct ChannelListView: View {
                         colorIndex: env.channelColors.displayIndex(for: channel),
                         surface: Theme.surface(for: env.appearance.style, mode: env.appearance.mode),
                         stroke: Theme.cardStroke(for: env.appearance.style),
-                        onToggle: { enabled in Task { await store.setEnabled(enabled, for: channel.id) } },
+                        onToggle: { enabled in
+                            let missing = env.connectorStore.unconfiguredConnectors(for: channel.collectorSkillIDs)
+                            if missing.isEmpty {
+                                Task {
+                                    let changed = await store.setEnabled(enabled, for: channel.id)
+                                    if !changed { await env.connectorStore.load() }
+                                }
+                            } else {
+                                pendingToggle = PendingChannelToggle(channel: channel, enabled: enabled, missing: missing)
+                            }
+                        },
                         onOpen: { path.append(Route.edit(channel)) }
                     )
                 } else {
@@ -369,13 +415,16 @@ private struct MineChannelCard: View {
                 .accessibilityIdentifier("channel-card-go-connect-\(channel.id)")
             }
             if let run, run.state == .failed,
-               let reason = run.missedReason?.rawValue, !reason.isEmpty {
+               let reason = run.missedReason?.rawValue,
+               !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 InlineNotice(text: reason, kind: .error)
-                let credentialFailure = reason.contains("尚未连接")
-                    || reason.contains("凭据无法解密")
-                    || reason.contains("采集权限或版本已改变")
-                if channel.canEdit, credentialFailure,
-                   let target = env.connectorStore.connectors.first(where: { channel.collectorSkillIDs.contains($0.id) }) {
+                    .accessibilityIdentifier("channel-run-failure-\(channel.id)")
+                if channel.canEdit, ChannelConnectorFailureMatcher.isCredentialFailure(reason),
+                   let target = ChannelConnectorFailureMatcher.connector(
+                       for: reason,
+                       channel: channel,
+                       connectors: env.connectorStore.connectors
+                   ) {
                     Button(L10n.string("connector.action.goConnect", locale: locale)) {
                         connectTarget = target
                     }
@@ -394,6 +443,49 @@ private struct MineChannelCard: View {
                 ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectTarget = nil })
             }
         }
+    }
+}
+
+// MARK: - 运行失败到连接器的匹配
+
+enum ChannelConnectorFailureMatcher {
+    static func isCredentialFailure(_ reason: String) -> Bool {
+        let normalized = reason.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return false }
+        let markers = [
+            "尚未连接",
+            "凭据无法解密",
+            "采集权限或版本已改变",
+            "not connected",
+            "credential cannot be decrypted",
+            "failed to decrypt credential",
+            "collection permission or version changed",
+            "collector permission or version changed",
+            "collector permission or version has changed"
+        ]
+        return markers.contains { normalized.contains($0) }
+    }
+
+    static func connector(for reason: String, channel: Channel, connectors: [Connector]) -> Connector? {
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        var seen = Set<String>()
+        let candidates = channel.collectorSkillIDs.compactMap { id -> Connector? in
+            guard seen.insert(id).inserted else { return nil }
+            return connectors.first { $0.id == id }
+        }
+        if let byName = candidates.first(where: { !$0.name.isEmpty && trimmed.localizedCaseInsensitiveContains($0.name) }) {
+            return byName
+        }
+        if let byID = candidates.first(where: { !$0.id.isEmpty && trimmed.localizedCaseInsensitiveContains($0.id) }) {
+            return byID
+        }
+        if let byKey = candidates.first(where: { connector in
+            connector.keys.contains { key in !key.key.isEmpty && trimmed.localizedCaseInsensitiveContains(key.key) }
+        }) {
+            return byKey
+        }
+        return candidates.first
     }
 }
 

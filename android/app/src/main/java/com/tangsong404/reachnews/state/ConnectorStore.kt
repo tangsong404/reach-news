@@ -154,14 +154,20 @@ class ConnectorStore(
             val result = api.saveConnectorCredential(id = connectorID, key = key, value = value)
             if (requestGeneration != generation) return false
             applyKey(connectorID = connectorID, key = key, configured = result.configured)
+            if (requestGeneration != generation) return false
             load()
-            if (detail?.id == connectorID) loadDetail(connectorID)
+            if (requestGeneration != generation) return false
+            if (detail?.id == connectorID) {
+                loadDetail(connectorID)
+                if (requestGeneration != generation) return false
+            }
             true
         } catch (e: Exception) {
             if (requestGeneration != generation) return false
             val normalized = normalized(e)
+            if (requestGeneration != generation) return false
             saveError = normalized
-            handleMutationError(normalized, connectorID)
+            handleMutationError(normalized, connectorID, requestGeneration)
             false
         } finally {
             if (requestGeneration == generation) isSaving = false
@@ -178,14 +184,20 @@ class ConnectorStore(
             val result = api.deleteConnectorCredential(id = connectorID, key = key)
             if (requestGeneration != generation) return false
             applyKey(connectorID = connectorID, key = key, configured = result.configured)
+            if (requestGeneration != generation) return false
             load()
-            if (detail?.id == connectorID) loadDetail(connectorID)
+            if (requestGeneration != generation) return false
+            if (detail?.id == connectorID) {
+                loadDetail(connectorID)
+                if (requestGeneration != generation) return false
+            }
             true
         } catch (e: Exception) {
             if (requestGeneration != generation) return false
             val normalized = normalized(e)
+            if (requestGeneration != generation) return false
             unbindError = normalized
-            handleMutationError(normalized, connectorID)
+            handleMutationError(normalized, connectorID, requestGeneration)
             false
         } finally {
             if (requestGeneration == generation) isUnbinding = false
@@ -230,18 +242,37 @@ class ConnectorStore(
         connectors = connectors.filter { it.id != connectorID }
     }
 
-    private suspend fun handleMutationError(error: APIError, connectorID: String) {
+    private suspend fun handleMutationError(
+        error: APIError,
+        connectorID: String,
+        requestGeneration: Int
+    ) {
+        if (requestGeneration != generation) return
         if (error == APIError.Unauthorized) return
         if (error is APIError.InvalidCredential) return
         if (isNotFound(error)) {
+            detailError = error
             removeConnectorLocally(connectorID)
             if (detail?.id == connectorID) detail = null
             return
         }
-        if (shouldRefresh(error)) {
-            load()
-            if (detail?.id == connectorID) loadDetail(connectorID)
-        }
+        if (!shouldRefresh(error)) return
+        val blocksEntry = error.isEntryBlockingConnectorError()
+        if (blocksEntry) detailError = error
+        if (requestGeneration != generation) return
+        load()
+        if (requestGeneration != generation) return
+        if (!blocksEntry && detail?.id == connectorID) loadDetail(connectorID)
+    }
+
+    private fun APIError.isEntryBlockingConnectorError(): Boolean {
+        val code = errorCode ?: return false
+        return code == APIErrorCode.SkillDisabled ||
+            code == APIErrorCode.SkillDeleted ||
+            code == APIErrorCode.CollectorRoleRequired ||
+            code == APIErrorCode.ShellEntrypointRequired ||
+            code == APIErrorCode.CollectorUnavailable ||
+            code == APIErrorCode.SkillApprovalRequired
     }
 
     private fun shouldRefresh(error: APIError): Boolean {

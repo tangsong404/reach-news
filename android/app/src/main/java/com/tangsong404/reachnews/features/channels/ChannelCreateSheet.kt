@@ -109,6 +109,8 @@ fun ChannelCreateSheet(
                 env.channelColors.setColorIndex(selectedColorIndex, created.id)
                 onCreated(created)
                 onBack()
+            } else {
+                env.connectors.load()
             }
         }
     }

@@ -68,7 +68,7 @@ final class ConnectorCredentialTests: XCTestCase {
                                (400, "invalid_credential_key"), (403, "skill_disabled"),
                                (403, "skill_deleted"), (403, "collector_role_required"),
                                (403, "shell_entrypoint_required"), (403, "collector_unavailable"),
-                               (403, "skill_approval_required"), (403, "skill_not_found"),
+                               (403, "skill_approval_required"), (404, "skill_not_found"),
                                (405, "method_not_allowed")] {
             let transport = StubTransport(
                 json: "{\"error\":{\"code\":\"\(code)\",\"message\":\"服务端拒绝\"}}",

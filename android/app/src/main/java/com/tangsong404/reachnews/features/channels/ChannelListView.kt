@@ -43,6 +43,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +80,41 @@ private data class PendingChannelToggle(
     val enabled: Boolean,
     val missing: List<Connector>
 )
+
+object ChannelConnectorFailureMatcher {
+    private val credentialFailureMarkers = listOf(
+        "尚未连接",
+        "凭据无法解密",
+        "采集权限或版本已改变",
+        "not connected",
+        "credential cannot be decrypted",
+        "failed to decrypt credential",
+        "collection permission or version changed",
+        "collector permission or version changed",
+        "collector permission or version has changed"
+    )
+
+    fun isCredentialFailure(reason: String): Boolean {
+        val normalized = reason.trim().lowercase(Locale.ROOT)
+        return normalized.isNotEmpty() && credentialFailureMarkers.any { normalized.contains(it) }
+    }
+
+    fun connectorFor(reason: String, channel: Channel, connectors: List<Connector>): Connector? {
+        val normalized = reason.trim().lowercase(Locale.ROOT)
+        if (normalized.isEmpty()) return null
+        val byID = connectors.associateBy { it.id }
+        val candidates = channel.collectorSkillIDs.distinct().mapNotNull { byID[it] }
+        return candidates.firstOrNull {
+            it.name.isNotBlank() && normalized.contains(it.name.lowercase(Locale.ROOT))
+        } ?: candidates.firstOrNull {
+            it.id.isNotBlank() && normalized.contains(it.id.lowercase(Locale.ROOT))
+        } ?: candidates.firstOrNull { connector ->
+            connector.keys.any { key ->
+                key.key.isNotBlank() && normalized.contains(key.key.lowercase(Locale.ROOT))
+            }
+        } ?: candidates.firstOrNull()
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -258,7 +294,11 @@ fun ChannelListView(
                                                 missing = missing
                                             )
                                         } else {
-                                            scope.launch { store.setEnabled(enabled, channel.id) }
+                                            scope.launch {
+                                                if (!store.setEnabled(enabled, channel.id)) {
+                                                    env.connectors.load()
+                                                }
+                                            }
                                         }
                                     },
                                     onConfigureConnector = { connectorID -> connectorDetailID = connectorID },
@@ -356,7 +396,11 @@ fun ChannelListView(
             },
             onContinue = {
                 pendingToggle = null
-                scope.launch { store.setEnabled(pending.enabled, pending.channel.id) }
+                scope.launch {
+                    if (!store.setEnabled(pending.enabled, pending.channel.id)) {
+                        env.connectors.load()
+                    }
+                }
             },
             onCancel = { pendingToggle = null }
         )
@@ -564,6 +608,39 @@ fun ChannelCard(
             onOpenConnector = onConfigureConnector,
             modifier = Modifier.padding(top = Space.s)
         )
+
+        val failedReason = run?.takeIf { it.state == RunState.FAILED }
+            ?.missedReason
+            ?.rawValue
+            ?.takeIf { it.isNotBlank() }
+        if (failedReason != null) {
+            InlineNotice(
+                text = failedReason,
+                kind = InlineNoticeKind.ERROR,
+                modifier = Modifier
+                    .padding(top = Space.s)
+                    .testTag("channel_run_failure_${channel.id}")
+            )
+            if (channel.canEdit && ChannelConnectorFailureMatcher.isCredentialFailure(failedReason)) {
+                val target = ChannelConnectorFailureMatcher.connectorFor(
+                    reason = failedReason,
+                    channel = channel,
+                    connectors = env.connectors.connectors
+                )
+                if (target != null) {
+                    TextButton(
+                        onClick = { onConfigureConnector(target.id) },
+                        modifier = Modifier.testTag("channel_run_go_connect_${channel.id}")
+                    ) {
+                        Text(
+                            text = L10n.string("channel.connector.goConnect", locale),
+                            style = TypeFace.label(12f),
+                            color = Palette.accent
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -649,6 +726,20 @@ fun SubscribedChannelCard(
                 label = L10n.string("subscribed.unsubscribe", locale),
                 isPending = isPending,
                 onClick = onUnsubscribe
+            )
+        }
+
+        val failedReason = run?.takeIf { it.state == RunState.FAILED }
+            ?.missedReason
+            ?.rawValue
+            ?.takeIf { it.isNotBlank() }
+        if (failedReason != null) {
+            InlineNotice(
+                text = failedReason,
+                kind = InlineNoticeKind.ERROR,
+                modifier = Modifier
+                    .padding(top = Space.s)
+                    .testTag("subscribed_run_failure_${channel.id}")
             )
         }
     }

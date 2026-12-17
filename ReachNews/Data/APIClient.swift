@@ -572,6 +572,9 @@ final class APIClient {
     }
 
     func updateConnectorCredential(id: String, key: String, value: String) async throws -> ConnectorKey {
+        guard baseURL.scheme?.lowercased() == "https" else {
+            throw APIError.invalidConfiguration
+        }
         let body = try JSONEncoder().encode(ConnectorCredentialBody(key: key, value: value))
         let dto: ConnectorKeyDTO = try await send(.connectorCredential(id: id), method: "POST", body: body)
         return dto.toDomain()

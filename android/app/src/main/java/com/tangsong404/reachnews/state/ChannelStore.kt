@@ -124,23 +124,25 @@ class ChannelStore(
     private fun normalized(e: Throwable): APIError =
         (e as? APIError) ?: APIError.Transport(e.localizedMessage ?: e.message.orEmpty())
 
-    suspend fun setEnabled(enabled: Boolean, forChannelID: String) {
+    suspend fun setEnabled(enabled: Boolean, forChannelID: String): Boolean {
         val index = myChannels.indexOfFirst { it.id == forChannelID }
-        if (index < 0 || !myChannels[index].canEdit) return
+        if (index < 0 || !myChannels[index].canEdit) return true
         val original = myChannels[index].enabled
 
         myChannels = myChannels.toMutableList().also { it[index] = it[index].copy(enabled = enabled) }
         pendingChannelIDs = pendingChannelIDs + forChannelID
         error = null
 
-        try {
+        return try {
             val updated = client.patchChannel(id = forChannelID, changes = ChannelChanges(enabled = enabled))
             replace(updated)
+            true
         } catch (e: Exception) {
             myChannels = myChannels.map {
                 if (it.id == forChannelID) it.copy(enabled = original) else it
             }
             error = normalized(e)
+            false
         } finally {
             pendingChannelIDs = pendingChannelIDs - forChannelID
         }

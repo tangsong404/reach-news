@@ -172,10 +172,11 @@ final class ChannelStore {
     // MARK: 开关
 
     /// 乐观切换：先本地翻转，失败回滚并保留原因。只有我创建的频道有开关。
-    func setEnabled(_ enabled: Bool, for channelID: String) async {
+    @discardableResult
+    func setEnabled(_ enabled: Bool, for channelID: String) async -> Bool {
         guard !pendingChannelIDs.contains(channelID),
               let index = myChannels.firstIndex(where: { $0.id == channelID }),
-              myChannels[index].canEdit else { return }
+              myChannels[index].canEdit else { return true }
         let original = myChannels[index].enabled
 
         myChannels[index].enabled = enabled
@@ -190,11 +191,13 @@ final class ChannelStore {
             )
             relationRevision += 1
             replace(updated)
+            return true
         } catch {
             if let currentIndex = myChannels.firstIndex(where: { $0.id == channelID }) {
                 myChannels[currentIndex].enabled = original
             }
             self.error = Self.normalized(error)
+            return false
         }
     }
 
