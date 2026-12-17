@@ -79,9 +79,17 @@ fun ConnectorSettingsScreen(
     initialConnectorID: String? = null
 ) {
     var selectedID by remember(initialConnectorID) { mutableStateOf(initialConnectorID) }
+    var selectedKey by remember(initialConnectorID) {
+        mutableStateOf(initialConnectorID?.let { store.connector(it)?.singleUnconfiguredKey?.key })
+    }
     val currentID = selectedID
     val leaveDetail: () -> Unit = {
-        if (initialConnectorID != null) onBack() else selectedID = null
+        if (initialConnectorID != null) {
+            onBack()
+        } else {
+            selectedID = null
+            selectedKey = null
+        }
     }
     BackHandler {
         if (currentID != null) leaveDetail() else onBack()
@@ -89,16 +97,31 @@ fun ConnectorSettingsScreen(
     if (currentID == null) {
         ConnectorListView(
             store = store,
-            onSelectConnector = { connector -> selectedID = connector.id },
+            onSelectConnector = { connector ->
+                selectedID = connector.id
+                selectedKey = connector.singleUnconfiguredKey?.key
+            },
             onBack = onBack
         )
     } else {
-        ConnectorDetailView(
-            connectorID = currentID,
-            store = store,
-            onBack = leaveDetail,
-            onUnavailable = leaveDetail
-        )
+        val pendingKey = selectedKey
+        if (pendingKey != null) {
+            ConnectorCredentialInputView(
+                connectorID = currentID,
+                key = pendingKey,
+                store = store,
+                onBack = leaveDetail,
+                onSaved = leaveDetail,
+                onUnavailable = leaveDetail
+            )
+        } else {
+            ConnectorDetailView(
+                connectorID = currentID,
+                store = store,
+                onBack = leaveDetail,
+                onUnavailable = leaveDetail
+            )
+        }
     }
 }
 

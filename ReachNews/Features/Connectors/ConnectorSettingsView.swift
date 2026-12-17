@@ -40,7 +40,7 @@ struct ConnectorListView: View {
                     ForEach(store.connectors) { connector in
                         if connector.hasKeys {
                             NavigationLink {
-                                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name)
+                                ConnectorDestinationView(connector: connector)
                             } label: {
                                 connectorRow(connector)
                             }
@@ -90,6 +90,20 @@ struct ConnectorListView: View {
 }
 
 // MARK: - 连接器详情
+
+/// 只有一个待填写键时直接展示凭据输入；需要逐键管理时进入详情。
+struct ConnectorDestinationView: View {
+    let connector: Connector
+    var onClose: (() -> Void)? = nil
+
+    var body: some View {
+        if let key = connector.singleUnconfiguredKey {
+            ConnectorCredentialEditorView(connectorID: connector.id, key: key)
+        } else {
+            ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: onClose)
+        }
+    }
+}
 
 struct ConnectorDetailView: View {
     let connectorID: String

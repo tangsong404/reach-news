@@ -91,7 +91,7 @@ struct ChannelEditView: View {
             }
             .sheet(item: $connectorTarget, onDismiss: { Task { await env.connectorStore.load() } }) { connector in
                 NavigationStack {
-                    ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectorTarget = nil })
+                    ConnectorDestinationView(connector: connector, onClose: { connectorTarget = nil })
                 }
             }
             .accessibilityIdentifier("channel-edit-view")

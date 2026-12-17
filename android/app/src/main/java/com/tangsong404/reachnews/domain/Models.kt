@@ -289,6 +289,9 @@ data class Connector(
     val hasKeys: Boolean get() = keys.isNotEmpty()
     val allKeysConfigured: Boolean get() = keys.isEmpty() || keys.all { it.configured }
     val requiresConnection: Boolean get() = hasKeys && !allKeysConfigured
+    /// 只有一个待填写的凭据键时，直接进入输入页，不再经过键列表。
+    val singleUnconfiguredKey: ConnectorKey?
+        get() = keys.filter { !it.configured }.singleOrNull()
 }
 
 data class ConnectorCredentials(

@@ -174,6 +174,29 @@ final class ConnectorFlowTests: XCTestCase {
         XCTAssertFalse(configured.requiresConnection)
     }
 
+    func testSingleUnconfiguredKeyOnlyWhenExactlyOneMissing() {
+        let oneMissing = Connector(
+            id: "x",
+            name: "x-research",
+            keys: [ConnectorKey(key: "A", configured: false), ConnectorKey(key: "B", configured: true)]
+        )
+        XCTAssertEqual(oneMissing.singleUnconfiguredKey?.key, "A")
+
+        let twoMissing = Connector(
+            id: "x",
+            name: "x-research",
+            keys: [ConnectorKey(key: "A", configured: false), ConnectorKey(key: "B", configured: false)]
+        )
+        XCTAssertNil(twoMissing.singleUnconfiguredKey)
+
+        let noneMissing = Connector(
+            id: "x",
+            name: "x-research",
+            keys: [ConnectorKey(key: "A", configured: true)]
+        )
+        XCTAssertNil(noneMissing.singleUnconfiguredKey)
+    }
+
     func testChannelFailureMatcherIdentifiesCredentialFailuresAndTargets() {
         let date = Date(timeIntervalSince1970: 0)
         let channel = Channel(

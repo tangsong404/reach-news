@@ -142,15 +142,16 @@ class ConnectorUiTest {
         compose.onNodeWithTag("connector_connect_skl_dev", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("connector_connect_skl_x", useUnmergedTree = true).performClick()
 
-        waitForTag("connector_key_fill_X_COOKIE")
-        compose.onNodeWithTag("connector_key_update_X_COOKIE", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag("connector_key_fill_X_COOKIE", useUnmergedTree = true).performClick()
-
         waitForTag("connector_credential_input")
+        compose.onNodeWithTag("connector_key_fill_X_COOKIE", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("connector_credential_save", useUnmergedTree = true).assertIsNotEnabled()
         compose.onNodeWithTag("connector_credential_input", useUnmergedTree = true)
             .performTextInput("auth_token=a; ct0=b")
         compose.onNodeWithTag("connector_credential_save", useUnmergedTree = true).performClick()
+
+        waitForTag("connector_row_skl_x")
+        compose.onNodeWithTag("connector_connect_skl_x", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("connector_row_skl_x", useUnmergedTree = true).performClick()
 
         waitForTag("connector_key_unbind_X_COOKIE")
         compose.onNodeWithTag("connector_key_update_X_COOKIE", useUnmergedTree = true).assertIsDisplayed()

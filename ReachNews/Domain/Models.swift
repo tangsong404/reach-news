@@ -410,6 +410,11 @@ struct Connector: Identifiable, Equatable, Hashable {
     var hasKeys: Bool { !keys.isEmpty }
     var allKeysConfigured: Bool { keys.isEmpty || keys.allSatisfy(\.configured) }
     var requiresConnection: Bool { hasKeys && !allKeysConfigured }
+    /// 只有一个待填写的凭据键时，直接进入输入页，不再经过键列表。
+    var singleUnconfiguredKey: ConnectorKey? {
+        let missing = keys.filter { !$0.configured }
+        return missing.count == 1 ? missing[0] : nil
+    }
 }
 
 struct ConnectorCredentials: Equatable {

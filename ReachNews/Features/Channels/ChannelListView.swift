@@ -153,7 +153,7 @@ struct ChannelListView: View {
         }
         .sheet(item: $connectorTarget, onDismiss: { Task { await env.connectorStore.load() } }) { connector in
             NavigationStack {
-                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectorTarget = nil })
+                ConnectorDestinationView(connector: connector, onClose: { connectorTarget = nil })
             }
         }
     }
@@ -440,7 +440,7 @@ private struct MineChannelCard: View {
         .accessibilityElement(children: .contain)
         .sheet(item: $connectTarget, onDismiss: { Task { await env.connectorStore.load() } }) { connector in
             NavigationStack {
-                ConnectorDetailView(connectorID: connector.id, connectorName: connector.name, onClose: { connectTarget = nil })
+                ConnectorDestinationView(connector: connector, onClose: { connectTarget = nil })
             }
         }
     }
